@@ -277,7 +277,7 @@ const Mock = {
     const days = U.workDays(st.settings.startDate, st.settings.endDate);
     grades.forEach((g, gi) => days.forEach((d, di) => {
       if ((di + gi) % 3 === 2) return;
-      st.exams.push({ id: 'x' + gi + '-' + di, grade: g, date: d, period: 1 + ((di + gi) % 2), subject: subs[(di * 3 + gi) % subs.length], correctionDays: 2, correctionEndedOn: null });
+      st.exams.push({ id: 'x' + gi + '-' + di, grade: g, date: d, period: 1 + ((di + gi) % 2), subject: subs[(di * 3 + gi) % subs.length], ...(((di + gi) % 2) ? { start: '10:30', end: (di % 3 ? '12:30' : '12:00') } : { start: '08:00', end: (di % 2 ? '10:30' : '10:00') }), correctionDays: 2, correctionEndedOn: null });
     }));
     st.assignments = Engine.run(st, 'all', U.addDays(start, -1)).assignments;
     Model.progressItems(st).slice(0, 4).forEach((it, i) => {

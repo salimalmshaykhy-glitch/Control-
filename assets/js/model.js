@@ -11,8 +11,8 @@ const Model = {
         startDate: '', endDate: '',
         periodsCount: 2,
         periods: [
-          { id: 1, name: 'الفترة الأولى', start: '08:00', end: '10:00' },
-          { id: 2, name: 'الفترة الثانية', start: '10:30', end: '12:30' },
+          { id: 1, name: 'الفترة الأولى' },
+          { id: 2, name: 'الفترة الثانية' },
         ],
         defaultObservers: 2,
         reservesPerSlot: 2,
@@ -51,7 +51,14 @@ const Model = {
     ['days', 'progress', 'meta'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
     out.staff.forEach(p => { p.subjects = U.splitList(p.subjects); p.grades = U.splitList(p.grades); });
     out.assignments.forEach(a => { a.period = Number(a.period); if (!a.conflicts) a.conflicts = []; });
-    out.exams.forEach(x => { x.period = Number(x.period) || 1; x.correctionDays = Number(x.correctionDays) || 0; });
+    // ترحيل: الوقت كان عاماً لكل فترة في الإعدادات، وصار لكل امتحان على حدة
+    const oldTimes = {};
+    (out.settings.periods || []).forEach(p => { if (p.start || p.end) oldTimes[Number(p.id)] = { start: p.start || '', end: p.end || '' }; delete p.start; delete p.end; });
+    out.exams.forEach(x => {
+      x.period = Number(x.period) || 1; x.correctionDays = Number(x.correctionDays) || 0;
+      const o = oldTimes[x.period];
+      if (o && !x.start && !x.end && !x.duration) { x.start = o.start; x.end = o.end; }
+    });
     return out;
   },
 
@@ -138,11 +145,10 @@ const Model = {
     return out;
   },
 
-  /** زمن الامتحان بالكلمات: من حقل الامتحان، أو محسوب من وقت الفترة */
+  /** زمن الامتحان بالكلمات، محسوب من وقت بدايته ونهايته (لكل امتحان وقته الخاص) */
   examDuration(st, x) {
-    if (x.duration && String(x.duration).trim()) return String(x.duration).trim();
-    const p = st.settings.periods.find(q => Number(q.id) === Number(x.period));
-    return p ? U.durationText(U.minutesBetween(p.start, p.end)) : '';
+    const t = U.durationText(U.minutesBetween(x.start, x.end));
+    return t || (x.duration ? String(x.duration).trim() : '');
   },
 
   /** فحص القواعد الصارمة لوضع فرد في خانة. يعيد قائمة الأسباب (فارغة = لا تعارض) */

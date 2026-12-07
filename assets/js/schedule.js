@@ -55,7 +55,8 @@ const Schedule = {
 
   slotHtml(sl, locked, credits) {
     const st = App.state, C = App.ctx();
-    const per = st.settings.periods.find(p => Number(p.id) === sl.period) || {};
+    const times = st.exams.filter(x => x.date === sl.date && Number(x.period) === sl.period && x.start && x.end);
+    const per = times.length ? { start: times.map(x => x.start).sort()[0], end: times.map(x => x.end).sort().pop() } : {};
     const comms = C.activeCommittees(sl.date, sl.period);
     const reserves = Model.reserves(st, sl.date, sl.period);
     const takenToday = new Set(st.assignments.filter(a => a.date === sl.date).map(a => a.staffId));

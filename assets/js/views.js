@@ -136,10 +136,9 @@ Views.settings = el => {
         <label class="field"><span>عدد الاحتياط لكل فترة امتحان</span><input type="number" min="0" max="20" data-type="number" data-path="settings.reservesPerSlot" data-label="عدد الاحتياط" value="${val(s.reservesPerSlot)}"></label>
       </div>
       <h4>الفترات</h4>
-      ${s.periods.slice(0, Number(s.periodsCount) === 1 ? 1 : 2).map(p => `<div class="form-grid three">
-        <label class="field"><span>الاسم</span><input data-path="settings.periods#${p.id}.name" data-label="اسم الفترة" value="${val(p.name)}"></label>
-        <label class="field"><span>من</span><input type="time" data-path="settings.periods#${p.id}.start" data-label="بداية الفترة" value="${val(p.start)}"></label>
-        <label class="field"><span>إلى</span><input type="time" data-path="settings.periods#${p.id}.end" data-label="نهاية الفترة" value="${val(p.end)}"></label></div>`).join('')}
+      <div class="form-grid">${s.periods.slice(0, Number(s.periodsCount) === 1 ? 1 : 2).map(p => `
+        <label class="field"><span>اسم الفترة ${p.id === 1 ? 'الأولى' : 'الثانية'}</span><input data-path="settings.periods#${p.id}.name" data-label="اسم الفترة" value="${val(p.name)}"></label>`).join('')}</div>
+      <p class="muted">وقت كل امتحان (من – إلى) يُكتب في <a href="#exams">جداول الامتحانات</a> لكل مادة على حدة.</p>
     </div>
 
     <div class="card"><h3>ترويسة الطباعة</h3>
@@ -456,6 +455,8 @@ Views.exams = el => {
       if (s.startDate && (x.date < s.startDate || x.date > s.endDate)) w.push('خارج الفترة');
       if (rows.filter(y => y.date === x.date && y.period === x.period).length > 1) w.push('مكرر في نفس الفترة');
     }
+    if (!x.start || !x.end) w.push('الوقت غير محدد');
+    else if (U.minutesBetween(x.start, x.end) <= 0) w.push('وقت النهاية قبل البداية');
     return w;
   };
   el.innerHTML = `
@@ -465,16 +466,18 @@ Views.exams = el => {
       <button class="btn ghost" data-act="newGrade">+ صف جديد</button>
       <label class="btn">استيراد من Excel<input type="file" accept=".xlsx,.xls,.csv" id="xl-in" hidden></label>
     </div>
-    <p class="muted">أعمدة Excel: الصف | التاريخ | الفترة (1/2) | المادة | أيام التصحيح</p>
+    <p class="muted">أعمدة Excel: الصف | التاريخ | الفترة (1/2) | المادة | أيام التصحيح | من (مثل 08:00) | إلى (مثل 10:30)</p>
     ${g ? `
       <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : '<span class="err">لا توجد لجان لهذا الصف — عرّفها من شاشة اللجان</span>'}</p>
-      ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>الزمن</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
+      ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>من</th><th>إلى</th><th>الزمن</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
       ${rows.map(x => { const w = warn(x); return `<tr class="${w.length ? 'warn-row' : ''}">
         <td><input type="date" data-path="exams#${x.id}.date" data-label="تاريخ امتحان ${val(x.subject)}" value="${val(x.date)}"></td>
         <td>${U.isDate(x.date) ? U.dayName(x.date) : ''}</td>
-        <td><select data-type="number" data-path="exams#${x.id}.period" data-label="فترة امتحان ${val(x.subject)}">${C.periods.concat(Number(x.period) > C.periods.length ? [{ id: x.period, name: C.periodName(x.period) }] : []).map(p => `<option value="${p.id}" ${Number(p.id) === Number(x.period) ? 'selected' : ''}>${U.esc(p.name)}</option>`).join('')}</select></td>
-        <td><input data-path="exams#${x.id}.subject" data-label="مادة امتحان" value="${val(x.subject)}"></td>
-        <td><input class="w-dur" placeholder="${val(Model.examDuration(st, Object.assign({}, x, { duration: '' })))}" title="اتركه فارغاً ليُحسب من وقت الفترة" data-path="exams#${x.id}.duration" data-label="زمن امتحان ${val(x.subject)}" value="${val(x.duration)}"></td>
+        <td><select class="w-per" data-type="number" data-path="exams#${x.id}.period" data-label="فترة امتحان ${val(x.subject)}">${C.periods.concat(Number(x.period) > C.periods.length ? [{ id: x.period, name: C.periodName(x.period) }] : []).map(p => `<option value="${p.id}" ${Number(p.id) === Number(x.period) ? 'selected' : ''}>${U.esc(p.name)}</option>`).join('')}</select></td>
+        <td><input class="w-subj" data-path="exams#${x.id}.subject" data-label="مادة امتحان" value="${val(x.subject)}"></td>
+        <td><input type="time" class="w-time" data-path="exams#${x.id}.start" data-label="بداية امتحان ${val(x.subject)}" value="${val(x.start)}"></td>
+        <td><input type="time" class="w-time" data-path="exams#${x.id}.end" data-label="نهاية امتحان ${val(x.subject)}" value="${val(x.end)}"></td>
+        <td class="dur-cell">${U.esc(Model.examDuration(st, x)) || '<span class="muted">—</span>'}</td>
         <td><input type="number" min="0" max="30" class="w-num" data-type="number" data-path="exams#${x.id}.correctionDays" data-label="أيام تصحيح ${val(x.subject)}" value="${val(x.correctionDays)}"></td>
         <td>${w.map(m => `<span class="badge warn">${m}</span>`).join(' ')}</td>
         <td><button class="icon-btn danger" data-act="del" data-id="${x.id}">🗑</button></td></tr>`; }).join('')}
@@ -491,12 +494,15 @@ Views.exams = el => {
       { name: 'date', label: 'التاريخ', type: 'date', value: next, required: true },
       { name: 'period', label: 'الفترة', type: 'select', value: 1, options: C.periods.map(p => ({ value: p.id, label: p.name })) },
       { name: 'subject', label: 'المادة', required: true },
+      { name: 'start', label: 'وقت بداية الامتحان', type: 'time', required: true },
+      { name: 'end', label: 'وقت نهاية الامتحان', type: 'time', required: true, hint: 'يُحسب زمن الامتحان تلقائياً من الوقتين' },
       { name: 'cd', label: 'عدد أيام التصحيح (يبدأ من يوم الامتحان ويُحتسب ضمنها)', type: 'number', value: 2 },
     ]);
     if (!r) return;
+    if (U.minutesBetween(r.start, r.end) <= 0) return UI.alert('وقت نهاية الامتحان يجب أن يكون بعد وقت بدايته.');
     if (U.isWeekend(r.date) && !(await UI.confirm('التاريخ يوافق يوم إجازة (الجمعة/السبت). متابعة؟'))) return;
     App.mutate(`إضافة امتحان ${r.subject} للصف ${grade}`, st => {
-      st.exams.push({ id: U.uid(), grade, date: r.date, period: Number(r.period), subject: r.subject, correctionDays: Number(r.cd) || 0, correctionEndedOn: null });
+      st.exams.push({ id: U.uid(), grade, date: r.date, period: Number(r.period), subject: r.subject, start: r.start, end: r.end, correctionDays: Number(r.cd) || 0, correctionEndedOn: null });
     });
   };
   onAct(el, {
@@ -515,8 +521,9 @@ Views.exams = el => {
     },
   });
   U.$('#xl-in', el).onchange = e => Excel.importRows(e.target.files[0], rows => {
-    const items = rows.map(r => ({ grade: String(r[0] || '').trim(), date: U.excelDate(r[1]), period: /2|ثاني/.test(String(r[2])) ? 2 : 1, subject: String(r[3] || '').trim(), correctionDays: Number(r[4]) || 0 }))
+    const items = rows.map(r => ({ grade: String(r[0] || '').trim(), date: U.excelDate(r[1]), period: /2|ثاني/.test(String(r[2])) ? 2 : 1, subject: String(r[3] || '').trim(), correctionDays: Number(r[4]) || 0, start: U.excelTime(r[5]), end: U.excelTime(r[6]) }))
       .filter(x => x.grade && x.date && x.subject);
+    items.forEach(x => { if (!x.start) delete x.start; if (!x.end) delete x.end; }); // لا يمسح وقتاً مكتوباً سابقاً
     if (!items.length) return UI.alert('لم يُعثر على صفوف صالحة في الملف.');
     App.mutate(`استيراد ${items.length} امتحاناً من Excel`, st => {
       items.forEach(it => {

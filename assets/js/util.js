@@ -100,6 +100,15 @@ const U = {
     if (!m) return h === 1 ? 'ساعة واحدة' : hw;
     return hw + ' و' + mw;
   },
+  /** وقت من Excel (نص 8:00 أو 8:00 ص أو كسر يوم 0.333) ← "08:00" */
+  excelTime(v) {
+    if (v == null || v === '') return '';
+    if (typeof v === 'number') { const m = Math.round((v % 1) * 1440); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+    const s = String(v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+    const m = s.match(/(\d{1,2})[:.](\d{2})/); if (!m) return '';
+    let h = Number(m[1]); if (/م|pm/i.test(s) && h < 12) h += 12; if (/ص|am/i.test(s) && h === 12) h = 0;
+    return String(h).padStart(2, '0') + ':' + m[2];
+  },
   minutesBetween(a, b) {
     if (!/^\d{1,2}:\d{2}$/.test(a || '') || !/^\d{1,2}:\d{2}$/.test(b || '')) return 0;
     const t = x => { const [h, m] = x.split(':').map(Number); return h * 60 + m; };

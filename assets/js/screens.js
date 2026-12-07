@@ -32,7 +32,7 @@ const Screens = {
       const duration = Model.examDuration(st, x);
       const issues = [];
       if (!(Number(c.students) > 0)) issues.push('عدد الطلاب غير مُدخل');
-      if (!duration) issues.push('زمن الامتحان غير محدد');
+      if (!duration) issues.push('وقت الامتحان (من – إلى) غير محدد في جدول الامتحانات');
       if (!String(x.subject || '').trim()) issues.push('المادة غير مُدخلة');
       out.push({
         date, period: sl.period, committee: c, issues,

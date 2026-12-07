@@ -1,7 +1,7 @@
 /* عامل الخدمة: يجعل الموقع قابلاً للتثبيت كتطبيق ويفتح دون إنترنت.
  * ملفات الموقع: الشبكة أولاً (لتصل التحديثات فوراً)، ثم النسخة المحفوظة عند انقطاع الاتصال.
  * طلبات الخادم (Google Apps Script) لا تمر من هنا إطلاقاً. */
-const CACHE = 'control-v5';
+const CACHE = 'control-v6';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/app.css',
