@@ -345,7 +345,7 @@ const Slideshow = {
     };
     ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'].forEach(ev => window.addEventListener(ev, reset, { passive: true }));
     setInterval(() => {
-      if (!Slideshow.active() && Date.now() - Slideshow.last >= Slideshow.IDLE_MS && !U.$('.modal-backdrop') && !U.$('#shell').hidden) Slideshow.show();
+      if (!Slideshow.active() && Date.now() - Slideshow.last >= Slideshow.IDLE_MS && !U.$('.modal-backdrop') && !U.$('.scr-present') && !U.$('#shell').hidden) Slideshow.show();
     }, 5000);
   },
   active() { return !U.$('#slideshow').hidden; },

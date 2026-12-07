@@ -73,6 +73,7 @@ Views.dashboard = el => {
     [st.assignments.length, 'توليد جدول التوزيع', 'schedule'],
   ];
   const nextDay = C.examDates.find(d => d >= today);
+  const scrDay = todaySlots.length ? today : nextDay;
 
   el.innerHTML = `
     <div class="grid kpis">
@@ -97,8 +98,8 @@ Views.dashboard = el => {
         <div class="row-btns">
           ${todaySlots.length ? `<a class="btn primary" href="#schedule" data-act="goDay" data-date="${today}">متابعة اليوم</a>
           <button class="btn" data-act="printToday">طباعة كشف التوقيع</button>` : ''}
-          <button class="btn ghost" data-act="show">شاشة العرض</button>
         </div>
+        ${scrDay ? `<div class="scr-pick-wrap">${scrDay !== today ? `<small class="muted">أقرب يوم امتحان: ${U.dateLabel(scrDay)}</small>` : ''}${Screens.pickerHtml(scrDay)}</div>` : ''}
       </div>
     </div>
     <div class="card"><h3>لجان ناقصة ${shorts.length ? `<span class="badge bad">${shorts.length}</span>` : ''}</h3>
@@ -112,6 +113,7 @@ Views.dashboard = el => {
     printToday: async () => { if (await Guard.require()) Print.signatureSheet(today); },
     show: () => Slideshow.show(),
   });
+  Screens.bindPicker(el);
 };
 
 /* ======================= الإعدادات ======================= */

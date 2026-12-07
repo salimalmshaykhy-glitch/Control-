@@ -79,6 +79,68 @@ const Screens = {
     </div>`;
   },
 
+  /** قائمة منسدلة بشاشات لجان يوم واحد (للوحة التحكم) */
+  pickerHtml(date) {
+    const C = App.ctx(), list = Screens.slides([date]);
+    if (!list.length) return '';
+    const groups = C.slotsOn(date).map(sl => {
+      const items = list.map((s, i) => [s, i]).filter(([s]) => s.period === sl.period);
+      return `<optgroup label="${U.esc(C.periodName(sl.period))}">${items.map(([s, i]) =>
+        `<option value="${i}">${U.esc(s.committeeName)} — ${U.esc(s.committee.grade)} — ${U.esc(s.subject)}${s.issues.length ? ' ⚠' : ''}</option>`).join('')}</optgroup>`;
+    }).join('');
+    return `<label class="scr-pick"><span>${icon('screens')} شاشات اللجان</span>
+      <select data-scr-date="${date}"><option value="">اختر لجنة لعرض شاشتها…</option>${groups}
+        <optgroup label="أخرى"><option value="ppt">⬇ تصدير شاشات هذا اليوم (PowerPoint)</option></optgroup></select></label>`;
+  },
+  bindPicker(root) {
+    U.$$('select[data-scr-date]', root).forEach(sel => sel.addEventListener('change', () => {
+      const v = sel.value, date = sel.dataset.scrDate;
+      sel.value = '';
+      if (v === 'ppt') return Screens.export([date], `شاشات-اللجان-${date}.pptx`);
+      if (v !== '') Screens.present(Screens.slides([date]), Number(v));
+    }));
+  },
+
+  /** عرض شاشة لجنة بملء الشاشة، مع التنقل بين لجان اليوم */
+  present(list, i) {
+    if (!list.length) return;
+    const ov = document.createElement('div');
+    ov.className = 'scr-present';
+    const draw = () => {
+      const s = list[i];
+      ov.innerHTML = `<div class="scr-stage">${Screens.slideHtml(s)}</div>
+        <div class="scr-bar">
+          <button data-k="prev" title="السابقة">→</button>
+          <span>${U.esc(App.ctx().periodName(s.period))} — ${U.esc(s.committeeName)} (${i + 1} من ${list.length})</span>
+          <button data-k="next" title="التالية">←</button>
+          <button data-k="fs" title="ملء الشاشة">⛶</button>
+          <button data-k="x" title="إغلاق (Esc)">✕</button>
+        </div>`;
+    };
+    const go = d => { i = (i + d + list.length) % list.length; draw(); };
+    const key = e => {
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowLeft') go(1);
+      else if (e.key === 'ArrowRight') go(-1);
+    };
+    const close = () => {
+      document.removeEventListener('keydown', key);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      ov.parentNode && ov.parentNode.removeChild(ov);
+    };
+    ov.addEventListener('click', e => {
+      const k = e.target.closest('[data-k]');
+      if (!k) return;
+      if (k.dataset.k === 'x') close();
+      else if (k.dataset.k === 'next') go(1);
+      else if (k.dataset.k === 'prev') go(-1);
+      else if (k.dataset.k === 'fs') (document.fullscreenElement ? document.exitFullscreen() : ov.requestFullscreen()).catch(() => {});
+    });
+    document.addEventListener('keydown', key);
+    draw();
+    document.body.appendChild(ov);
+  },
+
   /* ---------- التصدير إلى PowerPoint ---------- */
   load() {
     if (window.PptxGenJS) return Promise.resolve();
