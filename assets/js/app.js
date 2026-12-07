@@ -186,9 +186,10 @@ const App = {
 
   screenForgot() {
     const el = App.authScreen(`<h2>استعادة كلمة المرور</h2>
-      <p class="muted">سيُرسل رمز مؤقت صالح لمدة 15 دقيقة إلى إيميل الكنترول.</p>
-      <label class="field"><span>إيميل الكنترول</span><input id="a-email" type="email" dir="ltr"></label>
+      <p class="muted">اكتب <b>إيميل الدخول</b> نفسه الذي تسجّل به الدخول إلى الموقع. يصل رمز صالح لمدة 15 دقيقة إلى بريد الحساب وبريد إشعارات الكنترول.</p>
+      <label class="field"><span>إيميل الدخول</span><input id="a-email" type="email" dir="ltr"></label>
       <button class="btn primary block" id="a-send">إرسال الرمز</button>
+      <div class="alert info" id="a-info" hidden>إذا كان الإيميل مطابقاً لإيميل الدخول فقد أُرسل الرمز. قد يتأخر دقيقة أو دقيقتين، وافحص أيضاً <b>البريد غير الهام (Junk / Spam)</b>.</div>
       <div id="a-step2" hidden>
         <label class="field"><span>الرمز المرسل</span><input id="a-code" dir="ltr" inputmode="numeric"></label>
         <label class="field"><span>كلمة المرور الجديدة</span><input id="a-pw" type="password" dir="ltr"></label>
@@ -203,7 +204,10 @@ const App = {
         if (!r.ok) { err.textContent = r.error; return; }
         err.textContent = '';
         el.querySelector('#a-step2').hidden = false;
-        UI.toast('إذا كان الإيميل صحيحاً فقد أُرسل الرمز', 'info');
+        el.querySelector('#a-info').hidden = false;
+        const b = el.querySelector('#a-send'); let t = 60; b.disabled = true;
+        const tick = () => { b.textContent = t > 0 ? `إعادة الإرسال بعد ${t} ث` : 'إعادة إرسال الرمز'; if (t-- > 0) setTimeout(tick, 1000); else b.disabled = false; };
+        tick();
       } catch (e) { err.textContent = e.message; }
     };
     el.querySelector('#a-reset').onclick = async () => {
