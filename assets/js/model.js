@@ -236,6 +236,29 @@ const Model = {
     }).sort((a, b) => (a.date + a.grade).localeCompare(b.date + b.grade));
   },
 
+  /** يضبط إعفاء فرد في يوم/فترة. days = أيام الجدول المعروضة، periods = أرقام الفترات.
+   *  يعيد بناء سجلات الفرد داخل هذه الأيام بأقل عدد ممكن (يوم كامل = فترة 0، والأيام المتتالية تُدمج). */
+  setExempt(st, staffId, days, periods, date, period, on) {
+    const covers = (e, d, p) => d >= e.from && d <= (e.to || e.from) && (!Number(e.period) || Number(e.period) === Number(p));
+    const mine = st.exemptions.filter(e => e.staffId === staffId);
+    const set = new Set();
+    days.forEach(d => periods.forEach(p => { if (mine.some(e => covers(e, d, p))) set.add(d + '|' + p); }));
+    (period ? [period] : periods).forEach(p => { if (on) set.add(date + '|' + p); else set.delete(date + '|' + p); });
+    // سجلات الفرد التي لا تمس أيام الجدول تبقى كما هي
+    const keep = mine.filter(e => !days.some(d => d >= e.from && d <= (e.to || e.from)));
+    const recs = [];
+    const val = d => { const ps = periods.filter(p => set.has(d + '|' + p)); return ps.length === periods.length ? [0] : ps; };
+    const sorted = days.slice().sort();
+    [0].concat(periods).forEach(pv => {
+      let cur = null;
+      sorted.forEach(d => {
+        if (val(d).includes(pv)) { if (cur) cur.to = d; else { cur = { id: U.uid(), staffId, from: d, to: d, period: pv }; recs.push(cur); } }
+        else cur = null;
+      });
+    });
+    st.exemptions = st.exemptions.filter(e => e.staffId !== staffId).concat(keep, recs);
+  },
+
   /** ملخص الإنجاز. النسبة = المواد المنتهية فقط (الجاري يظهر منفصلاً) */
   progressSummary(st) {
     const items = Model.progressItems(st);

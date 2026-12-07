@@ -415,47 +415,85 @@ Views.staff = el => {
 /* ======================= الإعفاءات ======================= */
 Views.exemptions = el => {
   const st = App.state, C = App.ctx();
-  const full = st.staff.filter(p => p.exemptAll);
-  const parts = st.exemptions.slice().sort((a, b) => (a.from || '').localeCompare(b.from || ''));
-  const pName = p => Number(p) ? C.periodName(p) : 'كل اليوم';
+  const days = C.examDates.length ? C.examDates.slice() : C.workDays.slice();
+  const periods = C.periods.map(p => Number(p.id));
+  const two = periods.length > 1;
+  const byPeriod = two && LS.get('ex_mode', 'day') === 'period';
+  const q = U.norm(App.params.exq || '');
+  const people = st.staff.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+    .filter(p => !q || U.norm(p.name).includes(q));
+  const locked = d => !!(st.days[d] && st.days[d].locked);
+  const pShort = p => (C.periodName(p).match(/الأولى|الثانية|الثالثة/) || [String(p)])[0];
+  const countFor = p => p.exemptAll ? days.length * periods.length : days.reduce((n, d) => n + periods.filter(x => C.partialExempt(p.id, d, x)).length, 0);
+  const totalFull = st.staff.filter(p => p.exemptAll).length;
+  const totalPart = st.staff.filter(p => !p.exemptAll && countFor(p)).length;
+
+  const cell = (p, d) => {
+    if (p.exemptAll) return `<td class="ex-cell all"><span class="ex-full-mark">معفى</span></td>`;
+    const corr = C.correction[p.id] && C.correction[p.id][d];
+    const dis = locked(d) ? 'disabled' : '';
+    const onP = periods.filter(x => C.partialExempt(p.id, d, x));
+    let btns;
+    if (byPeriod) btns = periods.map(x => {
+      const on = onP.includes(x);
+      return `<button class="ex-btn ${on ? 'on' : ''}" ${dis} data-act="tog" data-id="${p.id}" data-d="${d}" data-p="${x}"
+        title="${U.esc(p.name)} — ${U.dateLabel(d)} — ${U.esc(C.periodName(x))}: ${on ? 'معفى (اضغط للإلغاء)' : 'متاح (اضغط للإعفاء)'}">${pShort(x)}</button>`;
+    }).join('');
+    else {
+      const full = onP.length === periods.length, part = onP.length && !full;
+      btns = `<button class="ex-btn wide ${full ? 'on' : part ? 'part' : ''}" ${dis} data-act="tog" data-id="${p.id}" data-d="${d}" data-p="0"
+        title="${U.esc(p.name)} — ${U.dateLabel(d)}: ${full ? 'معفى اليوم كله (اضغط للإلغاء)' : part ? 'معفى جزئياً (اضغط لإعفاء اليوم كله)' : 'متاح (اضغط للإعفاء)'}">${full ? 'معفى' : part ? pShort(onP[0]) : 'متاح'}</button>`;
+    }
+    return `<td class="ex-cell ${corr ? 'corr' : ''}" ${corr ? `title="يوم تصحيح: ${U.esc(corr.join('، '))} — معفى من المراقبة تلقائياً"` : ''}>
+      <div class="ex-pair">${btns}</div>${corr ? '<small class="corr-mark">تصحيح</small>' : ''}</td>`;
+  };
+
   el.innerHTML = `
-  <div class="card"><h3>الإعفاء الكلي طوال الفترة</h3>
-    <div class="toolbar"><button class="btn" data-act="addFull">+ إعفاء كلي</button></div>
-    ${full.length ? `<div class="chips">${full.map(p => `<span class="tag">${U.esc(p.name)} <button class="x" data-act="rmFull" data-id="${p.id}" title="إلغاء الإعفاء">✕</button></span>`).join('')}</div>` : '<p class="muted">لا يوجد.</p>'}
-  </div>
-  <div class="card"><h3>الإعفاء الجزئي / الطارئ</h3>
-    <div class="toolbar"><button class="btn primary" data-act="addPart">+ إعفاء لأيام أو فترات محددة</button></div>
-    ${parts.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>الاسم</th><th>من</th><th>إلى</th><th>الفترة</th><th></th></tr></thead><tbody>
-    ${parts.map(e => `<tr><td>${U.esc((C.staffById[e.staffId] || {}).name || '—')}</td><td>${U.dateLabel(e.from)}</td><td>${U.dateLabel(e.to || e.from)}</td><td>${U.esc(pName(e.period))}</td>
-      <td><button class="icon-btn danger" data-act="rmPart" data-id="${e.id}">🗑</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">لا يوجد.</p>'}
-    <p class="muted">بعد إضافة إعفاء طارئ لأيام قادمة، استخدم «إعادة توزيع الأيام المتبقية» من شاشة التوزيع.</p>
+  <div class="card">
+    <div class="card-head">
+      <h3>الإعفاءات</h3>
+      <div class="ex-sum"><span class="tag">إعفاء كلي: <b>${totalFull}</b></span><span class="tag">إعفاء جزئي: <b>${totalPart}</b></span></div>
+    </div>
+    <p class="muted hint-line">اضغط على خانة اليوم لإعفاء الشخص، واضغط مرة أخرى للإلغاء. الأيام المقفلة لا تُعدّل، وأيام التصحيح معلّمة ومعفاة تلقائياً.</p>
+    ${!days.length ? emptyState('حدّد الفترة الامتحانية في الإعدادات وأدخل جداول الامتحانات لتظهر الأيام هنا.') : !st.staff.length ? emptyState('أضف الكادر البشري أولاً.') : `
+    <div class="toolbar"><input class="ex-search" id="exq" placeholder="بحث بالاسم…" value="${val(App.params.exq || '')}">
+      ${two ? `<div class="seg-mode"><button class="${byPeriod ? '' : 'on'}" data-act="mode" data-m="day">يوم كامل</button><button class="${byPeriod ? 'on' : ''}" data-act="mode" data-m="period">حسب الفترة</button></div>` : ''}
+      <span class="legend"><span><i class="dot ex-on"></i>معفى</span><span><i class="dot ex-off"></i>متاح</span><span><i class="dot ex-corr"></i>تصحيح</span></span></div>
+    <div class="tbl-wrap ex-wrap"><table class="tbl ex-tbl"><thead><tr>
+      <th class="ex-name">الاسم</th><th class="c">إعفاء كلي</th>
+      ${days.map(d => `<th class="c ex-day ${locked(d) ? 'locked' : ''}"><div>${U.dayName(d)}</div><small>${U.dateShort(d)}${locked(d) ? ' 🔒' : ''}</small>
+</th>`).join('')}
+      <th class="c">المجموع</th></tr></thead><tbody>
+    ${people.map(p => { const n = countFor(p); return `<tr class="${p.exemptAll ? 'ex-row-all' : ''}">
+      <td class="ex-name"><b>${U.esc(p.name)}</b>${p.role === 'admin' ? ' <small class="muted">إداري</small>' : ''}</td>
+      <td class="c"><label class="switch" title="إعفاء كلي طوال الفترة"><input type="checkbox" data-act="full" data-id="${p.id}" ${p.exemptAll ? 'checked' : ''}><span></span></label></td>
+      ${days.map(d => cell(p, d)).join('')}
+      <td class="c">${p.exemptAll ? '<b>كلي</b>' : n ? `<b>${n}</b> <small class="muted">${two ? 'فترة' : 'يوم'}</small>` : '<span class="muted">—</span>'}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <p class="muted small">بعد إعفاء طارئ في أيام قادمة، استخدم «إعادة توزيع الأيام المتبقية» من شاشة التوزيع.</p>`}
   </div>`;
-  const staffOpts = st.staff.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(p => ({ value: p.id, label: p.name + (p.role === 'admin' ? ' (إداري)' : '') }));
+
+  const name = id => C.staffById[id].name;
   onAct(el, {
-    addFull: async () => {
-      if (!staffOpts.length) return UI.alert('أضف الكادر أولاً');
-      const r = await UI.form('إعفاء كلي', [{ name: 'id', label: 'الاسم', type: 'select', options: staffOpts }]);
-      if (!r) return;
-      App.mutate('إعفاء كلي: ' + C.staffById[r.id].name, st => { st.staff.find(p => p.id === r.id).exemptAll = true; });
+    mode: d => { LS.set('ex_mode', d.m); App.render(); },
+    tog: d => {
+      if (Number(d.p) === 0) return App.state && Views.exemptions.dayAll(d);
+      const on = !C.partialExempt(d.id, d.d, d.p);
+      App.mutate(`${on ? 'إعفاء' : 'إلغاء إعفاء'} ${name(d.id)}: ${U.dateLabel(d.d)}${two ? ' — ' + C.periodName(Number(d.p)) : ''}`,
+        st => Model.setExempt(st, d.id, days, periods, d.d, Number(d.p), on));
     },
-    rmFull: d => App.mutate('إلغاء الإعفاء الكلي: ' + C.staffById[d.id].name, st => { st.staff.find(p => p.id === d.id).exemptAll = false; }),
-    addPart: async () => {
-      if (!staffOpts.length) return UI.alert('أضف الكادر أولاً');
-      const today = U.today();
-      const r = await UI.form('إعفاء جزئي / طارئ', [
-        { name: 'id', label: 'الاسم', type: 'select', options: staffOpts },
-        { name: 'from', label: 'من تاريخ', type: 'date', value: today, required: true },
-        { name: 'to', label: 'إلى تاريخ', type: 'date', value: today, required: true },
-        { name: 'period', label: 'الفترة', type: 'select', value: 0, options: [{ value: 0, label: 'كل اليوم' }].concat(C.periods.map(p => ({ value: p.id, label: p.name }))) },
-      ]);
-      if (!r) return;
-      if (r.to < r.from) return UI.alert('تاريخ النهاية قبل البداية');
-      App.mutate('إعفاء جزئي: ' + C.staffById[r.id].name + ' ' + r.from + (r.to !== r.from ? ' إلى ' + r.to : ''), st => {
-        st.exemptions.push({ id: U.uid(), staffId: r.id, from: r.from, to: r.to, period: Number(r.period) });
-      });
-    },
-    rmPart: d => App.mutate('حذف إعفاء جزئي', st => { st.exemptions = st.exemptions.filter(e => e.id !== d.id); }),
   });
+  Views.exemptions.dayAll = d => {
+    const on = !periods.every(x => C.partialExempt(d.id, d.d, x));
+    App.mutate(`${on ? 'إعفاء' : 'إلغاء إعفاء'} ${name(d.id)}: ${U.dateLabel(d.d)}${two ? ' (يوم كامل)' : ''}`, st => Model.setExempt(st, d.id, days, periods, d.d, 0, on));
+  };
+  U.$$('[data-act=full]', el).forEach(cb => cb.addEventListener('change', () => {
+    const on = cb.checked;
+    App.mutate(`${on ? 'إعفاء كلي' : 'إلغاء الإعفاء الكلي'}: ${name(cb.dataset.id)}`, st => { st.staff.find(p => p.id === cb.dataset.id).exemptAll = on; });
+  }));
+  const qi = U.$('#exq', el);
+  if (qi) qi.addEventListener('input', U.debounce ? U.debounce(() => { App.params.exq = qi.value; App.render(); const n = U.$('#exq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250)
+    : () => { App.params.exq = qi.value; App.render(); const n = U.$('#exq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
 };
 
 /* ======================= جداول الامتحانات ======================= */

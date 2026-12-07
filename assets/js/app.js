@@ -4,6 +4,7 @@
 const ICONS = {
   dashboard: 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10',
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
+  logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   schedule: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4M8 13h3M13 13h3M8 17h3',
   progress: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   reports: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8',
@@ -300,6 +301,8 @@ const App = {
   /* ---------------- العرض ---------------- */
   renderNav() {
     U.$('#nav').innerHTML = NAV.map(([id, label]) => `<a href="#${id}" data-v="${id}">${icon(id)}<span>${label}</span><i class="nav-lock" title="خاصة برئيس الكنترول">${icon('lock')}</i></a>`).join('');
+    U.$('#b-logout').innerHTML = `${icon('logout')}<span>تسجيل الخروج</span><small>${U.esc(Api.deviceName || '')}</small>`;
+    U.$('#b-logout').onclick = async () => { App.closeNav(); if (await UI.confirm('تسجيل الخروج من هذا الجهاز؟ ستحتاج البريد وكلمة المرور للدخول مرة أخرى.', 'تسجيل الخروج', 'تسجيل الخروج', true)) App.logout(); };
     U.$('#menu-btn').onclick = () => document.body.classList.toggle('nav-open');
     U.$('#nav-backdrop').onclick = () => App.closeNav();
   },

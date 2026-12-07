@@ -86,6 +86,8 @@ const U = {
     return arr;
   },
 
+  debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; },
+
   /** أرقام عربية مشرقية: 2025 ← ٢٠٢٥ */
   arNum(v) { return String(v == null ? '' : v).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]); },
 
