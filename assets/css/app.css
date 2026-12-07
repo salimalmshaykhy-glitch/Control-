@@ -289,8 +289,9 @@ input:disabled { background: #f6f7fb; color: #aab; }
   body { background: #fff; font-family: 'Tajawal', Tahoma, Arial, sans-serif; }
   body > *:not(#print-root) { display: none !important; }
   .print-root { display: block !important; direction: rtl; color: #000; font-size: 12.5pt; }
-  .p-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid #1e3a8a; padding-bottom: 6px; margin-bottom: 6px; }
-  .p-head > div { width: 33%; font-weight: 700; font-size: 11pt; line-height: 1.5; }
+  .p-head { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; border-bottom: 2.5px solid #1e3a8a; padding-bottom: 6px; margin-bottom: 6px; }
+  .p-head > div { font-weight: 700; font-size: 11pt; line-height: 1.5; }
+  .p-r, .p-l { white-space: nowrap; }
   .p-l { text-align: left; }
   .p-logo { text-align: center; }
   .p-logo img { max-height: 85px; max-width: 120px; }

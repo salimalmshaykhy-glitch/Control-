@@ -142,7 +142,10 @@ const Print = {
   header(subtitle) {
     const h = App.state.header;
     const nl = s => U.esc(s || '').replace(/\n/g, '<br>');
-    return `<div class="p-head"><div class="p-r">${nl(h.right)}</div><div class="p-logo">${h.logo ? `<img src="${h.logo}">` : ''}</div><div class="p-l">${nl(h.left)}</div></div>
+    // كل سطر في الترويسة يبقى سطراً واحداً؛ يصغر الخط تلقائياً إذا طال السطر
+    const longest = Math.max(1, ...[h.right, h.left].join('\n').split('\n').map(x => x.trim().length));
+    const fs = Math.max(7, Math.min(11, 380 / longest)).toFixed(1);
+    return `<div class="p-head" style="--hfs:${fs}pt"><div class="p-r" style="font-size:${fs}pt">${nl(h.right)}</div><div class="p-logo">${h.logo ? `<img src="${h.logo}">` : ''}</div><div class="p-l" style="font-size:${fs}pt">${nl(h.left)}</div></div>
       <h1 class="p-title">${U.esc(h.title)}</h1>${subtitle ? `<h2 class="p-sub">${subtitle}</h2>` : ''}`;
   },
   footer() {
