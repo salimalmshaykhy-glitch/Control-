@@ -44,9 +44,31 @@ const App = {
     const qs = new URLSearchParams(location.search);
     if (qs.has('demo')) LS.set('api_url', 'demo');
     if (qs.has('reset-server')) { LS.del('api_url'); }
+    if (qs.has('server')) await App.acceptInvite(qs.get('server'));
     App.view = (location.hash || '#dashboard').slice(1) || 'dashboard';
     window.addEventListener('hashchange', () => { App.view = location.hash.slice(1) || 'dashboard'; App.params = {}; App.render(); App.closeNav(); });
     await App.boot();
+  },
+
+  /** رابط الدعوة: ‎?server=رابط-الخادم‎ يربط هذا الجهاز بالخادم مباشرة */
+  INVITE_RE: /^https:\/\/script\.google(usercontent)?\.com\/\S+\/exec$/,
+  inviteLink() {
+    return location.origin + location.pathname + '?server=' + encodeURIComponent(Api.url);
+  },
+  async acceptInvite(raw) {
+    const url = String(raw || '').trim();
+    // إزالة الرابط من شريط العنوان حتى لا يبقى ظاهراً
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (!App.INVITE_RE.test(url)) { await UI.alert('رابط الدعوة غير صحيح أو ناقص. اطلب من رئيس الكنترول إرساله مرة أخرى.', 'رابط الدعوة'); return; }
+    const cur = LS.get('api_url', '');
+    if (cur === url) return; // متصل بالخادم نفسه أصلاً
+    if (cur && cur !== 'demo' && LS.get('token', '')) {
+      const pending = (LS.get('changes', []) || []).length + Queue.items().length;
+      const ok = await UI.confirm(`هذا الجهاز مرتبط حالياً بخادم آخر.${pending ? ' توجد تعديلات لم تُرفع إليه بعد وستُفقد.' : ''} هل تريد ربطه بالخادم الجديد؟`, 'رابط الدعوة', 'ربط بالخادم الجديد', !!pending);
+      if (!ok) return;
+    }
+    ['token', 'cache', 'rev', 'draft', 'editing', 'changes', 'events', 'queue'].forEach(LS.del);
+    LS.set('api_url', url);
   },
 
   async boot() {
@@ -97,6 +119,7 @@ const App = {
       <p class="muted">الصق رابط تطبيق الويب من Google Apps Script (ينتهي بـ <code>/exec</code>).</p>
       <label class="field"><span>رابط الخادم</span><input id="a-url" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec"></label>
       <button class="btn primary block" id="a-go">متابعة</button>
+      <p class="muted small">أو افتح «رابط الدعوة» الذي يرسله رئيس الكنترول، فيُربط الجهاز تلقائياً.</p>
       <button class="btn ghost block" id="a-demo">تجربة بدون خادم (وضع تجريبي على هذا الجهاز فقط)</button>
       <p class="err" id="a-err"></p>`);
     el.querySelector('#a-go').onclick = async () => {

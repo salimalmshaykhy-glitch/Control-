@@ -424,3 +424,6 @@ input:disabled { background: #f6f7fb; color: #aab; }
 .lock-card .small { font-size: 14px; }
 .pill.head { font: inherit; font-size: 15px; cursor: pointer; border: 1px solid #c9d5fb; background: var(--primary-l); color: var(--primary); display: inline-flex; align-items: center; gap: 5px; }
 .pill.head svg { width: 15px; height: 15px; }
+
+.invite-in { width: 100%; font: inherit; font-size: 14px; padding: 9px 12px; border: 1px dashed var(--primary); border-radius: 10px; background: var(--primary-l); color: var(--primary-d); margin-bottom: 10px; }
+.muted.small, p.small { font-size: 14px; }

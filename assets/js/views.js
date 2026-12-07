@@ -166,6 +166,16 @@ Views.settings = el => {
         <button class="btn danger" data-act="logout">تسجيل الخروج</button>
       </div>
     </div>
+    <div class="card"><h3>رابط دعوة أعضاء الكنترول</h3>
+      ${Api.url === 'demo' ? '<p class="muted">هذا الجهاز في الوضع التجريبي. يظهر رابط الدعوة هنا عند الاتصال بالخادم الحقيقي.</p>' : `
+      <p class="muted">أرسل هذا الرابط لأعضاء الكنترول: يفتحه العضو مرة واحدة على حاسوبه أو هاتفه فيرتبط بالخادم مباشرة، ثم يكتب البريد وكلمة المرور فقط.</p>
+      <input class="invite-in" id="invite" dir="ltr" readonly value="${val(App.inviteLink())}">
+      <div class="row-btns">
+        <button class="btn primary" data-act="copyInvite">نسخ الرابط</button>
+        ${navigator.share ? '<button class="btn" data-act="shareInvite">مشاركة…</button>' : ''}
+      </div>
+      <p class="muted small">الرابط وحده لا يكشف أي بيانات؛ الدخول يحتاج كلمة المرور. أرسله لأعضاء الكنترول فقط.</p>`}
+    </div>
     ${Guard.settingsCard()}
     <div class="card"><h3>نسخة احتياطية (للطوارئ فقط)</h3>
       <p class="muted">البيانات تُحفظ تلقائياً في Google Sheet ومشتركة بين الأجهزة. استخدم هذا عند الطوارئ فقط.</p>
@@ -195,6 +205,12 @@ Views.settings = el => {
       } catch (e) { UI.toast(e.message, 'error'); }
     },
     ...Guard.settingsActs(),
+    copyInvite: async () => {
+      const i = U.$('#invite');
+      try { await navigator.clipboard.writeText(i.value); } catch (e) { i.select(); document.execCommand('copy'); }
+      UI.toast('تم نسخ رابط الدعوة', 'ok');
+    },
+    shareInvite: () => navigator.share({ title: 'نظام الكنترول', text: 'رابط الدخول إلى نظام الكنترول (يحتاج كلمة المرور):', url: App.inviteLink() }).catch(() => {}),
     export: async () => (await Guard.require()) && U.download('نسخة-الكنترول-' + U.today() + '.json', JSON.stringify(App.state, null, 1), 'application/json'),
     editLog: async () => {
       const box = U.$('#editlog');
