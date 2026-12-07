@@ -148,6 +148,7 @@ input:disabled { background: #f6f7fb; color: #aab; }
 .alert.bad { background: var(--bad-l); border-color: #f3b4b4; color: #8f1d1d; }
 .alert.ok { background: var(--ok-l); border-color: #b6e3c9; color: #0e6b40; }
 .alert.info { background: var(--primary-l); border-color: #c6d3fb; color: var(--primary-d); }
+.alert.warn { background: var(--warn-l); border-color: #f5dfae; color: #7a4f0e; }
 .suggest { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .empty { text-align: center; padding: 30px 10px; color: var(--muted); }
 .steps { margin: 0; padding-right: 20px; }
@@ -494,3 +495,11 @@ input:disabled { background: #f6f7fb; color: #aab; }
 .scr-bar button { font: inherit; font-size: 18px; background: rgba(255,255,255,.1); color: #fff; border: 0; border-radius: 8px; padding: 4px 12px; cursor: pointer; }
 .scr-bar button:hover { background: rgba(255,255,255,.22); }
 .scr-present:fullscreen .scr-stage { width: min(100vw, calc(100vh * 16 / 9)); }
+
+/* ---------- صناديق الشرح ---------- */
+.help-box { margin: 12px 0; border: 1px solid #d5e0ff; background: #f5f8ff; border-radius: 12px; }
+.help-box summary { cursor: pointer; padding: 10px 14px; font-weight: 700; color: var(--primary-d); }
+.help-body { padding: 0 16px 12px; font-size: 16px; line-height: 1.8; }
+.help-body ol { margin: 4px 0 8px; padding-right: 22px; }
+.help-body p { margin: 6px 0; }
+.alert .small { font-size: 14px; margin-top: 4px; }

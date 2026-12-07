@@ -16,7 +16,7 @@ Views.progress = el => {
   const st = App.state, C = App.ctx();
   const S = Model.progressSummary(st);
   const today = U.today();
-  const teachersOf = it => st.staff.filter(p => C.teachesSubject(p, it.subject) && (!p.grades.length || p.grades.some(g => U.norm(g) === U.norm(it.grade))));
+  const teachersOf = it => C.teachersOf(it.subject, it.grade);
   // اقتراحات إنهاء الإعفاء: انتهى التصحيح ولا يزال للمعلمين أيام تصحيح قادمة
   const suggestions = S.items.filter(it => it.stages.correction === 'done' &&
     it.exams.some(x => !x.correctionEndedOn && (correctionLastDay(x) || '') > today) && teachersOf(it).length);

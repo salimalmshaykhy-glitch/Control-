@@ -17,6 +17,11 @@ const U = {
     return String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ');
   },
 
+  /** مفتاح مطابقة للمادة أو الصف: «الرياضيات» = «رياضيات»، «الصف العاشر» = «العاشر» = «عاشر» */
+  matchKey(s) {
+    return U.norm(s).replace(/^(الصف|صف|ماده|مادة)\s+/, '').split(' ').map(w => w.replace(/^ال(?=..)/, '')).join(' ');
+  },
+
   splitList(s) {
     if (Array.isArray(s)) return s.map(x => String(x).trim()).filter(Boolean);
     return String(s || '').split(/[,،;؛\n]+/).map(x => x.trim()).filter(Boolean);

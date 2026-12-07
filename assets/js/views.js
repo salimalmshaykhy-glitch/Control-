@@ -342,6 +342,15 @@ Views.committees = el => {
 /* ======================= الكادر البشري ======================= */
 Views.staff = el => {
   const st = App.state, C = App.ctx();
+  const examSubjects = Array.from(new Map(st.exams.filter(x => x.subject).map(x => [U.matchKey(x.subject), x.subject])).values());
+  const exKeys = new Set(examSubjects.map(U.matchKey));
+  const um = new Map();
+  if (st.exams.length) st.staff.filter(p => p.role === 'teacher').forEach(p => p.subjects.forEach(s => {
+    if (exKeys.has(U.matchKey(s))) return;
+    if (!um.has(s)) um.set(s, []);
+    um.get(s).push(p.name);
+  }));
+  const unmatched = Array.from(um.entries());
   const q = App.params.staffQ || '';
   const list = st.staff.filter(p => !q || U.norm(p.name + ' ' + p.subjects.join(' ')).includes(U.norm(q)))
     .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
@@ -354,14 +363,19 @@ Views.staff = el => {
       <input class="search" id="q" placeholder="بحث بالاسم أو المادة…" value="${val(q)}">
     </div>
     <p class="muted">أعمدة Excel بالترتيب: الاسم | الصفة (معلم/إداري) | المواد | الصفوف — افصل بين المواد أو الصفوف بفاصلة.</p>
+    ${unmatched.length ? `<div class="alert warn"><b>مواد لا تطابق أي مادة في جداول الامتحانات:</b>
+      ${unmatched.map(([sub, names]) => `<span class="tag" title="${val(names.join('، '))}">${U.esc(sub)} <small>(${names.length})</small></span>`).join(' ')}
+      <div class="small">لن يُعرف أن هؤلاء يدرّسون المادة. اكتب اسم المادة كما هو في جداول الامتحانات${examSubjects.length ? ': ' + examSubjects.map(U.esc).join('، ') : ''}.</div></div>` : ''}
+    ${HELP_SUBJECTS}
     <datalist id="grades-dl">${C.grades.map(g => `<option value="${val(g)}">`).join('')}</datalist>
     ${list.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>م</th><th>الاسم</th><th>الصفة</th><th>المواد</th><th>الصفوف</th><th>حد أقصى للنصاب</th><th>إعفاء كلي</th><th></th></tr></thead><tbody>
     ${list.map((p, i) => `<tr class="${p.exemptAll ? 'muted-row' : ''}">
       <td>${i + 1}</td>
       <td><input data-path="staff#${p.id}.name" data-label="اسم" value="${val(p.name)}"></td>
       <td><select data-path="staff#${p.id}.role" data-label="الصفة"><option value="teacher" ${p.role === 'teacher' ? 'selected' : ''}>معلم</option><option value="admin" ${p.role === 'admin' ? 'selected' : ''}>إداري</option></select></td>
-      <td><input data-type="list" data-path="staff#${p.id}.subjects" data-label="مواد ${val(p.name)}" value="${val(p.subjects.join('، '))}" ${p.role === 'admin' ? 'disabled' : ''}></td>
-      <td><input data-type="list" data-path="staff#${p.id}.grades" data-label="صفوف ${val(p.name)}" value="${val(p.grades.join('، '))}" ${p.role === 'admin' ? 'disabled' : ''}></td>
+      <td><input data-type="list" data-path="staff#${p.id}.subjects" data-label="مواد ${val(p.name)}" value="${val(p.subjects.join('، '))}" ${p.role === 'admin' ? 'disabled' : ''}
+        class="${p.role === 'teacher' && p.subjects.some(s => um.has(s)) ? 'invalid' : ''}" placeholder="${p.role === 'admin' ? '' : 'مثل: الرياضيات، الفيزياء'}"></td>
+      <td><input data-type="list" data-path="staff#${p.id}.grades" data-label="صفوف ${val(p.name)}" value="${val(p.grades.join('، '))}" ${p.role === 'admin' ? 'disabled' : ''} placeholder="${p.role === 'admin' ? '' : 'فارغ = كل الصفوف'}"></td>
       <td><input type="number" min="0" class="w-num" placeholder="تلقائي" data-type="number" data-path="staff#${p.id}.maxLoad" data-label="الحد الأقصى لنصاب ${val(p.name)}" value="${val(p.maxLoad)}"></td>
       <td class="c"><input type="checkbox" data-path="staff#${p.id}.exemptAll" data-label="الإعفاء الكلي لـ ${val(p.name)}" ${p.exemptAll ? 'checked' : ''}></td>
       <td><button class="icon-btn danger" data-act="del" data-id="${p.id}" title="حذف">🗑</button></td></tr>`).join('')}
@@ -498,6 +512,20 @@ Views.exemptions = el => {
     : () => { App.params.exq = qi.value; App.render(); const n = U.$('#exq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
 };
 
+/** شرح كيف يربط الموقع المعلم بمادته (يظهر في الكادر وجداول الامتحانات) */
+const HELP_SUBJECTS = `<details class="help-box">
+  <summary>ℹ️ كيف يعرف الموقع أن المعلم يدرّس مادة معينة؟</summary>
+  <div class="help-body">
+    <p>من خانتي <b>«المواد»</b> و<b>«الصفوف»</b> لكل معلم في صفحة <a href="#staff">الكادر البشري</a>، بمقارنتها باسم المادة والصف في <a href="#exams">جداول الامتحانات</a>. وعليها تُطبَّق ثلاث قواعد تلقائياً:</p>
+    <ol>
+      <li><b>لا يراقب امتحان مادته:</b> معلم الرياضيات لا يوضع مراقباً في لجنة يُمتحن فيها الرياضيات، في أي صف.</li>
+      <li><b>يُعفى في أيام التصحيح:</b> من يوم الامتحان وحتى انتهاء «أيام التصحيح» المكتوبة للامتحان (دون الجمعة والسبت)، لمعلمي المادة <u>في ذلك الصف فقط</u>. إذا تُركت خانة الصفوف فارغة يُعتبر المعلم مدرّساً للمادة في كل الصفوف.</li>
+      <li><b>الاحتياط:</b> يُتجنَّب قدر الإمكان من يدرّس مادة تُمتحن في الفترة نفسها.</li>
+    </ol>
+    <p><b>مهم:</b> اكتب اسم المادة بالطريقة نفسها في الصفحتين. الموقع يتجاهل «ال» والهمزات والتاء المربوطة («رياضيات» = «الرياضيات»، و«الصف العاشر» = «العاشر»)، لكن «إنجليزي» لا تطابق «اللغة الإنجليزية». عمود <b>«معلمو المادة»</b> في جداول الامتحانات يبيّن عدد المعلمين المطابقين لكل امتحان؛ وإذا ظهر «لا يوجد» فراجع الكتابة.</p>
+  </div>
+</details>`;
+
 /* ======================= جداول الامتحانات ======================= */
 Views.exams = el => {
   const st = App.state, C = App.ctx(), s = st.settings;
@@ -540,7 +568,7 @@ Views.exams = el => {
     <p class="muted">أعمدة Excel: الصف | التاريخ | الفترة (1/2) | المادة | أيام التصحيح | يبدأ (اختياري، الافتراضي 08:00) | المدة بالساعات (مثل 2 أو 2.5)</p>
     ${g ? `
       <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : '<span class="err">لا توجد لجان لهذا الصف — عرّفها من شاشة اللجان</span>'}</p>
-      ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>يبدأ</th><th>مدة الامتحان</th><th>ينتهي</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
+      ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>يبدأ</th><th>مدة الامتحان</th><th>ينتهي</th><th title="المعلمون الذين يدرّسون هذه المادة لهذا الصف حسب صفحة الكادر">معلمو المادة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
       ${rows.map(x => { const w = warn(x); return `<tr class="${w.length ? 'warn-row' : ''}">
         <td><input type="date" data-path="exams#${x.id}.date" data-label="تاريخ امتحان ${val(x.subject)}" value="${val(x.date)}"></td>
         <td>${U.isDate(x.date) ? U.dayName(x.date) : ''}</td>
@@ -549,11 +577,14 @@ Views.exams = el => {
         <td><input type="time" class="w-time" data-x-start="${x.id}" value="${val(x.start)}"></td>
         <td>${durSelect(x)}</td>
         <td class="dur-cell" dir="ltr">${x.start && x.end ? U.esc(x.end) : '<span class="muted">—</span>'}</td>
+        <td>${(t => t.length ? `<span class="tag" title="${val(t.map(p => p.name).join('، '))}">${t.length} ${t.length === 1 ? 'معلم' : t.length === 2 ? 'معلمان' : 'معلمين'}</span>`
+          : '<span class="badge warn" title="لم يُكتب هذا الاسم للمادة عند أي معلم في صفحة الكادر، أو الصف غير مكتوب عنده">لا يوجد</span>')(C.teachersOf(x.subject, x.grade))}</td>
         <td><input type="number" min="0" max="30" class="w-num" data-type="number" data-path="exams#${x.id}.correctionDays" data-label="أيام تصحيح ${val(x.subject)}" value="${val(x.correctionDays)}"></td>
         <td>${w.map(m => `<span class="badge warn">${m}</span>`).join(' ')}</td>
         <td><button class="icon-btn danger" data-act="del" data-id="${x.id}">🗑</button></td></tr>`; }).join('')}
       </tbody></table></div>` : emptyState('لا توجد امتحانات لهذا الصف بعد.')}
-      <button class="btn primary" data-act="add">+ إضافة امتحان للصف ${U.esc(g)}</button>`
+      <button class="btn primary" data-act="add">+ إضافة امتحان للصف ${U.esc(g)}</button>
+      ${HELP_SUBJECTS}`
     : emptyState('أضف صفاً (أو عرّف اللجان أولاً لتظهر صفوفها هنا).', '<button class="btn primary" data-act="newGrade">+ صف جديد</button>')}
   </div>`;
   bindPaths(el);

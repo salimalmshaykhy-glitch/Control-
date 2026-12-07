@@ -95,10 +95,10 @@ const Model = {
     st.staff.forEach(p => {
       const m = {};
       if (p.role === 'teacher') {
-        const subs = p.subjects.map(U.norm), grs = p.grades.map(U.norm);
+        const subs = p.subjects.map(U.matchKey), grs = p.grades.map(U.matchKey);
         st.exams.forEach(x => {
-          if (!U.isDate(x.date) || !subs.includes(U.norm(x.subject))) return;
-          if (grs.length && !grs.includes(U.norm(x.grade))) return;
+          if (!U.isDate(x.date) || !subs.includes(U.matchKey(x.subject))) return;
+          if (grs.length && !grs.includes(U.matchKey(x.grade))) return;
           let d = x.date, left = Number(x.correctionDays) || 0, guard = 0;
           while (left > 0 && guard++ < 200) {
             if (!U.isWeekend(d)) {
@@ -129,7 +129,10 @@ const Model = {
     st.staff.forEach(p => {
       C.availDays[p.id] = C.examDates.filter(d => C.slotsOn(d).some(sl => C.available(p.id, d, sl.period))).length;
     });
-    C.teachesSubject = (p, subject) => p && p.role === 'teacher' && p.subjects.some(x => U.norm(x) === U.norm(subject));
+    C.teachesSubject = (p, subject) => p && p.role === 'teacher' && p.subjects.some(x => U.matchKey(x) === U.matchKey(subject));
+    /** معلمو مادة في صف (للتصحيح): الصفوف الفارغة = كل الصفوف */
+    C.teachersOf = (subject, grade) => st.staff.filter(p => C.teachesSubject(p, subject) &&
+      (!p.grades.length || p.grades.some(g => U.matchKey(g) === U.matchKey(grade))));
     return C;
   },
 
