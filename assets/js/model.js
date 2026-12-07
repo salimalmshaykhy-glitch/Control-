@@ -24,7 +24,12 @@ const Model = {
         title: 'كشف توزيع المراقبين على اللجان',
         signatures: ['رئيس الكنترول', 'مدير المدرسة'],
       },
-      committees: [],   // {id, num, grade, hall, students, observers}
+      screens: {        // شاشات اللجان (PowerPoint)
+        title: 'امتحان نهاية الفصل الدراسي الأول – الدور الأول',
+        year: '',       // فارغ = يُحسب تلقائياً من تاريخ البداية
+        font: 'Arial',
+      },
+      committees: [],   // {id, num, grade, hall, students, observers, seatFrom}
       staff: [],        // {id, name, role:'teacher'|'admin', subjects[], grades[], maxLoad, exemptAll}
       exemptions: [],   // {id, staffId, from, to, period:0|1|2}
       exams: [],        // {id, grade, date, period, subject, correctionDays, correctionEndedOn}
@@ -41,6 +46,7 @@ const Model = {
     const out = Object.assign(d, st);
     out.settings = Object.assign(Model.defaults().settings, st.settings || {});
     out.header = Object.assign(Model.defaults().header, st.header || {});
+    out.screens = Object.assign(Model.defaults().screens, st.screens || {});
     ['committees', 'staff', 'exemptions', 'exams', 'assignments'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     ['days', 'progress', 'meta'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
     out.staff.forEach(p => { p.subjects = U.splitList(p.subjects); p.grades = U.splitList(p.grades); });
@@ -117,6 +123,26 @@ const Model = {
     });
     C.teachesSubject = (p, subject) => p && p.role === 'teacher' && p.subjects.some(x => U.norm(x) === U.norm(subject));
     return C;
+  },
+
+  /** أرقام الجلوس لكل لجنة: متتالية داخل كل صف حسب ترتيب اللجان وعدد الطلاب، مع إمكانية تحديد البداية يدوياً */
+  seatRanges(st) {
+    const out = {}, next = {};
+    st.committees.slice().sort((a, b) => a.num - b.num).forEach(c => {
+      const g = U.norm(c.grade);
+      const n = Number(c.students) || 0;
+      const from = Number(c.seatFrom) > 0 ? Number(c.seatFrom) : (next[g] || 1);
+      out[c.id] = { from, to: n ? from + n - 1 : 0, auto: !(Number(c.seatFrom) > 0) };
+      next[g] = from + n;
+    });
+    return out;
+  },
+
+  /** زمن الامتحان بالكلمات: من حقل الامتحان، أو محسوب من وقت الفترة */
+  examDuration(st, x) {
+    if (x.duration && String(x.duration).trim()) return String(x.duration).trim();
+    const p = st.settings.periods.find(q => Number(q.id) === Number(x.period));
+    return p ? U.durationText(U.minutesBetween(p.start, p.end)) : '';
   },
 
   /** فحص القواعد الصارمة لوضع فرد في خانة. يعيد قائمة الأسباب (فارغة = لا تعارض) */

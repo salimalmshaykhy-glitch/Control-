@@ -129,6 +129,8 @@ input:disabled { background: #f6f7fb; color: #aab; }
 .tbl.edit input:focus { background: #fff; }
 .tbl td.c { text-align: center; }
 .w-num { width: 80px; }
+.w-dur { width: 150px; }
+.seats-cell { white-space: nowrap; }
 .muted-row td { color: #a0a6bb; }
 .warn-row { background: var(--warn-l); }
 .short-row td { color: var(--bad); }
@@ -281,6 +283,17 @@ input:disabled { background: #f6f7fb; color: #aab; }
   .big-num { font-size: 154px; }
   .ss-slide h2 { font-size: 35px; }
 }
+
+/* ---------- شاشات اللجان ---------- */
+.scr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+.scr-item { margin: 0; }
+.scr-item figcaption { font-size: 15px; color: var(--muted); margin-top: 6px; }
+.scr-slide { position: relative; aspect-ratio: 16 / 9; background: #1f2229; border-radius: 8px; overflow: hidden; container-type: inline-size; color: #fff; font-weight: 700; }
+.scr-box { position: absolute; border: 0.3cqw solid #d9dde3; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.35; padding: 0 1cqw; }
+.scr-box.subj { color: #f6c744; }
+.scr-box .pre { white-space: pre; }
+.issues { color: var(--bad); margin: 0 0 10px; padding-right: 20px; }
+.sel-row td { background: var(--primary-l); }
 
 /* ---------- عند الفتح كتطبيق على الهاتف ---------- */
 .topbar { padding-top: max(12px, env(safe-area-inset-top)); padding-left: max(22px, env(safe-area-inset-left)); padding-right: max(22px, env(safe-area-inset-right)); }

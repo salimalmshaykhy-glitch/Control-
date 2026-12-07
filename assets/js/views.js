@@ -243,22 +243,25 @@ function resizeImage(file, max) {
 Views.committees = el => {
   const st = App.state, C = App.ctx();
   const list = C.committeesSorted;
+  const seats = Model.seatRanges(st);
   el.innerHTML = `
   <div class="card">
     <div class="toolbar">
       <button class="btn primary" data-act="add">+ إضافة لجنة</button>
       <button class="btn" data-act="bulk">إضافة عدة لجان لصف</button>
       <label class="btn">استيراد من Excel<input type="file" accept=".xlsx,.xls,.csv" id="xl-in" hidden></label>
-      <span class="muted">أعمدة Excel: رقم اللجنة | الصف | القاعة/المقر | عدد الطلاب</span>
+      <span class="muted">أعمدة Excel: رقم اللجنة | الصف | القاعة/المقر | عدد الطلاب — أرقام الجلوس تُحسب تلقائياً متتالية داخل كل صف (يمكن تحديد البداية يدوياً)</span>
     </div>
     <datalist id="grades-dl">${C.grades.map(g => `<option value="${val(g)}">`).join('')}</datalist>
-    ${list.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>رقم</th><th>اللجنة</th><th>الصف التابعة له</th><th>القاعة/المقر</th><th>عدد الطلاب</th><th>عدد المراقبين</th><th></th></tr></thead><tbody>
+    ${list.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>رقم</th><th>اللجنة</th><th>الصف التابعة له</th><th>القاعة/المقر</th><th>عدد الطلاب</th><th>أرقام الجلوس</th><th>عدد المراقبين</th><th></th></tr></thead><tbody>
     ${list.map(c => `<tr>
       <td><input type="number" min="1" class="w-num" data-type="number" data-path="committees#${c.id}.num" data-label="رقم اللجنة" value="${val(c.num)}"></td>
       <td><b>${U.committeeName(c.num)}</b></td>
       <td><input list="grades-dl" data-path="committees#${c.id}.grade" data-label="صف اللجنة" value="${val(c.grade)}"></td>
       <td><input data-path="committees#${c.id}.hall" data-label="مقر اللجنة" value="${val(c.hall)}"></td>
       <td><input type="number" min="0" class="w-num" data-type="number" data-path="committees#${c.id}.students" data-label="عدد الطلاب" value="${val(c.students)}"></td>
+      <td class="seats-cell"><input type="number" min="1" class="w-num" placeholder="${seats[c.id].from}" title="بداية أرقام الجلوس (اتركه فارغاً للحساب التلقائي)" data-type="number" data-path="committees#${c.id}.seatFrom" data-label="بداية أرقام جلوس ${U.committeeName(c.num)}" value="${val(c.seatFrom)}">
+        <span class="muted">${seats[c.id].to ? '← ' + seats[c.id].to : ''}</span></td>
       <td><select data-type="number" data-path="committees#${c.id}.observers" data-label="عدد مراقبي اللجنة">
         <option value="" ${!c.observers ? 'selected' : ''}>افتراضي (${st.settings.defaultObservers})</option>
         <option value="1" ${Number(c.observers) === 1 ? 'selected' : ''}>1</option><option value="2" ${Number(c.observers) === 2 ? 'selected' : ''}>2</option>
@@ -465,12 +468,13 @@ Views.exams = el => {
     <p class="muted">أعمدة Excel: الصف | التاريخ | الفترة (1/2) | المادة | أيام التصحيح</p>
     ${g ? `
       <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : '<span class="err">لا توجد لجان لهذا الصف — عرّفها من شاشة اللجان</span>'}</p>
-      ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
+      ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>الزمن</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
       ${rows.map(x => { const w = warn(x); return `<tr class="${w.length ? 'warn-row' : ''}">
         <td><input type="date" data-path="exams#${x.id}.date" data-label="تاريخ امتحان ${val(x.subject)}" value="${val(x.date)}"></td>
         <td>${U.isDate(x.date) ? U.dayName(x.date) : ''}</td>
         <td><select data-type="number" data-path="exams#${x.id}.period" data-label="فترة امتحان ${val(x.subject)}">${C.periods.concat(Number(x.period) > C.periods.length ? [{ id: x.period, name: C.periodName(x.period) }] : []).map(p => `<option value="${p.id}" ${Number(p.id) === Number(x.period) ? 'selected' : ''}>${U.esc(p.name)}</option>`).join('')}</select></td>
         <td><input data-path="exams#${x.id}.subject" data-label="مادة امتحان" value="${val(x.subject)}"></td>
+        <td><input class="w-dur" placeholder="${val(Model.examDuration(st, Object.assign({}, x, { duration: '' })))}" title="اتركه فارغاً ليُحسب من وقت الفترة" data-path="exams#${x.id}.duration" data-label="زمن امتحان ${val(x.subject)}" value="${val(x.duration)}"></td>
         <td><input type="number" min="0" max="30" class="w-num" data-type="number" data-path="exams#${x.id}.correctionDays" data-label="أيام تصحيح ${val(x.subject)}" value="${val(x.correctionDays)}"></td>
         <td>${w.map(m => `<span class="badge warn">${m}</span>`).join(' ')}</td>
         <td><button class="icon-btn danger" data-act="del" data-id="${x.id}">🗑</button></td></tr>`; }).join('')}

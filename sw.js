@@ -1,13 +1,13 @@
 /* عامل الخدمة: يجعل الموقع قابلاً للتثبيت كتطبيق ويفتح دون إنترنت.
  * ملفات الموقع: الشبكة أولاً (لتصل التحديثات فوراً)، ثم النسخة المحفوظة عند انقطاع الاتصال.
  * طلبات الخادم (Google Apps Script) لا تمر من هنا إطلاقاً. */
-const CACHE = 'control-v4';
+const CACHE = 'control-v5';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/app.css',
   './assets/js/config.js', './assets/js/util.js', './assets/js/model.js', './assets/js/engine.js',
   './assets/js/ui.js', './assets/js/api.js', './assets/js/views.js', './assets/js/schedule.js',
-  './assets/js/reports.js', './assets/js/app.js',
+  './assets/js/reports.js', './assets/js/screens.js', './assets/js/app.js',
   './assets/icons/icon-192.png', './assets/icons/apple-touch-icon.png',
 ];
 

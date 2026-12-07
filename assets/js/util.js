@@ -86,6 +86,38 @@ const U = {
     return arr;
   },
 
+  /** أرقام عربية مشرقية: 2025 ← ٢٠٢٥ */
+  arNum(v) { return String(v == null ? '' : v).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]); },
+
+  /** مدة بالكلمات: 150 ← ساعتان ونصف */
+  durationText(mins) {
+    mins = Math.round(Number(mins) || 0);
+    if (mins <= 0) return '';
+    const h = Math.floor(mins / 60), m = mins % 60;
+    const hw = { 1: 'ساعة', 2: 'ساعتان', 3: 'ثلاث ساعات', 4: 'أربع ساعات', 5: 'خمس ساعات' }[h] || (h ? U.arNum(h) + ' ساعات' : '');
+    const mw = { 15: 'ربع', 30: 'نصف', 45: 'ثلاثة أرباع' }[m] || (m ? U.arNum(m) + ' دقيقة' : '');
+    if (!h) return m === 30 ? 'نصف ساعة' : U.arNum(m) + ' دقيقة';
+    if (!m) return h === 1 ? 'ساعة واحدة' : hw;
+    return hw + ' و' + mw;
+  },
+  minutesBetween(a, b) {
+    if (!/^\d{1,2}:\d{2}$/.test(a || '') || !/^\d{1,2}:\d{2}$/.test(b || '')) return 0;
+    const t = x => { const [h, m] = x.split(':').map(Number); return h * 60 + m; };
+    return Math.max(0, t(b) - t(a));
+  },
+
+  /** العام الدراسي الافتراضي من تاريخ: ١٤٤٧هـ – ٢٠٢٥/٢٠٢٦م */
+  academicYear(d) {
+    const dt = U.isDate(d) ? U.parse(d) : new Date();
+    const y = dt.getUTCFullYear(), m = dt.getUTCMonth() + 1;
+    const y1 = m >= 8 ? y : y - 1;
+    let hijri = '';
+    try {
+      hijri = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y1, 8, 1))).replace(/\D/g, '');
+    } catch (e) { hijri = ''; }
+    return (hijri ? U.arNum(hijri) + 'هـ – ' : '') + U.arNum(y1 + '/' + (y1 + 1)) + 'م';
+  },
+
   pct(a, b) { return b ? Math.round((a / b) * 100) : 0; },
 
   $(sel, root) { return (root || document).querySelector(sel); },
