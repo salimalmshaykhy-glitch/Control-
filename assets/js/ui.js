@@ -1,0 +1,114 @@
+/* عناصر واجهة عامة: نوافذ، تنبيهات، رسائل قصيرة */
+'use strict';
+
+const UI = {
+  modal({ title, body, buttons, wide, danger, onOpen }) {
+    return new Promise(resolve => {
+      const root = document.getElementById('modal-root');
+      const wrap = document.createElement('div');
+      wrap.className = 'modal-backdrop';
+      wrap.innerHTML = `<div class="modal ${wide ? 'wide' : ''} ${danger ? 'danger' : ''}" role="dialog" aria-modal="true">
+        <div class="modal-head"><h3>${U.esc(title || '')}</h3><button class="icon-btn" data-x aria-label="إغلاق">✕</button></div>
+        <div class="modal-body"></div>
+        <div class="modal-foot"></div></div>`;
+      const bodyEl = wrap.querySelector('.modal-body');
+      if (typeof body === 'string') bodyEl.innerHTML = body; else if (body) bodyEl.appendChild(body);
+      const foot = wrap.querySelector('.modal-foot');
+      const close = v => { wrap.remove(); resolve(v); };
+      (buttons || [{ id: 'ok', label: 'حسناً', cls: 'primary' }]).forEach(b => {
+        const btn = document.createElement('button');
+        btn.className = 'btn ' + (b.cls || '');
+        btn.textContent = b.label;
+        btn.onclick = () => {
+          if (b.validate && !b.validate(wrap)) return;
+          close(b.collect ? b.collect(wrap) : b.id);
+        };
+        foot.appendChild(btn);
+      });
+      wrap.querySelector('[data-x]').onclick = () => close(null);
+      wrap.addEventListener('keydown', e => { if (e.key === 'Escape') close(null); });
+      root.appendChild(wrap);
+      const first = wrap.querySelector('input,select,textarea');
+      if (first) setTimeout(() => first.focus(), 30);
+      if (onOpen) onOpen(wrap, close);
+    });
+  },
+
+  alert(msg, title) { return UI.modal({ title: title || 'تنبيه', body: `<p>${U.esc(msg)}</p>` }); },
+
+  async confirm(msg, title, okLabel, danger) {
+    const r = await UI.modal({
+      title: title || 'تأكيد', danger, body: `<p>${U.esc(msg)}</p>`,
+      buttons: [{ id: 'no', label: 'إلغاء' }, { id: 'yes', label: okLabel || 'تأكيد', cls: danger ? 'danger' : 'primary' }],
+    });
+    return r === 'yes';
+  },
+
+  choose(title, msg, options) {
+    return UI.modal({ title, body: `<p>${U.esc(msg)}</p>`, buttons: [{ id: null, label: 'إلغاء' }].concat(options) });
+  },
+
+  /** تنبيه أحمر بالتعارضات مع القواعد الصارمة */
+  async conflict(reasons, who) {
+    const r = await UI.modal({
+      title: 'تعارض مع قاعدة صارمة', danger: true,
+      body: `<div class="conflict-box"><p><b>${U.esc(who || '')}</b></p><ul>${reasons.map(x => `<li>${U.esc(x)}</li>`).join('')}</ul>
+        <p class="muted">يمكنك الحفظ رغم التعارض بعد التأكيد، وستبقى الخانة معلّمة بالتعارض.</p></div>`,
+      buttons: [{ id: 'no', label: 'إلغاء' }, { id: 'yes', label: 'حفظ رغم التعارض', cls: 'danger' }],
+    });
+    return r === 'yes';
+  },
+
+  /** نموذج إدخال بسيط: fields = [{name,label,type,value,options,required,placeholder}] */
+  form(title, fields, okLabel) {
+    const body = fields.map(f => {
+      const v = f.value == null ? '' : f.value;
+      let input;
+      if (f.type === 'select') input = `<select name="${f.name}">${f.options.map(o => `<option value="${U.esc(o.value)}" ${String(o.value) === String(v) ? 'selected' : ''}>${U.esc(o.label)}</option>`).join('')}</select>`;
+      else if (f.type === 'textarea') input = `<textarea name="${f.name}" rows="${f.rows || 3}" placeholder="${U.esc(f.placeholder || '')}">${U.esc(v)}</textarea>`;
+      else if (f.type === 'checkbox') input = `<label class="check"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}> ${U.esc(f.text || '')}</label>`;
+      else input = `<input name="${f.name}" type="${f.type || 'text'}" value="${U.esc(v)}" placeholder="${U.esc(f.placeholder || '')}" ${f.min != null ? 'min="' + f.min + '"' : ''} ${f.dir ? 'dir="' + f.dir + '"' : ''}>`;
+      return `<label class="field"><span>${U.esc(f.label)}${f.required ? ' *' : ''}</span>${input}${f.hint ? `<small class="muted">${U.esc(f.hint)}</small>` : ''}</label>`;
+    }).join('');
+    return UI.modal({
+      title, body: `<form class="form-grid" onsubmit="return false">${body}</form>`,
+      buttons: [{ id: null, label: 'إلغاء' }, {
+        id: 'ok', label: okLabel || 'حفظ', cls: 'primary',
+        validate: w => {
+          for (const f of fields) {
+            const el = w.querySelector(`[name="${f.name}"]`);
+            if (f.required && !String(el.value).trim()) { el.focus(); el.classList.add('invalid'); return false; }
+          }
+          return true;
+        },
+        collect: w => {
+          const o = {};
+          fields.forEach(f => { const el = w.querySelector(`[name="${f.name}"]`); o[f.name] = f.type === 'checkbox' ? el.checked : el.value.trim(); });
+          return o;
+        },
+      }],
+    });
+  },
+
+  toast(msg, kind) {
+    const root = document.getElementById('toast-root');
+    const t = document.createElement('div');
+    t.className = 'toast ' + (kind || 'info');
+    t.textContent = msg;
+    root.appendChild(t);
+    setTimeout(() => t.classList.add('show'), 10);
+    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 3200);
+  },
+
+  ring(pct, size, label, color) {
+    size = size || 160;
+    const r = size / 2 - 12, c = 2 * Math.PI * r, off = c * (1 - Math.min(100, Math.max(0, pct)) / 100);
+    return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="ring-bg"/>
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="ring-fg" style="stroke:${color || 'var(--primary)'}"
+        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
+      <text x="50%" y="50%" class="ring-txt" dominant-baseline="central" text-anchor="middle">${label != null ? label : pct + '%'}</text></svg>`;
+  },
+
+  bar(pct, cls) { return `<div class="bar ${cls || ''}"><i style="width:${Math.min(100, pct)}%"></i></div>`; },
+};

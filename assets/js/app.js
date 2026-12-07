@@ -1,0 +1,331 @@
+/* نواة التطبيق: الإقلاع، الدخول، التنقل، التعديل والتراجع */
+'use strict';
+
+const ICONS = {
+  dashboard: 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10',
+  schedule: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4M8 13h3M13 13h3M8 17h3',
+  progress: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  reports: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8',
+  planning: 'M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z',
+  exams: 'M3 6h18M3 12h18M3 18h12',
+  committees: 'M3 21V8l9-5 9 5v13M9 21v-6h6v6',
+  staff: 'M9 11a4 4 0 100-8 4 4 0 000 8zM1 21v-1a7 7 0 0114 0v1M17 11a3 3 0 100-6M23 21v-1a6 6 0 00-4-5.6',
+  exemptions: 'M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6z',
+  settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
+};
+const icon = (name, size) => `<svg class="ico" width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[name] || ''}"/></svg>`;
+
+const NAV = [
+  ['dashboard', 'لوحة التحكم'],
+  ['schedule', 'التوزيع والمتابعة اليومية'],
+  ['progress', 'إنجاز المواد'],
+  ['reports', 'التقارير والإحصائيات'],
+  ['planning', 'التخطيط المسبق'],
+  ['exams', 'جداول الامتحانات'],
+  ['committees', 'اللجان'],
+  ['staff', 'الكادر البشري'],
+  ['exemptions', 'الإعفاءات'],
+  ['settings', 'الإعدادات'],
+];
+
+const App = {
+  state: null,
+  C: null,
+  undoStack: [],
+  view: 'dashboard',
+  params: {},
+  pendingRender: false,
+
+  /* ---------------- الإقلاع ---------------- */
+  async init() {
+    const qs = new URLSearchParams(location.search);
+    if (qs.has('demo')) LS.set('api_url', 'demo');
+    if (qs.has('reset-server')) { LS.del('api_url'); }
+    App.view = (location.hash || '#dashboard').slice(1) || 'dashboard';
+    window.addEventListener('hashchange', () => { App.view = location.hash.slice(1) || 'dashboard'; App.params = {}; App.render(); App.closeNav(); });
+    await App.boot();
+  },
+
+  async boot() {
+    if (!Api.url) return App.screenConnect();
+    if (Api.url === 'demo' && !Api.token) { // الوضع التجريبي: دخول تلقائي ببيانات نموذجية
+      if (!Api.deviceName) LS.set('device_name', 'جهاز تجريبي');
+      const r = await Api.call('login', { email: Mock.DEMO_EMAIL, password: Mock.DEMO_PW });
+      if (r.ok) LS.set('token', r.token);
+    }
+    if (!Api.token) {
+      let info;
+      try { info = await Api.call('ping'); } catch (e) { return App.screenError(e.message); }
+      if (!info.configured) return App.screenSetup();
+      return App.screenLogin();
+    }
+    if (!Api.deviceName) {
+      const ok = await App.askDeviceName(true);
+      if (!ok) return;
+    }
+    App.enterMain();
+  },
+
+  enterMain() {
+    const draft = Sync.editing ? LS.get('draft', null) : null;
+    App.state = Model.normalize(draft || LS.get('cache', null));
+    App.C = null;
+    U.$('#auth').hidden = true;
+    U.$('#shell').hidden = false;
+    App.renderNav();
+    App.render();
+    App.renderStatus();
+    Sync.start();
+    Slideshow.init();
+  },
+
+  /* ---------------- شاشات الدخول ---------------- */
+  authScreen(html) {
+    U.$('#shell').hidden = true;
+    const el = U.$('#auth');
+    el.hidden = false;
+    el.innerHTML = `<div class="auth-card"><div class="auth-brand"><div class="logo-dot">ك</div><div><h1>نظام الكنترول</h1>
+      <p>إدارة مراقبة الامتحانات والتصحيح والرصد</p></div></div>${html}<p class="ver">الإصدار ${APP_VERSION}</p></div>`;
+    return el;
+  },
+
+  screenConnect() {
+    const el = App.authScreen(`<h2>ربط الموقع بالخادم</h2>
+      <p class="muted">الصق رابط تطبيق الويب من Google Apps Script (ينتهي بـ <code>/exec</code>).</p>
+      <label class="field"><span>رابط الخادم</span><input id="a-url" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <button class="btn primary block" id="a-go">متابعة</button>
+      <button class="btn ghost block" id="a-demo">تجربة بدون خادم (وضع تجريبي على هذا الجهاز فقط)</button>
+      <p class="err" id="a-err"></p>`);
+    el.querySelector('#a-go').onclick = async () => {
+      const url = el.querySelector('#a-url').value.trim();
+      if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { el.querySelector('#a-err').textContent = 'الرابط غير صحيح'; return; }
+      LS.set('api_url', url);
+      App.boot();
+    };
+    el.querySelector('#a-demo').onclick = () => { LS.set('api_url', 'demo'); App.boot(); };
+  },
+
+  screenError(msg) {
+    const el = App.authScreen(`<h2>تعذّر الاتصال</h2><p class="err">${U.esc(msg)}</p>
+      <button class="btn primary block" id="a-retry">إعادة المحاولة</button>
+      <button class="btn ghost block" id="a-change">تغيير رابط الخادم</button>`);
+    el.querySelector('#a-retry').onclick = () => App.boot();
+    el.querySelector('#a-change').onclick = () => { LS.del('api_url'); App.boot(); };
+  },
+
+  screenSetup() {
+    const el = App.authScreen(`<h2>الإعداد الأول</h2>
+      <p class="muted">حدّد إيميل الكنترول وكلمة المرور للحساب المشترك. تُحفظ كلمة المرور مشفّرة.</p>
+      <label class="field"><span>اسم هذا الجهاز</span><input id="a-dev" placeholder="مثل: حاسوب غرفة الكنترول" value="${U.esc(Api.deviceName)}"></label>
+      <label class="field"><span>إيميل الكنترول</span><input id="a-email" type="email" dir="ltr"></label>
+      <label class="field"><span>كلمة المرور (6 أحرف على الأقل)</span><input id="a-pw" type="password" dir="ltr"></label>
+      <label class="field"><span>تأكيد كلمة المرور</span><input id="a-pw2" type="password" dir="ltr"></label>
+      <button class="btn primary block" id="a-go">إنشاء الحساب</button><p class="err" id="a-err"></p>`);
+    el.querySelector('#a-go').onclick = async () => {
+      const err = el.querySelector('#a-err');
+      const dev = el.querySelector('#a-dev').value.trim(), pw = el.querySelector('#a-pw').value;
+      if (!dev) { err.textContent = 'اكتب اسم الجهاز'; return; }
+      if (pw !== el.querySelector('#a-pw2').value) { err.textContent = 'كلمتا المرور غير متطابقتين'; return; }
+      LS.set('device_name', dev);
+      try {
+        const r = await Api.call('setup', { email: el.querySelector('#a-email').value.trim(), password: pw });
+        if (!r.ok) { err.textContent = r.error; return; }
+        LS.set('token', r.token);
+        App.boot();
+      } catch (e) { err.textContent = e.message; }
+    };
+  },
+
+  screenLogin() {
+    const el = App.authScreen(`<h2>تسجيل الدخول</h2>
+      <label class="field"><span>إيميل الكنترول</span><input id="a-email" type="email" dir="ltr" autocomplete="username"></label>
+      <label class="field"><span>كلمة المرور</span><input id="a-pw" type="password" dir="ltr" autocomplete="current-password"></label>
+      <button class="btn primary block" id="a-go">دخول</button>
+      <button class="btn link" id="a-forgot">نسيت كلمة المرور؟</button>
+      <p class="err" id="a-err"></p>`);
+    const go = async () => {
+      const err = el.querySelector('#a-err');
+      err.textContent = '';
+      try {
+        const r = await Api.call('login', { email: el.querySelector('#a-email').value.trim(), password: el.querySelector('#a-pw').value });
+        if (!r.ok) { err.textContent = r.error; return; }
+        LS.set('token', r.token);
+        App.boot();
+      } catch (e) { err.textContent = e.message; }
+    };
+    el.querySelector('#a-go').onclick = go;
+    el.querySelector('#a-pw').onkeydown = e => { if (e.key === 'Enter') go(); };
+    el.querySelector('#a-forgot').onclick = () => App.screenForgot();
+  },
+
+  screenForgot() {
+    const el = App.authScreen(`<h2>استعادة كلمة المرور</h2>
+      <p class="muted">سيُرسل رمز مؤقت صالح لمدة 15 دقيقة إلى إيميل الكنترول.</p>
+      <label class="field"><span>إيميل الكنترول</span><input id="a-email" type="email" dir="ltr"></label>
+      <button class="btn primary block" id="a-send">إرسال الرمز</button>
+      <div id="a-step2" hidden>
+        <label class="field"><span>الرمز المرسل</span><input id="a-code" dir="ltr" inputmode="numeric"></label>
+        <label class="field"><span>كلمة المرور الجديدة</span><input id="a-pw" type="password" dir="ltr"></label>
+        <button class="btn primary block" id="a-reset">تعيين كلمة المرور</button>
+      </div>
+      <button class="btn link" id="a-back">العودة لتسجيل الدخول</button>
+      <p class="err" id="a-err"></p>`);
+    const err = el.querySelector('#a-err');
+    el.querySelector('#a-send').onclick = async () => {
+      try {
+        const r = await Api.call('forgot', { email: el.querySelector('#a-email').value.trim() });
+        if (!r.ok) { err.textContent = r.error; return; }
+        err.textContent = '';
+        el.querySelector('#a-step2').hidden = false;
+        UI.toast('إذا كان الإيميل صحيحاً فقد أُرسل الرمز', 'info');
+      } catch (e) { err.textContent = e.message; }
+    };
+    el.querySelector('#a-reset').onclick = async () => {
+      try {
+        const r = await Api.call('reset', { code: el.querySelector('#a-code').value, password: el.querySelector('#a-pw').value });
+        if (!r.ok) { err.textContent = r.error; return; }
+        UI.toast('تم تعيين كلمة المرور، سجّل الدخول', 'ok');
+        App.screenLogin();
+      } catch (e) { err.textContent = e.message; }
+    };
+    el.querySelector('#a-back').onclick = () => App.screenLogin();
+  },
+
+  async askDeviceName(required) {
+    const r = await UI.form(required ? 'اسم هذا الجهاز' : 'تغيير اسم الجهاز', [
+      { name: 'name', label: 'اسم الجهاز (يظهر في سجل التعديلات)', value: Api.deviceName, placeholder: 'مثل: حاسوب غرفة الكنترول', required: true },
+    ]);
+    if (!r) { if (required) return App.askDeviceName(true); return false; }
+    LS.set('device_name', r.name);
+    App.renderStatus();
+    return true;
+  },
+
+  onAuthLost() {
+    if (!Api.token) return;
+    LS.del('token');
+    location.reload();
+  },
+
+  async logout() {
+    if (Sync.editing && !(await UI.confirm('يوجد تعديل مفتوح لم يُحفظ. هل تريد الحفظ ثم الخروج؟', 'تسجيل الخروج', 'حفظ والخروج'))) return;
+    if (Sync.editing) await Sync.save();
+    try { await Api.call('logout'); } catch (e) { /* */ }
+    ['token', 'cache', 'rev', 'draft', 'editing', 'changes', 'events'].forEach(LS.del);
+    location.hash = '';
+    location.reload();
+  },
+
+  /* ---------------- البيانات ---------------- */
+  ctx() { if (!App.C) App.C = Model.ctx(App.state); return App.C; },
+
+  applyRemoteState(st) {
+    App.state = Model.normalize(st);
+    App.C = null;
+    LS.set('cache', App.state);
+    const a = document.activeElement;
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && U.$('#view').contains(a)) {
+      if (!App.pendingRender) { App.pendingRender = true; a.addEventListener('blur', () => { App.pendingRender = false; App.render(); }, { once: true }); }
+      return;
+    }
+    App.render();
+  },
+
+  /** كل تعديل يمر من هنا: يفتح القفل إن لزم، يحفظ نقطة للتراجع، ويسجّل الوصف */
+  async mutate(desc, fn, event) {
+    if (!Sync.editing) {
+      const ok = await Sync.startEdit();
+      if (!ok) { App.render(); return false; }
+    }
+    const before = JSON.stringify(App.state);
+    try {
+      const r = fn(App.state);
+      if (r === false) return false;
+    } catch (e) {
+      App.state = JSON.parse(before);
+      Reporter.error('mutate: ' + desc, e);
+      UI.toast('تعذّر تنفيذ العملية', 'error');
+      return false;
+    }
+    App.undoStack.push({ snap: before, desc });
+    if (App.undoStack.length > 60) App.undoStack.shift();
+    App.C = null;
+    Sync.recordChange(desc, event);
+    App.render();
+    App.renderStatus();
+    return true;
+  },
+
+  undo() {
+    const last = App.undoStack.pop();
+    if (!last) return;
+    App.state = JSON.parse(last.snap);
+    App.C = null;
+    Sync.recordChange('تراجع عن: ' + last.desc);
+    App.render();
+    App.renderStatus();
+    UI.toast('تم التراجع عن: ' + last.desc, 'info');
+  },
+
+  /* ---------------- العرض ---------------- */
+  renderNav() {
+    U.$('#nav').innerHTML = NAV.map(([id, label]) => `<a href="#${id}" data-v="${id}">${icon(id)}<span>${label}</span></a>`).join('');
+    U.$('#menu-btn').onclick = () => document.body.classList.toggle('nav-open');
+    U.$('#nav-backdrop').onclick = () => App.closeNav();
+  },
+  closeNav() { document.body.classList.remove('nav-open'); },
+
+  render() {
+    if (!App.state) return;
+    const v = Views[App.view] ? App.view : 'dashboard';
+    U.$$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.v === v));
+    const label = (NAV.find(n => n[0] === v) || [])[1];
+    U.$('#page-title').textContent = label || '';
+    const el = U.$('#view');
+    const scroll = el.scrollTop;
+    const inner = document.createElement('div');
+    inner.className = 'view-inner view-' + v;
+    el.replaceChildren(inner);
+    try {
+      Views[v](inner);
+    } catch (e) {
+      Reporter.error('render: ' + v, e);
+      inner.innerHTML = '<div class="card"><p class="err">حدث خطأ في عرض هذه الصفحة.</p></div>';
+    }
+    el.scrollTop = scroll;
+  },
+
+  renderStatus() {
+    const st = U.$('#status');
+    if (!st) return;
+    const pending = Queue.items().filter(x => x.action === 'saveState').length;
+    let net;
+    if (!Api.online) net = `<span class="pill off">● غير متصل${pending ? ' — حفظ بانتظار الرفع' : ''}</span>`;
+    else if (pending) net = `<span class="pill warn">● جارٍ رفع الحفظ…</span>`;
+    else net = `<span class="pill on">● متصل${Api.url === 'demo' ? ' (تجريبي)' : ''}</span>`;
+    let lock = '';
+    if (Sync.editing) lock = `<span class="pill edit">✎ التعديل مفتوح على هذا الحاسوب</span>`;
+    else if (Sync.lock && !Sync.lock.mine) lock = `<span class="pill lock">🔒 التعديل مفتوح على الحاسوب الآخر${Sync.lock.by ? ': ' + U.esc(Sync.lock.by) : ''}</span>`;
+    st.innerHTML = net + lock;
+
+    const acts = U.$('#edit-actions');
+    if (Sync.editing) {
+      acts.innerHTML = `<button class="btn" id="b-undo" ${App.undoStack.length ? '' : 'disabled'} title="تراجع عن آخر تعديل">↶ تراجع${App.undoStack.length ? ' (' + App.undoStack.length + ')' : ''}</button>
+        <button class="btn ghost" id="b-cancel">إلغاء</button>
+        <button class="btn primary" id="b-save">💾 حفظ${Sync.changes.length ? ' (' + Sync.changes.length + ')' : ''}</button>`;
+      U.$('#b-undo').onclick = () => App.undo();
+      U.$('#b-save').onclick = () => Sync.save();
+      U.$('#b-cancel').onclick = async () => {
+        if (!Sync.changes.length || await UI.confirm('ستُلغى كل التعديلات غير المحفوظة.', 'إلغاء التعديل', 'إلغاء التعديلات', true)) Sync.cancelEdit();
+      };
+    } else {
+      acts.innerHTML = `<button class="btn primary" id="b-edit">✎ بدء التعديل</button>`;
+      U.$('#b-edit').onclick = () => Sync.startEdit().then(() => App.render());
+    }
+  },
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  U.$('#b-show').onclick = () => Slideshow.show();
+  App.init().catch(e => Reporter.error('App.init', e));
+});

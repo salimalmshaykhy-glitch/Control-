@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a8a">
+  <title>نظام الكنترول — مراقبة الامتحانات</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231e3a8a'/><text x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='Arial'>ك</text></svg>">
+</head>
+<body>
+  <div id="auth" class="auth" hidden></div>
+
+  <div id="shell" class="shell" hidden>
+    <aside class="sidebar">
+      <div class="brand"><div class="logo-dot">ك</div><div><b>نظام الكنترول</b><small>مراقبة الامتحانات</small></div></div>
+      <nav id="nav"></nav>
+    </aside>
+    <div id="nav-backdrop" class="nav-backdrop"></div>
+    <main class="main-area">
+      <header class="topbar">
+        <button id="menu-btn" class="icon-btn menu-btn" aria-label="القائمة">☰</button>
+        <h2 id="page-title"></h2>
+        <div id="status" class="status"></div>
+        <span class="spacer"></span>
+        <div id="edit-actions" class="edit-actions"></div>
+        <button id="b-show" class="btn ghost" title="شاشة العرض الإحصائية">▶ شاشة العرض</button>
+      </header>
+      <section id="view" class="view"></section>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root"></div>
+  <div id="slideshow" class="slideshow" hidden></div>
+  <div id="print-root" class="print-root"></div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/util.js"></script>
+  <script src="assets/js/model.js"></script>
+  <script src="assets/js/engine.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/views.js"></script>
+  <script src="assets/js/schedule.js"></script>
+  <script src="assets/js/reports.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

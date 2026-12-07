@@ -1,0 +1,546 @@
+/* الشاشات: لوحة التحكم، الإعدادات، اللجان، الكادر، الإعفاءات، الجداول، التخطيط */
+'use strict';
+
+const Views = {};
+
+/* ---------- أدوات ربط الحقول بالحالة ---------- */
+/** مسار مثل "settings.startDate" أو "staff#id.name" */
+function resolvePath(st, path) {
+  const segs = path.split('.');
+  let obj = st;
+  for (let i = 0; i < segs.length - 1; i++) {
+    const [k, id] = segs[i].split('#');
+    obj = obj[k];
+    if (id != null) obj = obj.find(x => String(x.id) === id);
+    if (obj == null) return null;
+  }
+  return { obj, key: segs[segs.length - 1] };
+}
+
+function fieldValue(el) {
+  const t = el.dataset.type;
+  if (el.type === 'checkbox') return el.checked;
+  if (t === 'number') return el.value === '' ? null : Number(el.value);
+  if (t === 'list') return U.splitList(el.value);
+  if (t === 'lines') return el.value.split('\n').map(x => x.trim()).filter(Boolean);
+  return el.value;
+}
+
+/** يربط كل عنصر يحمل data-path بتعديل الحالة عند التغيير */
+function bindPaths(root, labelFn) {
+  U.$$('[data-path]', root).forEach(el => {
+    el.addEventListener('change', () => {
+      const path = el.dataset.path;
+      const v = fieldValue(el);
+      App.mutate(labelFn ? labelFn(el) : ('تعديل ' + (el.dataset.label || path)), st => {
+        const r = resolvePath(st, path);
+        if (!r) return false;
+        if (JSON.stringify(r.obj[r.key]) === JSON.stringify(v)) return false;
+        r.obj[r.key] = v;
+      });
+    });
+  });
+}
+
+function onAct(root, handlers) {
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b || !root.contains(b)) return;
+    const h = handlers[b.dataset.act];
+    if (h) { e.preventDefault(); h(b.dataset, b, e); }
+  });
+}
+
+const val = v => U.esc(v == null ? '' : v);
+const emptyState = (msg, action) => `<div class="empty"><p>${msg}</p>${action || ''}</div>`;
+
+/* ======================= لوحة التحكم ======================= */
+Views.dashboard = el => {
+  const st = App.state, C = App.ctx();
+  const today = U.today();
+  const todaySlots = C.slotsOn(today);
+  const activeToday = todaySlots.reduce((n, sl) => n + C.activeCommittees(sl.date, sl.period).length, 0);
+  const passed = C.examDates.filter(d => d < today || (st.days[d] && st.days[d].locked)).length;
+  const total = C.examDates.length;
+  const shorts = Model.shortages(st, C).filter(s => !(st.days[s.date] && st.days[s.date].locked));
+  const prog = Model.progressSummary(st);
+  const conflicts = st.assignments.filter(a => a.conflicts && a.conflicts.length && !(st.days[a.date] && st.days[a.date].locked));
+  const setupSteps = [
+    [st.settings.startDate && st.settings.endDate, 'تحديد الفترة الامتحانية', 'settings'],
+    [st.committees.length, 'تعريف اللجان', 'committees'],
+    [st.staff.length, 'إدخال الكادر البشري', 'staff'],
+    [st.exams.length, 'إدخال جداول الامتحانات', 'exams'],
+    [st.assignments.length, 'توليد جدول التوزيع', 'schedule'],
+  ];
+  const nextDay = C.examDates.find(d => d >= today);
+
+  el.innerHTML = `
+    <div class="grid kpis">
+      <div class="kpi"><div class="kpi-n">${activeToday}</div><div class="kpi-l">لجان نشطة اليوم</div></div>
+      <div class="kpi"><div class="kpi-n">${passed}/${total}</div><div class="kpi-l">أيام الامتحانات المنجزة</div></div>
+      <div class="kpi ${shorts.length ? 'bad' : ''}"><div class="kpi-n">${shorts.length}</div><div class="kpi-l">لجان ناقصة</div></div>
+      <div class="kpi ${conflicts.length ? 'warn' : ''}"><div class="kpi-n">${conflicts.length}</div><div class="kpi-l">تعارضات متجاوزة يدوياً</div></div>
+    </div>
+    ${setupSteps.some(s => !s[0]) ? `<div class="card"><h3>خطوات الإعداد</h3><ol class="steps">${setupSteps.map(s =>
+      `<li class="${s[0] ? 'done' : ''}"><a href="#${s[2]}">${s[1]}</a>${s[0] ? ' ✓' : ''}</li>`).join('')}</ol></div>` : ''}
+    <div class="grid two">
+      <div class="card"><h3>إنجاز المواد</h3>
+        <div class="rings">
+          <div>${UI.ring(prog.correction, 120, null, 'var(--c1)')}<p>التصحيح</p></div>
+          <div>${UI.ring(prog.audit, 120, null, 'var(--c2)')}<p>التدقيق</p></div>
+          <div>${UI.ring(prog.record, 120, null, 'var(--c3)')}<p>الرصد</p></div>
+        </div>
+      </div>
+      <div class="card"><h3>اليوم: ${U.dateLabel(today)}</h3>
+        ${todaySlots.length ? todaySlots.map(sl => `<p>${U.esc(C.periodName(sl.period))}: <b>${C.activeCommittees(sl.date, sl.period).length}</b> لجنة نشطة</p>`).join('')
+          : `<p class="muted">لا توجد امتحانات اليوم.${nextDay ? ' أقرب يوم امتحان: ' + U.dateLabel(nextDay) : ''}</p>`}
+        <div class="row-btns">
+          ${todaySlots.length ? `<a class="btn primary" href="#schedule" data-act="goDay" data-date="${today}">متابعة اليوم</a>
+          <button class="btn" data-act="printToday">طباعة كشف التوقيع</button>` : ''}
+          <button class="btn ghost" data-act="show">شاشة العرض</button>
+        </div>
+      </div>
+    </div>
+    <div class="card"><h3>لجان ناقصة ${shorts.length ? `<span class="badge bad">${shorts.length}</span>` : ''}</h3>
+      ${shorts.length ? `<table class="tbl"><thead><tr><th>اليوم</th><th>الفترة</th><th>اللجنة</th><th>المقر</th><th>المتوفر/المطلوب</th><th></th></tr></thead><tbody>
+        ${shorts.map(s => `<tr class="short-row"><td>${U.dateLabel(s.date)}</td><td>${U.esc(C.periodName(s.period))}</td><td>${U.committeeName(s.committee.num)}</td>
+        <td>${U.esc(s.committee.hall)}</td><td>${s.have}/${s.need}</td><td><a href="#schedule" data-act="goDay" data-date="${s.date}">معالجة</a></td></tr>`).join('')}
+      </tbody></table>` : '<p class="muted">لا توجد لجان ناقصة.</p>'}
+    </div>`;
+  onAct(el, {
+    goDay: d => { Schedule.date = d.date; location.hash = 'schedule'; },
+    printToday: () => Print.signatureSheet(today),
+    show: () => Slideshow.show(),
+  });
+};
+
+/* ======================= الإعدادات ======================= */
+Views.settings = el => {
+  const st = App.state, s = st.settings, h = st.header;
+  const wd = U.workDays(s.startDate, s.endDate);
+  el.innerHTML = `
+  <div class="grid two">
+    <div class="card"><h3>الفترة الامتحانية</h3>
+      <div class="form-grid">
+        <label class="field"><span>تاريخ البداية</span><input type="date" data-path="settings.startDate" data-label="تاريخ البداية" value="${val(s.startDate)}"></label>
+        <label class="field"><span>تاريخ النهاية</span><input type="date" data-path="settings.endDate" data-label="تاريخ النهاية" value="${val(s.endDate)}"></label>
+      </div>
+      <p class="muted">أيام العمل في الفترة: <b>${wd.length}</b> يوماً (تُستثنى الجمعة والسبت تلقائياً).</p>
+      <div class="form-grid">
+        <label class="field"><span>الفترات اليومية</span><select data-path="settings.periodsCount" data-type="number" data-label="عدد الفترات">
+          <option value="1" ${Number(s.periodsCount) === 1 ? 'selected' : ''}>فترة واحدة</option>
+          <option value="2" ${Number(s.periodsCount) !== 1 ? 'selected' : ''}>فترتان (أولى/ثانية)</option></select></label>
+        <label class="field"><span>المراقبون لكل لجنة (افتراضي)</span><select data-path="settings.defaultObservers" data-type="number" data-label="عدد المراقبين الافتراضي">
+          <option value="1" ${Number(s.defaultObservers) === 1 ? 'selected' : ''}>مراقب واحد</option>
+          <option value="2" ${Number(s.defaultObservers) === 2 ? 'selected' : ''}>مراقبان</option></select></label>
+        <label class="field"><span>عدد الاحتياط لكل فترة امتحان</span><input type="number" min="0" max="20" data-type="number" data-path="settings.reservesPerSlot" data-label="عدد الاحتياط" value="${val(s.reservesPerSlot)}"></label>
+        <label class="field"><span>وقت إرسال كشف اليوم الصباحي</span><input type="time" data-path="settings.morningTime" data-label="وقت الإرسال الصباحي" value="${val(s.morningTime)}"></label>
+      </div>
+      <h4>الفترات</h4>
+      ${s.periods.slice(0, Number(s.periodsCount) === 1 ? 1 : 2).map(p => `<div class="form-grid three">
+        <label class="field"><span>الاسم</span><input data-path="settings.periods#${p.id}.name" data-label="اسم الفترة" value="${val(p.name)}"></label>
+        <label class="field"><span>من</span><input type="time" data-path="settings.periods#${p.id}.start" data-label="بداية الفترة" value="${val(p.start)}"></label>
+        <label class="field"><span>إلى</span><input type="time" data-path="settings.periods#${p.id}.end" data-label="نهاية الفترة" value="${val(p.end)}"></label></div>`).join('')}
+    </div>
+
+    <div class="card"><h3>ترويسة الطباعة</h3>
+      <div class="logo-row">
+        <div class="logo-box">${h.logo ? `<img src="${h.logo}" alt="الشعار">` : '<span class="muted">لا يوجد شعار</span>'}</div>
+        <div><label class="btn">رفع شعار المعهد<input type="file" accept="image/*" id="logo-in" hidden></label>
+        ${h.logo ? '<button class="btn ghost" data-act="rmLogo">حذف الشعار</button>' : ''}</div>
+      </div>
+      <label class="field"><span>العنوان الرئيسي</span><input data-path="header.title" data-label="عنوان الترويسة" value="${val(h.title)}"></label>
+      <div class="form-grid">
+        <label class="field"><span>نص اليمين</span><textarea rows="3" data-path="header.right" data-label="نص يمين الترويسة">${val(h.right)}</textarea></label>
+        <label class="field"><span>نص اليسار</span><textarea rows="3" data-path="header.left" data-label="نص يسار الترويسة">${val(h.left)}</textarea></label>
+      </div>
+      <label class="field"><span>مسميات التوقيع في التذييل (سطر لكل مسمى)</span><textarea rows="3" data-type="lines" data-path="header.signatures" data-label="مسميات التوقيع">${val((h.signatures || []).join('\n'))}</textarea></label>
+      <button class="btn" data-act="previewPrint">معاينة الترويسة</button>
+    </div>
+  </div>
+
+  <div class="grid two">
+    <div class="card"><h3>الجهاز والحساب</h3>
+      <p>اسم هذا الجهاز: <b>${U.esc(Api.deviceName)}</b> <button class="btn sm" data-act="devName">تغيير</button></p>
+      <p class="muted">رقم الإصدار: <b dir="ltr">${APP_VERSION}</b></p>
+      <div class="row-btns">
+        <button class="btn" data-act="changePw">تغيير كلمة المرور</button>
+        <button class="btn danger" data-act="logout">تسجيل الخروج</button>
+      </div>
+    </div>
+    <div class="card"><h3>نسخة احتياطية (للطوارئ فقط)</h3>
+      <p class="muted">البيانات تُحفظ تلقائياً في Google Sheet ومشتركة بين الأجهزة. استخدم هذا عند الطوارئ فقط.</p>
+      <div class="row-btns">
+        <button class="btn" data-act="export">تصدير نسخة JSON</button>
+        <label class="btn">استيراد نسخة JSON<input type="file" accept=".json,application/json" id="json-in" hidden></label>
+      </div>
+    </div>
+  </div>
+  <div class="card"><h3>سجل التعديلات</h3><div id="editlog"><button class="btn" data-act="editLog">عرض آخر التعديلات</button></div></div>`;
+
+  bindPaths(el);
+  onAct(el, {
+    rmLogo: () => App.mutate('حذف الشعار', st => { st.header.logo = ''; }),
+    previewPrint: () => Print.preview(),
+    devName: () => App.askDeviceName(false).then(() => App.render()),
+    logout: () => App.logout(),
+    changePw: async () => {
+      const r = await UI.form('تغيير كلمة المرور', [
+        { name: 'old', label: 'كلمة المرور الحالية', type: 'password', required: true, dir: 'ltr' },
+        { name: 'pw', label: 'كلمة المرور الجديدة', type: 'password', required: true, dir: 'ltr' },
+      ]);
+      if (!r) return;
+      try {
+        const res = await Api.call('changePassword', { oldPassword: r.old, newPassword: r.pw });
+        UI.toast(res.ok ? 'تم تغيير كلمة المرور' : res.error, res.ok ? 'ok' : 'error');
+      } catch (e) { UI.toast(e.message, 'error'); }
+    },
+    export: () => U.download('نسخة-الكنترول-' + U.today() + '.json', JSON.stringify(App.state, null, 1), 'application/json'),
+    editLog: async () => {
+      const box = U.$('#editlog');
+      box.innerHTML = '<p class="muted">جارٍ التحميل…</p>';
+      try {
+        const r = await Api.call('getEditLog');
+        const rows = (r && r.rows) || [];
+        box.innerHTML = rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>الوقت</th><th>الجهاز</th><th>التعديل</th></tr></thead><tbody>${rows.map(x =>
+          `<tr><td dir="ltr">${U.esc(x[0])}</td><td>${U.esc(x[1])}</td><td>${U.esc(x[2])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">لا توجد تعديلات بعد.</p>';
+      } catch (e) { box.innerHTML = `<p class="err">${U.esc(e.message)}</p>`; }
+    },
+  });
+  U.$('#logo-in', el).onchange = async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const data = await resizeImage(f, 320);
+    App.mutate('رفع شعار المعهد', st => { st.header.logo = data; });
+  };
+  U.$('#json-in', el).onchange = async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data || !Array.isArray(data.staff) || !data.settings) throw new Error('ملف غير صالح');
+      if (!(await UI.confirm('سيتم استبدال كل البيانات الحالية بمحتوى الملف. هل أنت متأكد؟', 'استيراد نسخة احتياطية', 'استبدال', true))) return;
+      App.mutate('استيراد نسخة احتياطية JSON', st => { Object.keys(st).forEach(k => delete st[k]); Object.assign(st, Model.normalize(data)); });
+    } catch (err) { UI.alert('تعذّر قراءة الملف: ' + err.message); }
+  };
+};
+
+function resizeImage(file, max) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/* ======================= اللجان ======================= */
+Views.committees = el => {
+  const st = App.state, C = App.ctx();
+  const list = C.committeesSorted;
+  el.innerHTML = `
+  <div class="card">
+    <div class="toolbar">
+      <button class="btn primary" data-act="add">+ إضافة لجنة</button>
+      <button class="btn" data-act="bulk">إضافة عدة لجان لصف</button>
+      <label class="btn">استيراد من Excel<input type="file" accept=".xlsx,.xls,.csv" id="xl-in" hidden></label>
+      <span class="muted">أعمدة Excel: رقم اللجنة | الصف | القاعة/المقر | عدد الطلاب</span>
+    </div>
+    <datalist id="grades-dl">${C.grades.map(g => `<option value="${val(g)}">`).join('')}</datalist>
+    ${list.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>رقم</th><th>اللجنة</th><th>الصف التابعة له</th><th>القاعة/المقر</th><th>عدد الطلاب</th><th>عدد المراقبين</th><th></th></tr></thead><tbody>
+    ${list.map(c => `<tr>
+      <td><input type="number" min="1" class="w-num" data-type="number" data-path="committees#${c.id}.num" data-label="رقم اللجنة" value="${val(c.num)}"></td>
+      <td><b>${U.committeeName(c.num)}</b></td>
+      <td><input list="grades-dl" data-path="committees#${c.id}.grade" data-label="صف اللجنة" value="${val(c.grade)}"></td>
+      <td><input data-path="committees#${c.id}.hall" data-label="مقر اللجنة" value="${val(c.hall)}"></td>
+      <td><input type="number" min="0" class="w-num" data-type="number" data-path="committees#${c.id}.students" data-label="عدد الطلاب" value="${val(c.students)}"></td>
+      <td><select data-type="number" data-path="committees#${c.id}.observers" data-label="عدد مراقبي اللجنة">
+        <option value="" ${!c.observers ? 'selected' : ''}>افتراضي (${st.settings.defaultObservers})</option>
+        <option value="1" ${Number(c.observers) === 1 ? 'selected' : ''}>1</option><option value="2" ${Number(c.observers) === 2 ? 'selected' : ''}>2</option>
+        <option value="3" ${Number(c.observers) === 3 ? 'selected' : ''}>3</option></select></td>
+      <td><button class="icon-btn danger" data-act="del" data-id="${c.id}" title="حذف">🗑</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="muted">إجمالي اللجان: ${list.length} — إجمالي الطلاب: ${list.reduce((n, c) => n + (Number(c.students) || 0), 0)}</p>`
+    : emptyState('لم تُعرَّف أي لجنة بعد.')}
+  </div>`;
+  bindPaths(el);
+  const nextNum = () => (list.length ? Math.max(...list.map(c => Number(c.num) || 0)) : 0) + 1;
+  onAct(el, {
+    add: async () => {
+      const r = await UI.form('إضافة لجنة', [
+        { name: 'num', label: 'رقم اللجنة', type: 'number', value: nextNum(), required: true },
+        { name: 'grade', label: 'الصف', required: true, value: C.grades[0] || '' },
+        { name: 'hall', label: 'القاعة/المقر' },
+        { name: 'students', label: 'عدد الطلاب', type: 'number' },
+      ]);
+      if (!r) return;
+      App.mutate('إضافة ' + U.committeeName(r.num), st => { st.committees.push({ id: U.uid(), num: Number(r.num), grade: r.grade, hall: r.hall, students: Number(r.students) || 0, observers: null }); });
+    },
+    bulk: async () => {
+      const r = await UI.form('إضافة عدة لجان لصف', [
+        { name: 'grade', label: 'الصف', required: true },
+        { name: 'count', label: 'عدد اللجان', type: 'number', value: 5, required: true },
+        { name: 'from', label: 'يبدأ الترقيم من', type: 'number', value: nextNum(), required: true },
+        { name: 'hall', label: 'بادئة اسم القاعة (اختياري)', placeholder: 'قاعة' },
+      ]);
+      if (!r) return;
+      const n = Math.min(100, Number(r.count) || 0), from = Number(r.from) || 1;
+      App.mutate(`إضافة ${n} لجان للصف ${r.grade}`, st => {
+        for (let i = 0; i < n; i++) st.committees.push({ id: U.uid(), num: from + i, grade: r.grade, hall: r.hall ? r.hall + ' ' + (from + i) : '', students: 0, observers: null });
+      });
+    },
+    del: async d => {
+      const c = C.committeeById[d.id];
+      if (!(await UI.confirm(`حذف ${U.committeeName(c.num)}؟ ستُحذف تكليفاتها غير المقفلة أيضاً.`, 'حذف لجنة', 'حذف', true))) return;
+      App.mutate('حذف ' + U.committeeName(c.num), st => {
+        st.committees = st.committees.filter(x => x.id !== d.id);
+        st.assignments = st.assignments.filter(a => a.committeeId !== d.id || (st.days[a.date] && st.days[a.date].locked));
+      });
+    },
+  });
+  U.$('#xl-in', el).onchange = e => Excel.importRows(e.target.files[0], rows => {
+    const items = rows.map(r => ({ num: Number(r[0]), grade: String(r[1] || '').trim(), hall: String(r[2] || '').trim(), students: Number(r[3]) || 0 }))
+      .filter(x => x.num && x.grade);
+    if (!items.length) return UI.alert('لم يُعثر على صفوف صالحة في الملف.');
+    App.mutate(`استيراد ${items.length} لجنة من Excel`, st => {
+      items.forEach(it => {
+        const ex = st.committees.find(c => Number(c.num) === it.num);
+        if (ex) Object.assign(ex, it); else st.committees.push(Object.assign({ id: U.uid(), observers: null }, it));
+      });
+    });
+  });
+};
+
+/* ======================= الكادر البشري ======================= */
+Views.staff = el => {
+  const st = App.state, C = App.ctx();
+  const q = App.params.staffQ || '';
+  const list = st.staff.filter(p => !q || U.norm(p.name + ' ' + p.subjects.join(' ')).includes(U.norm(q)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  el.innerHTML = `
+  <div class="card">
+    <div class="toolbar">
+      <button class="btn primary" data-act="add">+ إضافة فرد</button>
+      <label class="btn">استيراد من Excel<input type="file" accept=".xlsx,.xls,.csv" id="xl-in" hidden></label>
+      <button class="btn ghost" data-act="tpl">تنزيل نموذج Excel</button>
+      <input class="search" id="q" placeholder="بحث بالاسم أو المادة…" value="${val(q)}">
+    </div>
+    <p class="muted">أعمدة Excel بالترتيب: الاسم | الصفة (معلم/إداري) | المواد | الصفوف — افصل بين المواد أو الصفوف بفاصلة.</p>
+    <datalist id="grades-dl">${C.grades.map(g => `<option value="${val(g)}">`).join('')}</datalist>
+    ${list.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>م</th><th>الاسم</th><th>الصفة</th><th>المواد</th><th>الصفوف</th><th>حد أقصى للنصاب</th><th>إعفاء كلي</th><th></th></tr></thead><tbody>
+    ${list.map((p, i) => `<tr class="${p.exemptAll ? 'muted-row' : ''}">
+      <td>${i + 1}</td>
+      <td><input data-path="staff#${p.id}.name" data-label="اسم" value="${val(p.name)}"></td>
+      <td><select data-path="staff#${p.id}.role" data-label="الصفة"><option value="teacher" ${p.role === 'teacher' ? 'selected' : ''}>معلم</option><option value="admin" ${p.role === 'admin' ? 'selected' : ''}>إداري</option></select></td>
+      <td><input data-type="list" data-path="staff#${p.id}.subjects" data-label="مواد ${val(p.name)}" value="${val(p.subjects.join('، '))}" ${p.role === 'admin' ? 'disabled' : ''}></td>
+      <td><input data-type="list" data-path="staff#${p.id}.grades" data-label="صفوف ${val(p.name)}" value="${val(p.grades.join('، '))}" ${p.role === 'admin' ? 'disabled' : ''}></td>
+      <td><input type="number" min="0" class="w-num" placeholder="تلقائي" data-type="number" data-path="staff#${p.id}.maxLoad" data-label="الحد الأقصى لنصاب ${val(p.name)}" value="${val(p.maxLoad)}"></td>
+      <td class="c"><input type="checkbox" data-path="staff#${p.id}.exemptAll" data-label="الإعفاء الكلي لـ ${val(p.name)}" ${p.exemptAll ? 'checked' : ''}></td>
+      <td><button class="icon-btn danger" data-act="del" data-id="${p.id}" title="حذف">🗑</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="muted">المعلمون: ${st.staff.filter(p => p.role === 'teacher').length} — الإداريون: ${st.staff.filter(p => p.role === 'admin').length} — معفون كلياً: ${st.staff.filter(p => p.exemptAll).length}</p>`
+    : emptyState(q ? 'لا نتائج.' : 'لم يُضف أي فرد بعد.')}
+  </div>`;
+  bindPaths(el);
+  const qi = U.$('#q', el);
+  qi.addEventListener('input', () => { App.params.staffQ = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { App.render(); const n = U.$('#q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); });
+  onAct(el, {
+    add: async () => {
+      const r = await UI.form('إضافة فرد', [
+        { name: 'name', label: 'الاسم', required: true },
+        { name: 'role', label: 'الصفة', type: 'select', value: 'teacher', options: [{ value: 'teacher', label: 'معلم' }, { value: 'admin', label: 'إداري' }] },
+        { name: 'subjects', label: 'المواد (للمعلم)', placeholder: 'رياضيات، فيزياء' },
+        { name: 'grades', label: 'الصفوف (للمعلم)', placeholder: 'العاشر، الحادي عشر' },
+        { name: 'maxLoad', label: 'حد أقصى للنصاب (اختياري)', type: 'number' },
+      ]);
+      if (!r) return;
+      App.mutate('إضافة ' + r.name, st => {
+        st.staff.push({ id: U.uid(), name: r.name, role: r.role, subjects: r.role === 'admin' ? [] : U.splitList(r.subjects), grades: r.role === 'admin' ? [] : U.splitList(r.grades), maxLoad: r.maxLoad === '' ? null : Number(r.maxLoad), exemptAll: false });
+      });
+    },
+    tpl: () => Excel.writeSheet('نموذج-الكادر.xlsx', 'الكادر', [['الاسم', 'الصفة', 'المواد', 'الصفوف'], ['أحمد محمد', 'معلم', 'رياضيات', 'العاشر، الحادي عشر'], ['سالم علي', 'إداري', '', '']]),
+    del: async d => {
+      const p = C.staffById[d.id];
+      if (!(await UI.confirm(`حذف ${p.name}؟ ستُحذف تكليفاته غير المقفلة وإعفاءاته.`, 'حذف فرد', 'حذف', true))) return;
+      App.mutate('حذف ' + p.name, st => {
+        st.staff = st.staff.filter(x => x.id !== d.id);
+        st.exemptions = st.exemptions.filter(x => x.staffId !== d.id);
+        st.assignments = st.assignments.filter(a => a.staffId !== d.id || (st.days[a.date] && st.days[a.date].locked));
+      });
+    },
+  });
+  U.$('#xl-in', el).onchange = e => Excel.importRows(e.target.files[0], rows => {
+    const items = rows.map(r => {
+      const role = /ادار|إدار/.test(String(r[1] || '')) ? 'admin' : 'teacher';
+      return { name: String(r[0] || '').trim(), role, subjects: role === 'admin' ? [] : U.splitList(r[2]), grades: role === 'admin' ? [] : U.splitList(r[3]) };
+    }).filter(x => x.name && x.name !== 'الاسم');
+    if (!items.length) return UI.alert('لم يُعثر على صفوف صالحة في الملف.');
+    App.mutate(`استيراد ${items.length} فرداً من Excel`, st => {
+      items.forEach(it => {
+        const ex = st.staff.find(p => U.norm(p.name) === U.norm(it.name));
+        if (ex) Object.assign(ex, it); else st.staff.push(Object.assign({ id: U.uid(), maxLoad: null, exemptAll: false }, it));
+      });
+    });
+  });
+};
+
+/* ======================= الإعفاءات ======================= */
+Views.exemptions = el => {
+  const st = App.state, C = App.ctx();
+  const full = st.staff.filter(p => p.exemptAll);
+  const parts = st.exemptions.slice().sort((a, b) => (a.from || '').localeCompare(b.from || ''));
+  const pName = p => Number(p) ? C.periodName(p) : 'كل اليوم';
+  el.innerHTML = `
+  <div class="card"><h3>الإعفاء الكلي طوال الفترة</h3>
+    <div class="toolbar"><button class="btn" data-act="addFull">+ إعفاء كلي</button></div>
+    ${full.length ? `<div class="chips">${full.map(p => `<span class="tag">${U.esc(p.name)} <button class="x" data-act="rmFull" data-id="${p.id}" title="إلغاء الإعفاء">✕</button></span>`).join('')}</div>` : '<p class="muted">لا يوجد.</p>'}
+  </div>
+  <div class="card"><h3>الإعفاء الجزئي / الطارئ</h3>
+    <div class="toolbar"><button class="btn primary" data-act="addPart">+ إعفاء لأيام أو فترات محددة</button></div>
+    ${parts.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>الاسم</th><th>من</th><th>إلى</th><th>الفترة</th><th></th></tr></thead><tbody>
+    ${parts.map(e => `<tr><td>${U.esc((C.staffById[e.staffId] || {}).name || '—')}</td><td>${U.dateLabel(e.from)}</td><td>${U.dateLabel(e.to || e.from)}</td><td>${U.esc(pName(e.period))}</td>
+      <td><button class="icon-btn danger" data-act="rmPart" data-id="${e.id}">🗑</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">لا يوجد.</p>'}
+    <p class="muted">بعد إضافة إعفاء طارئ لأيام قادمة، استخدم «إعادة توزيع الأيام المتبقية» من شاشة التوزيع.</p>
+  </div>`;
+  const staffOpts = st.staff.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(p => ({ value: p.id, label: p.name + (p.role === 'admin' ? ' (إداري)' : '') }));
+  onAct(el, {
+    addFull: async () => {
+      if (!staffOpts.length) return UI.alert('أضف الكادر أولاً');
+      const r = await UI.form('إعفاء كلي', [{ name: 'id', label: 'الاسم', type: 'select', options: staffOpts }]);
+      if (!r) return;
+      App.mutate('إعفاء كلي: ' + C.staffById[r.id].name, st => { st.staff.find(p => p.id === r.id).exemptAll = true; });
+    },
+    rmFull: d => App.mutate('إلغاء الإعفاء الكلي: ' + C.staffById[d.id].name, st => { st.staff.find(p => p.id === d.id).exemptAll = false; }),
+    addPart: async () => {
+      if (!staffOpts.length) return UI.alert('أضف الكادر أولاً');
+      const today = U.today();
+      const r = await UI.form('إعفاء جزئي / طارئ', [
+        { name: 'id', label: 'الاسم', type: 'select', options: staffOpts },
+        { name: 'from', label: 'من تاريخ', type: 'date', value: today, required: true },
+        { name: 'to', label: 'إلى تاريخ', type: 'date', value: today, required: true },
+        { name: 'period', label: 'الفترة', type: 'select', value: 0, options: [{ value: 0, label: 'كل اليوم' }].concat(C.periods.map(p => ({ value: p.id, label: p.name }))) },
+      ]);
+      if (!r) return;
+      if (r.to < r.from) return UI.alert('تاريخ النهاية قبل البداية');
+      App.mutate('إعفاء جزئي: ' + C.staffById[r.id].name + ' ' + r.from + (r.to !== r.from ? ' إلى ' + r.to : ''), st => {
+        st.exemptions.push({ id: U.uid(), staffId: r.id, from: r.from, to: r.to, period: Number(r.period) });
+      });
+    },
+    rmPart: d => App.mutate('حذف إعفاء جزئي', st => { st.exemptions = st.exemptions.filter(e => e.id !== d.id); }),
+  });
+};
+
+/* ======================= جداول الامتحانات ======================= */
+Views.exams = el => {
+  const st = App.state, C = App.ctx(), s = st.settings;
+  const grades = C.grades;
+  let g = App.params.grade;
+  if (!g || !grades.includes(g)) g = grades[0];
+  const rows = st.exams.filter(x => x.grade === g).sort((a, b) => (a.date + a.period).localeCompare(b.date + b.period));
+  const comms = C.committeesSorted.filter(c => U.norm(c.grade) === U.norm(g));
+  const warn = x => {
+    const w = [];
+    if (!U.isDate(x.date)) w.push('تاريخ غير صالح');
+    else {
+      if (U.isWeekend(x.date)) w.push('يوم إجازة');
+      if (s.startDate && (x.date < s.startDate || x.date > s.endDate)) w.push('خارج الفترة');
+      if (rows.filter(y => y.date === x.date && y.period === x.period).length > 1) w.push('مكرر في نفس الفترة');
+    }
+    return w;
+  };
+  el.innerHTML = `
+  <div class="card">
+    <div class="toolbar">
+      <div class="tabs">${grades.map(x => `<button class="tab ${x === g ? 'active' : ''}" data-act="tab" data-g="${val(x)}">${U.esc(x)}</button>`).join('')}</div>
+      <button class="btn ghost" data-act="newGrade">+ صف جديد</button>
+      <label class="btn">استيراد من Excel<input type="file" accept=".xlsx,.xls,.csv" id="xl-in" hidden></label>
+    </div>
+    <p class="muted">أعمدة Excel: الصف | التاريخ | الفترة (1/2) | المادة | أيام التصحيح</p>
+    ${g ? `
+      <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : '<span class="err">لا توجد لجان لهذا الصف — عرّفها من شاشة اللجان</span>'}</p>
+      ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
+      ${rows.map(x => { const w = warn(x); return `<tr class="${w.length ? 'warn-row' : ''}">
+        <td><input type="date" data-path="exams#${x.id}.date" data-label="تاريخ امتحان ${val(x.subject)}" value="${val(x.date)}"></td>
+        <td>${U.isDate(x.date) ? U.dayName(x.date) : ''}</td>
+        <td><select data-type="number" data-path="exams#${x.id}.period" data-label="فترة امتحان ${val(x.subject)}">${C.periods.concat(Number(x.period) > C.periods.length ? [{ id: x.period, name: C.periodName(x.period) }] : []).map(p => `<option value="${p.id}" ${Number(p.id) === Number(x.period) ? 'selected' : ''}>${U.esc(p.name)}</option>`).join('')}</select></td>
+        <td><input data-path="exams#${x.id}.subject" data-label="مادة امتحان" value="${val(x.subject)}"></td>
+        <td><input type="number" min="0" max="30" class="w-num" data-type="number" data-path="exams#${x.id}.correctionDays" data-label="أيام تصحيح ${val(x.subject)}" value="${val(x.correctionDays)}"></td>
+        <td>${w.map(m => `<span class="badge warn">${m}</span>`).join(' ')}</td>
+        <td><button class="icon-btn danger" data-act="del" data-id="${x.id}">🗑</button></td></tr>`; }).join('')}
+      </tbody></table></div>` : emptyState('لا توجد امتحانات لهذا الصف بعد.')}
+      <button class="btn primary" data-act="add">+ إضافة امتحان للصف ${U.esc(g)}</button>`
+    : emptyState('أضف صفاً (أو عرّف اللجان أولاً لتظهر صفوفها هنا).', '<button class="btn primary" data-act="newGrade">+ صف جديد</button>')}
+  </div>`;
+  bindPaths(el);
+  const addExam = async grade => {
+    const last = st.exams.filter(x => x.grade === grade).map(x => x.date).sort().pop();
+    let next = last ? U.addDays(last, 1) : (s.startDate || U.today());
+    while (U.isWeekend(next)) next = U.addDays(next, 1);
+    const r = await UI.form('إضافة امتحان — ' + grade, [
+      { name: 'date', label: 'التاريخ', type: 'date', value: next, required: true },
+      { name: 'period', label: 'الفترة', type: 'select', value: 1, options: C.periods.map(p => ({ value: p.id, label: p.name })) },
+      { name: 'subject', label: 'المادة', required: true },
+      { name: 'cd', label: 'عدد أيام التصحيح (يبدأ من يوم الامتحان ويُحتسب ضمنها)', type: 'number', value: 2 },
+    ]);
+    if (!r) return;
+    if (U.isWeekend(r.date) && !(await UI.confirm('التاريخ يوافق يوم إجازة (الجمعة/السبت). متابعة؟'))) return;
+    App.mutate(`إضافة امتحان ${r.subject} للصف ${grade}`, st => {
+      st.exams.push({ id: U.uid(), grade, date: r.date, period: Number(r.period), subject: r.subject, correctionDays: Number(r.cd) || 0, correctionEndedOn: null });
+    });
+  };
+  onAct(el, {
+    tab: d => { App.params.grade = d.g; App.render(); },
+    add: () => addExam(g),
+    newGrade: async () => {
+      const r = await UI.form('صف جديد', [{ name: 'g', label: 'اسم الصف', required: true, placeholder: 'مثل: الثاني عشر' }]);
+      if (!r) return;
+      App.params.grade = r.g;
+      addExam(r.g);
+    },
+    del: async d => {
+      const x = st.exams.find(e => e.id === d.id);
+      if (!(await UI.confirm(`حذف امتحان ${x.subject} (${x.grade})؟`, 'حذف امتحان', 'حذف', true))) return;
+      App.mutate(`حذف امتحان ${x.subject} للصف ${x.grade}`, st => { st.exams = st.exams.filter(e => e.id !== d.id); });
+    },
+  });
+  U.$('#xl-in', el).onchange = e => Excel.importRows(e.target.files[0], rows => {
+    const items = rows.map(r => ({ grade: String(r[0] || '').trim(), date: U.excelDate(r[1]), period: /2|ثاني/.test(String(r[2])) ? 2 : 1, subject: String(r[3] || '').trim(), correctionDays: Number(r[4]) || 0 }))
+      .filter(x => x.grade && x.date && x.subject);
+    if (!items.length) return UI.alert('لم يُعثر على صفوف صالحة في الملف.');
+    App.mutate(`استيراد ${items.length} امتحاناً من Excel`, st => {
+      items.forEach(it => {
+        const ex = st.exams.find(x => U.norm(x.grade) === U.norm(it.grade) && x.date === it.date && x.period === it.period);
+        if (ex) Object.assign(ex, it); else st.exams.push(Object.assign({ id: U.uid(), correctionEndedOn: null }, it));
+      });
+    });
+  });
+};
+
+/* ======================= حاسبة التخطيط المسبق ======================= */
+Views.planning = el => {
+  const P = Engine.plan(App.state);
+  const rows = P.people.slice().sort((a, b) => b.avail - a.avail || a.p.name.localeCompare(b.p.name, 'ar'));
+  el.innerHTML = `
+  <div class="grid kpis">
+    <div class="kpi"><div class="kpi-n">${P.days}</div><div class="kpi-l">أيام امتحانات</div></div>
+    <div class="kpi"><div class="kpi-n">${P.slots}</div><div class="kpi-l">فترات امتحان</div></div>
+    <div class="kpi"><div class="kpi-n">${P.seats}</div><div class="kpi-l">مراقبات مطلوبة</div></div>
+    <div class="kpi ${P.capacity < P.seats ? 'bad' : ''}"><div class="kpi-n">${P.capacity === Infinity ? '∞' : P.capacity}</div><div class="kpi-l">الطاقة القصوى المتاحة</div></div>
+  </div>
+  ${P.uncovered ? `<div class="alert bad">تقدير: قد يبقى نحو ${P.uncovered} مراقبة دون تغطية بسبب الحدود القصوى والإعفاءات. ستظهر كلجان ناقصة.</div>` : ''}
+  <div class="card"><h3>الأيام المتاحة ومتوسط النصاب المتوقع لكل فرد</h3>
+    <p class="muted">الأيام المتاحة = أيام الامتحانات بعد خصم الإعفاءات وأيام التصحيح. النصاب المتوقع متناسب مع الأيام المتاحة.</p>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>م</th><th>الاسم</th><th>الصفة</th><th>الأيام المتاحة</th><th>أيام التصحيح</th><th>الحد الأقصى</th><th>النصاب المتوقع</th></tr></thead><tbody>
+    ${rows.map((x, i) => `<tr class="${x.avail ? '' : 'muted-row'}"><td>${i + 1}</td><td>${U.esc(x.p.name)}</td><td>${x.p.role === 'admin' ? 'إداري' : 'معلم'}</td>
+      <td>${x.p.exemptAll ? '<span class="badge">معفى كلياً</span>' : x.avail}</td><td>${x.corr}</td><td>${x.p.maxLoad != null && x.p.maxLoad !== '' ? x.p.maxLoad : '—'}</td>
+      <td><b>${x.expected.toFixed(1)}</b></td></tr>`).join('')}
+    </tbody></table></div>
+  </div>`;
+};
+
