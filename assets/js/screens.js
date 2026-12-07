@@ -53,9 +53,9 @@ const Screens = {
     const st = App.state, C = App.ctx();
     const issues = [];
     if (!(st.screens.title || '').trim()) issues.push('عنوان الامتحان فارغ');
-    const gradesWithCommittees = new Set(st.committees.map(c => U.norm(c.grade)));
+    const gradesWithCommittees = new Set(st.committees.map(c => U.matchKey(c.grade)));
     Array.from(new Set(st.exams.map(x => x.grade))).forEach(g => {
-      if (!gradesWithCommittees.has(U.norm(g))) issues.push(`الصف «${g}» له امتحانات لكن لا توجد له لجان`);
+      if (!gradesWithCommittees.has(U.matchKey(g))) issues.push(`الصف «${g}» له امتحانات لكن لا توجد له لجان`);
     });
     if (!C.examDates.length) issues.push('لا توجد امتحانات في الجداول بعد');
     return issues;

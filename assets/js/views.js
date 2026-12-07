@@ -264,6 +264,8 @@ Views.committees = el => {
   const st = App.state, C = App.ctx();
   const list = C.committeesSorted;
   const seats = Model.seatRanges(st);
+  const examCount = g => st.exams.filter(x => C.sameGrade(x.grade, g)).length;
+  const orphanGrades = C.grades.filter(g => examCount(g) && !st.committees.some(c => C.sameGrade(c.grade, g)));
   el.innerHTML = `
   <div class="card">
     <div class="toolbar">
@@ -273,11 +275,16 @@ Views.committees = el => {
       <span class="muted">أعمدة Excel: رقم اللجنة | الصف | القاعة/المقر | عدد الطلاب — أرقام الجلوس تُحسب تلقائياً متتالية داخل كل صف (يمكن تحديد البداية يدوياً)</span>
     </div>
     <datalist id="grades-dl">${C.grades.map(g => `<option value="${val(g)}">`).join('')}</datalist>
+    ${orphanGrades.length ? `<div class="alert warn link-alert"><b>صفوف لها امتحانات مُدخلة لكن بلا لجان:</b>
+      <div class="row-btns">${orphanGrades.map(g => `<button class="btn primary sm" data-act="mk" data-g="${val(g)}">+ إنشاء لجان «${U.esc(g)}» (${examsWord(examCount(g))})</button>`).join('')}</div>
+      <div class="small">لا داعي لإعادة إدخال الامتحانات: بمجرد إنشاء لجان بنفس اسم الصف ترتبط بها كل امتحاناته تلقائياً.</div></div>` : ''}
+    <p class="muted small">🔗 الربط تلقائي بالصف: كل امتحان في جداول الامتحانات يشمل كل اللجان التي لها نفس اسم الصف، أياً كان ترتيب الإدخال (اللجان أولاً أو الامتحانات أولاً).</p>
     ${list.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>رقم</th><th>اللجنة</th><th>الصف التابعة له</th><th>القاعة/المقر</th><th>عدد الطلاب</th><th>أرقام الجلوس</th><th>عدد المراقبين</th><th></th></tr></thead><tbody>
     ${list.map(c => `<tr>
       <td><input type="number" min="1" class="w-num" data-type="number" data-path="committees#${c.id}.num" data-label="رقم اللجنة" value="${val(c.num)}"></td>
       <td><b>${U.committeeName(c.num)}</b></td>
-      <td><input list="grades-dl" data-path="committees#${c.id}.grade" data-label="صف اللجنة" value="${val(c.grade)}"></td>
+      <td><input list="grades-dl" data-path="committees#${c.id}.grade" data-label="صف اللجنة" value="${val(c.grade)}">
+        ${(n => n ? `<small class="link-ok">🔗 مرتبطة بـ ${examsWord(n)}</small>` : `<small class="link-no" title="لا توجد امتحانات بهذا الصف في جداول الامتحانات">لا امتحانات لهذا الصف</small>`)(examCount(c.grade))}</td>
       <td><input data-path="committees#${c.id}.hall" data-label="مقر اللجنة" value="${val(c.hall)}"></td>
       <td><input type="number" min="0" class="w-num" data-type="number" data-path="committees#${c.id}.students" data-label="عدد الطلاب" value="${val(c.students)}"></td>
       <td class="seats-cell"><input type="number" min="1" class="w-num" placeholder="${seats[c.id].from}" title="بداية أرقام الجلوس (اتركه فارغاً للحساب التلقائي)" data-type="number" data-path="committees#${c.id}.seatFrom" data-label="بداية أرقام جلوس ${U.committeeName(c.num)}" value="${val(c.seatFrom)}">
@@ -304,19 +311,8 @@ Views.committees = el => {
       if (!r) return;
       App.mutate('إضافة ' + U.committeeName(r.num), st => { st.committees.push({ id: U.uid(), num: Number(r.num), grade: r.grade, hall: r.hall, students: Number(r.students) || 0, observers: null }); });
     },
-    bulk: async () => {
-      const r = await UI.form('إضافة عدة لجان لصف', [
-        { name: 'grade', label: 'الصف', required: true },
-        { name: 'count', label: 'عدد اللجان', type: 'number', value: 5, required: true },
-        { name: 'from', label: 'يبدأ الترقيم من', type: 'number', value: nextNum(), required: true },
-        { name: 'hall', label: 'بادئة اسم القاعة (اختياري)', placeholder: 'قاعة' },
-      ]);
-      if (!r) return;
-      const n = Math.min(100, Number(r.count) || 0), from = Number(r.from) || 1;
-      App.mutate(`إضافة ${n} لجان للصف ${r.grade}`, st => {
-        for (let i = 0; i < n; i++) st.committees.push({ id: U.uid(), num: from + i, grade: r.grade, hall: r.hall ? r.hall + ' ' + (from + i) : '', students: 0, observers: null });
-      });
-    },
+    bulk: () => createCommittees(C.grades.find(g => !st.committees.some(c => C.sameGrade(c.grade, g))) || ''),
+    mk: d => createCommittees(d.g),
     del: async d => {
       const c = C.committeeById[d.id];
       if (!(await UI.confirm(`حذف ${U.committeeName(c.num)}؟ ستُحذف تكليفاتها غير المقفلة أيضاً.`, 'حذف لجنة', 'حذف', true))) return;
@@ -526,14 +522,39 @@ const HELP_SUBJECTS = `<details class="help-box">
   </div>
 </details>`;
 
+/** إنشاء لجان لصف (من صفحة اللجان أو من جداول الامتحانات). الامتحانات المدخلة ترتبط بها تلقائياً */
+const examsWord = n => n === 1 ? 'امتحان واحد' : n === 2 ? 'امتحانان' : n <= 10 ? n + ' امتحانات' : n + ' امتحاناً';
+async function createCommittees(grade) {
+  const st = App.state;
+  const nextNum = (st.committees.length ? Math.max(...st.committees.map(c => Number(c.num) || 0)) : 0) + 1;
+  const nEx = st.exams.filter(x => U.matchKey(x.grade) === U.matchKey(grade || '')).length;
+  const r = await UI.form('إنشاء لجان ' + (grade ? 'الصف ' + grade : 'لصف'), [
+    { name: 'grade', label: 'الصف', required: true, value: grade || '', hint: nEx ? `سترتبط اللجان تلقائياً بـ ${examsWord(nEx)} مُدخلة لهذا الصف.` : 'اكتب اسم الصف كما هو في جداول الامتحانات.' },
+    { name: 'count', label: 'عدد اللجان', type: 'number', value: 4, required: true },
+    { name: 'students', label: 'عدد الطلاب في كل لجنة (اختياري، يُعدّل لاحقاً)', type: 'number' },
+    { name: 'from', label: 'يبدأ ترقيم اللجان من', type: 'number', value: nextNum, required: true },
+    { name: 'hall', label: 'بادئة اسم القاعة (اختياري)', placeholder: 'قاعة' },
+  ], 'إنشاء اللجان');
+  if (!r) return false;
+  const n = Math.min(100, Number(r.count) || 0), from = Number(r.from) || 1;
+  if (!n) return false;
+  const clash = st.committees.filter(c => c.num >= from && c.num < from + n).map(c => c.num);
+  if (clash.length && !(await UI.confirm(`أرقام اللجان ${clash.join('، ')} مستخدمة. هل تريد المتابعة؟`, 'أرقام مكررة', 'متابعة'))) return false;
+  const ok = await App.mutate(`إنشاء ${n} لجان للصف ${r.grade}`, st => {
+    for (let i = 0; i < n; i++) st.committees.push({ id: U.uid(), num: from + i, grade: r.grade, hall: r.hall ? r.hall + ' ' + (from + i) : '', students: Number(r.students) || 0, observers: null });
+  });
+  if (ok !== false) UI.toast(`أُنشئت ${n} لجان للصف ${r.grade}${nEx ? ' وارتبطت بامتحاناته' : ''}`, 'ok');
+  return ok;
+}
+
 /* ======================= جداول الامتحانات ======================= */
 Views.exams = el => {
   const st = App.state, C = App.ctx(), s = st.settings;
   const grades = C.grades;
   let g = App.params.grade;
-  if (!g || !grades.includes(g)) g = grades[0];
-  const rows = st.exams.filter(x => x.grade === g).sort((a, b) => (a.date + a.period).localeCompare(b.date + b.period));
-  const comms = C.committeesSorted.filter(c => U.norm(c.grade) === U.norm(g));
+  if (!g || !grades.some(x => C.sameGrade(x, g))) g = grades[0]; else g = grades.find(x => C.sameGrade(x, g));
+  const rows = st.exams.filter(x => C.sameGrade(x.grade, g)).sort((a, b) => (a.date + a.period).localeCompare(b.date + b.period));
+  const comms = C.committeesSorted.filter(c => C.sameGrade(c.grade, g));
   const DURS = [60, 90, 120, 150, 180];
   const durSelect = x => {
     const cur = U.minutesBetween(x.start, x.end);
@@ -561,13 +582,13 @@ Views.exams = el => {
   el.innerHTML = `
   <div class="card">
     <div class="toolbar">
-      <div class="tabs">${grades.map(x => `<button class="tab ${x === g ? 'active' : ''}" data-act="tab" data-g="${val(x)}">${U.esc(x)}</button>`).join('')}</div>
+      <div class="tabs">${grades.map(x => `<button class="tab ${C.sameGrade(x, g) ? 'active' : ''}" data-act="tab" data-g="${val(x)}">${U.esc(x)}</button>`).join('')}</div>
       <button class="btn ghost" data-act="newGrade">+ صف جديد</button>
       <label class="btn">استيراد من Excel<input type="file" accept=".xlsx,.xls,.csv" id="xl-in" hidden></label>
     </div>
     <p class="muted">أعمدة Excel: الصف | التاريخ | الفترة (1/2) | المادة | أيام التصحيح | يبدأ (اختياري، الافتراضي 08:00) | المدة بالساعات (مثل 2 أو 2.5)</p>
     ${g ? `
-      <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : '<span class="err">لا توجد لجان لهذا الصف — عرّفها من شاشة اللجان</span>'}</p>
+      <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : `<span class="err">لا توجد لجان لهذا الصف بعد.</span> <button class="btn primary sm" data-act="mkComm">+ إنشاء لجان «${U.esc(g)}» الآن</button> <small class="muted">— الامتحانات المدخلة ترتبط بها تلقائياً.</small>`}</p>
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>يبدأ</th><th>مدة الامتحان</th><th>ينتهي</th><th title="المعلمون الذين يدرّسون هذه المادة لهذا الصف حسب صفحة الكادر">معلمو المادة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
       ${rows.map(x => { const w = warn(x); return `<tr class="${w.length ? 'warn-row' : ''}">
         <td><input type="date" data-path="exams#${x.id}.date" data-label="تاريخ امتحان ${val(x.subject)}" value="${val(x.date)}"></td>
@@ -589,7 +610,7 @@ Views.exams = el => {
   </div>`;
   bindPaths(el);
   const addExam = async grade => {
-    const last = st.exams.filter(x => x.grade === grade).map(x => x.date).sort().pop();
+    const last = st.exams.filter(x => C.sameGrade(x.grade, grade)).map(x => x.date).sort().pop();
     let next = last ? U.addDays(last, 1) : (s.startDate || U.today());
     while (U.isWeekend(next)) next = U.addDays(next, 1);
     const r = await UI.form('إضافة امتحان — ' + grade, [
@@ -609,6 +630,7 @@ Views.exams = el => {
   };
   onAct(el, {
     tab: d => { App.params.grade = d.g; App.render(); },
+    mkComm: () => createCommittees(g),
     add: () => addExam(g),
     newGrade: async () => {
       const r = await UI.form('صف جديد', [{ name: 'g', label: 'اسم الصف', required: true, placeholder: 'مثل: الثاني عشر' }]);

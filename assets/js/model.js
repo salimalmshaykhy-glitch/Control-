@@ -74,19 +74,21 @@ const Model = {
     C.staffById = {}; st.staff.forEach(p => { C.staffById[p.id] = p; });
     C.committeeById = {}; st.committees.forEach(c => { C.committeeById[c.id] = c; });
     C.committeesSorted = st.committees.slice().sort((a, b) => a.num - b.num);
-    C.grades = Array.from(new Set(st.committees.map(c => c.grade).concat(st.exams.map(x => x.grade)).filter(Boolean)));
+    C.grades = Array.from(new Map(st.committees.map(c => c.grade).concat(st.exams.map(x => x.grade)).filter(Boolean)
+      .map(g => [U.matchKey(g), g])).values());
+    C.sameGrade = (a, b) => U.matchKey(a) === U.matchKey(b);
 
     C.examKey = {};
     const slotMap = {};
     st.exams.forEach(x => {
       if (!U.isDate(x.date)) return;
-      C.examKey[U.norm(x.grade) + '|' + x.date + '|' + x.period] = x;
+      C.examKey[U.matchKey(x.grade) + '|' + x.date + '|' + x.period] = x;
       slotMap[x.date + '|' + x.period] = { date: x.date, period: Number(x.period), key: x.date + '|' + x.period };
     });
     C.slots = Object.values(slotMap).sort((a, b) => a.date === b.date ? a.period - b.period : (a.date < b.date ? -1 : 1));
     C.examDates = Array.from(new Set(C.slots.map(x => x.date)));
     C.slotsOn = d => C.slots.filter(x => x.date === d);
-    C.examFor = (grade, date, period) => C.examKey[U.norm(grade) + '|' + date + '|' + period];
+    C.examFor = (grade, date, period) => C.examKey[U.matchKey(grade) + '|' + date + '|' + period];
     C.activeCommittees = (date, period) => C.committeesSorted.filter(c => C.examFor(c.grade, date, period));
     C.required = c => Number(c.observers) || Number(s.defaultObservers) || 1;
 
@@ -140,7 +142,7 @@ const Model = {
   seatRanges(st) {
     const out = {}, next = {};
     st.committees.slice().sort((a, b) => a.num - b.num).forEach(c => {
-      const g = U.norm(c.grade);
+      const g = U.matchKey(c.grade);
       const n = Number(c.students) || 0;
       const from = Number(c.seatFrom) > 0 ? Number(c.seatFrom) : (next[g] || 1);
       out[c.id] = { from, to: n ? from + n - 1 : 0, auto: !(Number(c.seatFrom) > 0) };

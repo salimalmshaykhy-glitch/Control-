@@ -503,3 +503,7 @@ input:disabled { background: #f6f7fb; color: #aab; }
 .help-body ol { margin: 4px 0 8px; padding-right: 22px; }
 .help-body p { margin: 6px 0; }
 .alert .small { font-size: 14px; margin-top: 4px; }
+
+.link-ok { display: block; font-size: 13px; color: var(--ok); margin-top: 2px; }
+.link-no { display: block; font-size: 13px; color: var(--warn); margin-top: 2px; }
+.link-alert .row-btns { margin: 8px 0 4px; }
