@@ -36,7 +36,9 @@ const Api = {
       res = await fetch(Api.url, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
     } catch (e) {
       Api.setOnline(false);
-      throw new NetError('لا يوجد اتصال بالإنترنت');
+      throw new NetError(navigator.onLine
+        ? 'تعذّر الوصول إلى الخادم. تأكد أن الرابط صحيح وينتهي بـ /exec، وأن «من لديه حق الوصول» = «أي شخص» في نشر Apps Script.'
+        : 'لا يوجد اتصال بالإنترنت');
     }
     if (!res.ok) { Api.setOnline(false); throw new NetError('تعذّر الوصول إلى الخادم (' + res.status + ')'); }
     let json;
