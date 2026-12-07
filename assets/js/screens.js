@@ -8,16 +8,21 @@ const Screens = {
 
   /* تخطيط الشريحة بالبوصة (16:9 = 10 × 5.625) مأخوذ من التصميم المرجعي */
   BOX: {
-    head: { x: 0.34, y: 0.21, w: 9.33, h: 1.25 },
-    subject: { x: 0.34, y: 1.69, w: 9.33, h: 0.98 },
-    when: { x: 0.34, y: 2.90, w: 9.33, h: 0.86 },
-    committee: { x: 6.91, y: 3.97, w: 2.77, h: 0.79 },
-    seats: { x: 3.30, y: 3.97, w: 3.46, h: 0.79 },
-    students: { x: 0.34, y: 3.97, w: 2.81, h: 0.79 },
+    head: { x: 0.34, y: 0.34, w: 9.33, h: 1.25 },
+    subject: { x: 0.34, y: 1.79, w: 9.33, h: 0.98 },
+    when: { x: 0.34, y: 2.97, w: 9.33, h: 1.10 },
+    committee: { x: 6.91, y: 4.27, w: 2.77, h: 0.95 },
+    seats: { x: 3.30, y: 4.27, w: 3.46, h: 0.95 },
+    students: { x: 0.34, y: 4.27, w: 2.81, h: 0.95 },
   },
-  SIZE: { head1: 22, head2: 20, subject: 40, when: 22, committee: 24, seats: 22, students: 22 },
+  SIZE: { head1: 22, head2: 20, subject: 40, when: 21, committee: 24, seats: 22, students: 22 },
 
   year(st) { return (st.screens.year || '').trim() || U.academicYear(st.settings.startDate); },
+
+  /** «العاشر» ← «الصف العاشر»، و«الصف العاشر» تبقى كما هي (بلا تكرار «الصف الصف») */
+  gradeText(g) { g = String(g || '').trim(); return /^الصف\s/.test(g) ? g : 'الصف ' + g; },
+  /** ٠٨:٠٠ ← ٨:٠٠ */
+  clock(t) { return U.arNum(String(t || '').replace(/^0(\d)/, '$1')); },
 
   dateText(d) { const [y, m, dd] = d.split('-'); return `${U.arNum(dd)} / ${U.arNum(m)} / ${U.arNum(y)}م`; },
 
@@ -37,12 +42,13 @@ const Screens = {
       out.push({
         date, period: sl.period, committee: c, issues,
         head1: (st.screens.title || '').trim(),
-        head2: `(الصف ${c.grade}، العام الدراسي : ${Screens.year(st)})`,
+        head2: `(${Screens.gradeText(c.grade)} – العام الدراسي: ${Screens.year(st)})`,
         subject: x.subject,
-        when: `اليوم: ${U.dayName(date)}، الموافق : ${Screens.dateText(date)}    |    الزمن: ${duration || '—'}`,
+        when: `يوم ${U.dayName(date)} ${Screens.dateText(date)}\n`
+          + (x.start && x.end ? `من الساعة ${Screens.clock(x.start)} إلى الساعة ${Screens.clock(x.end)}` + (duration ? `   (${duration})` : '') : `الزمن: ${duration || '—'}`),
         committeeName: U.committeeName(c.num),
-        seats: r && r.to ? `أرقام الجلوس : ${U.arNum(r.from)} – ${U.arNum(r.to)}` : 'أرقام الجلوس : —',
-        students: `عدد الطلاب : ${U.arNum(Number(c.students) || 0)}`,
+        seats: r && r.to ? `أرقام الجلوس: ${U.arNum(r.from)} – ${U.arNum(r.to)}` : 'أرقام الجلوس: —',
+        students: `عدد الطلاب: ${Number(c.students) > 0 ? U.arNum(c.students) : '—'}`,
       });
     })));
     return out;
