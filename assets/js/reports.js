@@ -54,6 +54,7 @@ Views.progress = el => {
   <div class="card">
     <div class="card-head">
       <h3>متابعة كل مادة</h3>
+      ${S.items.length ? '<button class="btn primary sm a3-btn" data-act="a3">⬇ تنزيل لوحات A3</button>' : ''}
       <div class="chips">${filters.map(([id, l, fn]) => `<button class="chip-f ${id === pf ? 'on' : ''}" data-act="pf" data-f="${id}">${l} <b>${S.items.filter(fn).length}</b></button>`).join('')}</div>
     </div>
     <p class="muted hint-line">اضغط على حالة المرحلة لتغييرها: <span class="st-key none">${ST_ICON.none} لم يبدأ</span> ← <span class="st-key progress">${ST_ICON.progress} جارٍ</span> ← <span class="st-key done">${ST_ICON.done} منتهٍ</span></p>
@@ -70,6 +71,7 @@ Views.progress = el => {
 
   onAct(el, {
     pf: d => { App.params.pf = d.f; App.render(); },
+    a3: () => A3.choose(),
     cycle: d => {
       const it = S.items.find(x => x.key === d.key);
       const order = STATUS.map(x => x[0]);
@@ -201,9 +203,11 @@ const Print = {
         <div class="p-sig-line"><span>الاسم:</span><i></i></div><div class="p-sig-line"><span>التوقيع:</span><i></i></div></div>`).join('')}</div>` : '')
       + `<div class="p-foot">طُبع من نظام الكنترول بتاريخ <bdi dir="ltr">${U.arNum(U.today().split('-').reverse().join('/'))}</bdi>م — الساعة <bdi dir="ltr">${U.arNum(String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'))}</bdi></div>`;
   },
-  go(html, landscape) {
+  /** page: true = A4 أفقي، أو نص مقاس الصفحة مثل 'A3 landscape' */
+  go(html, page) {
     const root = U.$('#print-root');
-    root.innerHTML = (landscape ? '<style>@page{size:A4 landscape}</style>' : '') + `<div class="p-page">${html}</div>`;
+    const size = typeof page === 'string' ? page : page ? 'A4 landscape' : '';
+    root.innerHTML = (size ? `<style>@page{size:${size}${/^A3/.test(size) ? ';margin:9mm' : ''}}</style>` : '') + `<div class="p-page">${html}</div>`;
     const imgs = U.$$('img', root);
     Promise.all(imgs.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => {
       setTimeout(() => { try { window.print(); } catch (e) { UI.toast("الطباعة غير متاحة هنا", "warn"); } }, 50);
