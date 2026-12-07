@@ -288,6 +288,7 @@ const App = {
     el.replaceChildren(inner);
     try {
       Views[v](inner);
+      U.$$('input:not([type=checkbox]):not([type=file]), textarea', inner).forEach(i => { i.setAttribute('autocomplete', 'off'); });
     } catch (e) {
       Reporter.error('render: ' + v, e);
       inner.innerHTML = '<div class="card"><p class="err">حدث خطأ في عرض هذه الصفحة.</p></div>';

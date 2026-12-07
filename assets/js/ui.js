@@ -64,26 +64,26 @@ const UI = {
     const body = fields.map(f => {
       const v = f.value == null ? '' : f.value;
       let input;
-      if (f.type === 'select') input = `<select name="${f.name}">${f.options.map(o => `<option value="${U.esc(o.value)}" ${String(o.value) === String(v) ? 'selected' : ''}>${U.esc(o.label)}</option>`).join('')}</select>`;
-      else if (f.type === 'textarea') input = `<textarea name="${f.name}" rows="${f.rows || 3}" placeholder="${U.esc(f.placeholder || '')}">${U.esc(v)}</textarea>`;
-      else if (f.type === 'checkbox') input = `<label class="check"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}> ${U.esc(f.text || '')}</label>`;
-      else input = `<input name="${f.name}" type="${f.type || 'text'}" value="${U.esc(v)}" placeholder="${U.esc(f.placeholder || '')}" ${f.min != null ? 'min="' + f.min + '"' : ''} ${f.dir ? 'dir="' + f.dir + '"' : ''}>`;
+      if (f.type === 'select') input = `<select name="f_${f.name}">${f.options.map(o => `<option value="${U.esc(o.value)}" ${String(o.value) === String(v) ? 'selected' : ''}>${U.esc(o.label)}</option>`).join('')}</select>`;
+      else if (f.type === 'textarea') input = `<textarea name="f_${f.name}" autocomplete="off" rows="${f.rows || 3}" placeholder="${U.esc(f.placeholder || '')}">${U.esc(v)}</textarea>`;
+      else if (f.type === 'checkbox') input = `<label class="check"><input type="checkbox" name="f_${f.name}" ${v ? 'checked' : ''}> ${U.esc(f.text || '')}</label>`;
+      else input = `<input name="f_${f.name}" autocomplete="off" autocorrect="off" spellcheck="false" type="${f.type || 'text'}" value="${U.esc(v)}" placeholder="${U.esc(f.placeholder || '')}" ${f.min != null ? 'min="' + f.min + '"' : ''} ${f.dir ? 'dir="' + f.dir + '"' : ''}>`;
       return `<label class="field"><span>${U.esc(f.label)}${f.required ? ' *' : ''}</span>${input}${f.hint ? `<small class="muted">${U.esc(f.hint)}</small>` : ''}</label>`;
     }).join('');
     return UI.modal({
-      title, body: `<form class="form-grid" onsubmit="return false">${body}</form>`,
+      title, body: `<form class="form-grid" autocomplete="off" onsubmit="return false">${body}</form>`,
       buttons: [{ id: null, label: 'إلغاء' }, {
         id: 'ok', label: okLabel || 'حفظ', cls: 'primary',
         validate: w => {
           for (const f of fields) {
-            const el = w.querySelector(`[name="${f.name}"]`);
+            const el = w.querySelector(`[name="f_${f.name}"]`);
             if (f.required && !String(el.value).trim()) { el.focus(); el.classList.add('invalid'); return false; }
           }
           return true;
         },
         collect: w => {
           const o = {};
-          fields.forEach(f => { const el = w.querySelector(`[name="${f.name}"]`); o[f.name] = f.type === 'checkbox' ? el.checked : el.value.trim(); });
+          fields.forEach(f => { const el = w.querySelector(`[name="f_${f.name}"]`); o[f.name] = f.type === 'checkbox' ? el.checked : el.value.trim(); });
           return o;
         },
       }],
