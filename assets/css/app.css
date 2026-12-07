@@ -652,3 +652,73 @@ input:disabled { background: #f6f7fb; color: #aab; }
 .a3-org { white-space: nowrap; }
 .a3-page.port .a3-org { font-size: 10pt; }
 .a3-page.port .a3-org .last { font-size: 11pt; }
+
+/* ---------- جدول التوزيع اليدوي ---------- */
+.g-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 14px; margin: 6px 0 10px; }
+.g-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lg { width: 18px; height: 14px; border-radius: 3px; display: inline-block; border: 1px solid #d5dbe6; }
+.lg.off { background: #e0352b; border-color: #e0352b; } .lg.bad { background: #fde8e8; border: 2px solid #dc2626; } .lg.empty { background: repeating-linear-gradient(45deg, #fff, #fff 3px, #eef2f8 3px, #eef2f8 6px); }
+.g-wrap { overflow: auto; max-height: calc(100vh - 230px); border: 1px solid var(--line); border-radius: 10px; }
+.g-tbl { border-collapse: separate; border-spacing: 0; font-size: 14px; min-width: 100%; }
+.g-tbl th, .g-tbl td { border-left: 1px solid #dfe4ec; border-bottom: 1px solid #dfe4ec; padding: 0 6px; height: 34px; text-align: center; white-space: nowrap; }
+.g-tbl thead th { position: sticky; top: 0; z-index: 3; font-weight: 800; height: 32px; }
+.g-tbl thead tr:nth-child(2) th { top: 32px; height: 24px; font-size: 12px; font-weight: 600; }
+.g-tbl thead th.g-day, .g-tbl thead th.g-date, .g-h-subj, .g-h-teach { background: #f6c08f; color: #4a2a0a; }
+.g-h-com { background: #ffe14d; color: #3d3200; } .g-h-com.alt { background: #ffd21f; }
+.g-h-sub { background: #fff6bf; color: #6b5b00; } .g-h-sub.alt { background: #ffef99; }
+.g-h-res, .g-h-sub.res { background: #f6c08f; color: #4a2a0a; }
+.g-tbl .g-day { position: sticky; right: 0; z-index: 2; background: #fdf1e6; width: 70px; min-width: 70px; font-weight: 800; }
+.g-tbl .g-date { position: sticky; right: 70px; z-index: 2; background: #fdf1e6; min-width: 104px; font-weight: 700; direction: ltr; }
+.g-tbl thead .g-day, .g-tbl thead .g-date { z-index: 4; }
+.g-date small { display: block; direction: rtl; font-size: 11px; font-weight: 500; line-height: 1; margin-bottom: 3px; }
+.g-subj { background: #fdf1e6; font-weight: 700; color: #1f2a44; }
+.g-teach { background: #fdf1e6; font-size: 13px; color: #374151; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.g-off { background: #e0352b !important; }
+.g-cell { cursor: pointer; color: #c0262d; font-weight: 700; min-width: 104px; position: relative; background: #fff; transition: background .1s; }
+.g-cell:hover { background: #f1f5ff; outline: 2px solid var(--primary); outline-offset: -2px; }
+.g-cell.empty { background: repeating-linear-gradient(45deg, #fff, #fff 4px, #f3f6fa 4px, #f3f6fa 8px); color: #9aa5b8; font-weight: 400; }
+.g-cell.empty span { font-size: 18px; }
+.g-cell.bad { background: #fde8e8; box-shadow: inset 0 0 0 2px #dc2626; }
+.g-cell.absent { text-decoration: line-through; color: #94a3b8; }
+.g-cell.locked { cursor: default; } .g-cell.locked:hover { outline: 0; background: inherit; }
+.g-cell.editing { outline: 3px solid var(--primary); outline-offset: -3px; }
+.g-warn { font-style: normal; color: #dc2626; margin-left: 4px; }
+.g-tbl tr:nth-child(even) .g-cell:not(.bad):not(.empty) { background: #fcfcfd; }
+.g-tbl tr.g-locked .g-cell { color: #64748b; }
+.g-tbl tr.g-today .g-day, .g-tbl tr.g-today .g-date { background: #dbe6ff; }
+[data-pid].hl { background: #fff3b0 !important; }
+.g-cell.flash { animation: gflash 1.2s ease 2; }
+@keyframes gflash { 50% { background: #ffe066; } }
+.g-pop { position: fixed; z-index: 1000; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(15, 23, 42, .22); padding: 10px; direction: rtl; }
+.g-pop-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.g-pop-h small { color: var(--muted); }
+.g-q { width: 100%; font: inherit; font-size: 15px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; }
+.g-list { max-height: 290px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.g-opt { font: inherit; font-size: 15px; text-align: right; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; border: 0; background: none; padding: 5px 8px; border-radius: 7px; cursor: pointer; }
+.g-opt:hover { background: #eef3ff; }
+.g-opt .ld { background: #eef2f7; border-radius: 99px; padding: 0 8px; font-size: 13px; color: #475569; align-self: center; }
+.g-opt small { grid-column: 1 / -1; color: #dc2626; font-size: 12px; line-height: 1.4; }
+.g-opt.no .nm { color: #94a3b8; }
+.g-opt.cur { background: #e8f0ff; box-shadow: inset 3px 0 0 var(--primary); }
+.g-opt.clear { color: #dc2626; font-weight: 700; border-bottom: 1px solid var(--line); border-radius: 0; margin-bottom: 4px; }
+.g-notes ul { list-style: none; padding: 0; margin: 0; max-height: 300px; overflow: auto; }
+.g-notes li { padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 15px; border-right: 4px solid #dc2626; margin-bottom: 4px; background: #fff7f7; }
+.g-notes li.empty { border-right-color: #d97706; background: #fffaf0; }
+.g-notes li:hover { filter: brightness(.97); }
+.g-loads { display: flex; flex-wrap: wrap; gap: 6px; }
+.g-load { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 99px; padding: 3px 4px 3px 12px; font-size: 14px; background: #fff; }
+.g-load b { background: var(--primary-l); color: var(--primary-d); border-radius: 99px; padding: 0 9px; }
+.g-load small { color: var(--muted); }
+.g-load.over { border-color: #dc2626; } .g-load.over b { background: #dc2626; color: #fff; }
+.g-load.ex { opacity: .5; }
+/* جدول التوزيع اليدوي المطبوع (خارج @media print ليمكن قياسه) */
+.g-print { border-collapse: collapse; table-layout: auto; font-family: 'Tajawal', Tahoma, sans-serif; }
+.g-print td.n { white-space: nowrap; }
+.g-print th, .g-print td { border: .6pt solid #000; padding: 2px 3px; text-align: center; line-height: 1.25; }
+.g-print thead th { background: #ffe14d !important; font-weight: 800; }
+.g-print thead th.s { background: #fff6bf !important; font-weight: 600; font-size: .85em; }
+.g-print td.b { font-weight: 700; background: #fdf1e6 !important; white-space: nowrap; }
+.g-print td.t, .g-print th.t { font-size: .82em; max-width: 30mm; }
+.g-print td.n { font-weight: 700; }
+.g-print td.off { background: #e0352b !important; }
+.g-print tr { break-inside: avoid; }

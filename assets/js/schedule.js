@@ -27,6 +27,7 @@ const Schedule = {
       <div class="toolbar">
         <button class="btn primary" data-act="generate">⚙ توليد الجدول</button>
         <button class="btn" data-act="redistribute">↻ إعادة توزيع الأيام المتبقية</button>
+        <a class="btn" href="#grid">▦ جدول التوزيع اليدوي</a>
         <span class="spacer"></span>
         ${allShorts.length ? `<button class="btn danger-ghost" data-act="showShorts">لجان ناقصة <span class="badge bad">${allShorts.length}</span></button>` : '<span class="badge ok">لا لجان ناقصة</span>'}
       </div>

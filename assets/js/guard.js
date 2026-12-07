@@ -5,7 +5,7 @@
 
 const Guard = {
   /** الصفحات المحجوبة: التوزيع، التقارير والأنصبة، التخطيط، الكادر، الإعفاءات */
-  PROTECTED: ['schedule', 'reports', 'planning', 'staff', 'exemptions'],
+  PROTECTED: ['schedule', 'grid', 'reports', 'planning', 'staff', 'exemptions'],
   IDLE_MS: 10 * 60 * 1000,
   ITER: 120000,
   KEY: 'ctl_head_unlock',

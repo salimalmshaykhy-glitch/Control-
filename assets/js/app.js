@@ -6,6 +6,7 @@ const ICONS = {
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   schedule: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4M8 13h3M13 13h3M8 17h3',
+  grid: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
   progress: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   reports: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8',
   screens: 'M2 4h20v13H2zM8 21h8M12 17v4M6 8h12M6 12h7',
@@ -21,6 +22,7 @@ const icon = (name, size) => `<svg class="ico" width="${size || 20}" height="${s
 const NAV = [
   ['dashboard', 'لوحة التحكم'],
   ['schedule', 'التوزيع والمتابعة اليومية'],
+  ['grid', 'جدول التوزيع اليدوي'],
   ['progress', 'إنجاز المواد'],
   ['reports', 'التقارير والإحصائيات'],
   ['screens', 'شاشات اللجان'],
