@@ -48,7 +48,7 @@ Views.progress = el => {
     <summary><span class="sg-badge">${suggestions.length}</span> مواد انتهى تصحيحها ويمكن إعادة معلميها للمراقبة من الغد <span class="muted sg-more">عرض</span></summary>
     <ul class="sg-list">${suggestions.map(it => { const t = teachersOf(it); return `<li>
       <div><b>${U.esc(it.subject)}</b> <span class="muted">— ${U.esc(it.grade)}</span>
-        <small class="muted" title="${U.esc(t.map(p => p.name).join('، '))}">${t.length} ${t.length === 1 ? 'معلم' : t.length === 2 ? 'معلمان' : 'معلمين'}: ${U.esc(t.map(p => p.name).join('، '))}</small></div>
+        <small class="muted">${t.length} ${t.length === 1 ? 'معلم' : t.length === 2 ? 'معلمان' : 'معلمين'}${Guard.locked() ? '' : ': ' + U.esc(t.map(p => p.name).join('، '))}</small></div>
       <button class="btn sm" data-act="endCorr" data-key="${U.esc(it.key)}">إنهاء الإعفاء</button></li>`; }).join('')}</ul>
   </details>` : ''}
   <div class="card">

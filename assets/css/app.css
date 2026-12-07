@@ -410,3 +410,17 @@ input:disabled { background: #f6f7fb; color: #aab; }
   .stat-list li b, .stat-list li:first-child b { font-size: 15px; }
   .chips { width: 100%; }
 }
+
+/* ---------- رمز رئيس الكنترول ---------- */
+.nav-lock { display: none; margin-right: auto; opacity: .6; }
+.nav-lock svg { width: 16px; height: 16px; }
+#nav a.locked .nav-lock { display: inline-flex; }
+.lock-card { max-width: 520px; margin: 40px auto; text-align: center; padding: 34px 28px; }
+.lock-ic { width: 72px; height: 72px; border-radius: 50%; background: var(--primary-l); color: var(--primary); display: grid; place-items: center; margin: 0 auto 12px; }
+.lock-ic svg { width: 34px; height: 34px; }
+.pin-form { display: flex; gap: 8px; justify-content: center; margin: 18px 0 6px; }
+.pin-in { font: inherit; font-size: 22px; letter-spacing: 4px; text-align: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; width: 220px; max-width: 100%; }
+.modal .pin-in { width: 100%; }
+.lock-card .small { font-size: 14px; }
+.pill.head { font: inherit; font-size: 15px; cursor: pointer; border: 1px solid #c9d5fb; background: var(--primary-l); color: var(--primary); display: inline-flex; align-items: center; gap: 5px; }
+.pill.head svg { width: 15px; height: 15px; }

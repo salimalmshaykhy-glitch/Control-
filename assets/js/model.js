@@ -47,6 +47,7 @@ const Model = {
     out.settings = Object.assign(Model.defaults().settings, st.settings || {});
     out.header = Object.assign(Model.defaults().header, st.header || {});
     out.screens = Object.assign(Model.defaults().screens, st.screens || {});
+    out.security = Object.assign({ pinHash: '', pinSalt: '' }, st.security || {});
     ['committees', 'staff', 'exemptions', 'exams', 'assignments'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     ['days', 'progress', 'meta'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
     out.staff.forEach(p => { p.subjects = U.splitList(p.subjects); p.grades = U.splitList(p.grades); });

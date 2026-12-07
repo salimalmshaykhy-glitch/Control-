@@ -3,6 +3,7 @@
 
 const ICONS = {
   dashboard: 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10',
+  lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
   schedule: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4M8 13h3M13 13h3M8 17h3',
   progress: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   reports: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8',
@@ -271,7 +272,7 @@ const App = {
 
   /* ---------------- العرض ---------------- */
   renderNav() {
-    U.$('#nav').innerHTML = NAV.map(([id, label]) => `<a href="#${id}" data-v="${id}">${icon(id)}<span>${label}</span></a>`).join('');
+    U.$('#nav').innerHTML = NAV.map(([id, label]) => `<a href="#${id}" data-v="${id}">${icon(id)}<span>${label}</span><i class="nav-lock" title="خاصة برئيس الكنترول">${icon('lock')}</i></a>`).join('');
     U.$('#menu-btn').onclick = () => document.body.classList.toggle('nav-open');
     U.$('#nav-backdrop').onclick = () => App.closeNav();
   },
@@ -280,7 +281,7 @@ const App = {
   render() {
     if (!App.state) return;
     const v = Views[App.view] ? App.view : 'dashboard';
-    U.$$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.v === v));
+    U.$$('#nav a').forEach(a => { a.classList.toggle('active', a.dataset.v === v); a.classList.toggle('locked', Guard.isProtected(a.dataset.v) && Guard.locked()); });
     const label = (NAV.find(n => n[0] === v) || [])[1];
     U.$('#page-title').textContent = label || '';
     const el = U.$('#view');
@@ -289,7 +290,8 @@ const App = {
     inner.className = 'view-inner view-' + v;
     el.replaceChildren(inner);
     try {
-      Views[v](inner);
+      if (Guard.isProtected(v) && Guard.locked()) Guard.screen(inner, v);
+      else Views[v](inner);
       U.$$('input:not([type=checkbox]):not([type=file]), textarea', inner).forEach(i => { i.setAttribute('autocomplete', 'off'); });
     } catch (e) {
       Reporter.error('render: ' + v, e);
@@ -309,7 +311,8 @@ const App = {
     let lock = '';
     if (Sync.editing) lock = `<span class="pill edit">✎ التعديل مفتوح على هذا الحاسوب</span>`;
     else if (Sync.lock && !Sync.lock.mine) lock = `<span class="pill lock">🔒 التعديل مفتوح على الحاسوب الآخر${Sync.lock.by ? ': ' + U.esc(Sync.lock.by) : ''}</span>`;
-    st.innerHTML = net + lock;
+    st.innerHTML = net + lock + (Guard.active() && Guard.unlocked() ? `<button class="pill head" id="b-headlock" title="إخفاء صفحات المراقبين الآن">${icon('lock')} قفل صفحات الرئيس</button>` : '');
+    const hl = U.$('#b-headlock'); if (hl) hl.onclick = () => Guard.lock();
 
     const acts = U.$('#edit-actions');
     if (Sync.editing) {
@@ -335,5 +338,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 document.addEventListener('DOMContentLoaded', () => {
   U.$('#b-show').onclick = () => Slideshow.show();
+  Guard.init();
   App.init().catch(e => Reporter.error('App.init', e));
 });

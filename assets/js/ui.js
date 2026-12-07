@@ -19,8 +19,8 @@ const UI = {
         const btn = document.createElement('button');
         btn.className = 'btn ' + (b.cls || '');
         btn.textContent = b.label;
-        btn.onclick = () => {
-          if (b.validate && !b.validate(wrap)) return;
+        btn.onclick = async () => {
+          if (b.validate && !(await b.validate(wrap))) return;
           close(b.collect ? b.collect(wrap) : b.id);
         };
         foot.appendChild(btn);

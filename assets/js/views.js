@@ -109,7 +109,7 @@ Views.dashboard = el => {
     </div>`;
   onAct(el, {
     goDay: d => { Schedule.date = d.date; location.hash = 'schedule'; },
-    printToday: () => Print.signatureSheet(today),
+    printToday: async () => { if (await Guard.require()) Print.signatureSheet(today); },
     show: () => Slideshow.show(),
   });
 };
@@ -166,6 +166,7 @@ Views.settings = el => {
         <button class="btn danger" data-act="logout">تسجيل الخروج</button>
       </div>
     </div>
+    ${Guard.settingsCard()}
     <div class="card"><h3>نسخة احتياطية (للطوارئ فقط)</h3>
       <p class="muted">البيانات تُحفظ تلقائياً في Google Sheet ومشتركة بين الأجهزة. استخدم هذا عند الطوارئ فقط.</p>
       <div class="row-btns">
@@ -193,7 +194,8 @@ Views.settings = el => {
         UI.toast(res.ok ? 'تم تغيير كلمة المرور' : res.error, res.ok ? 'ok' : 'error');
       } catch (e) { UI.toast(e.message, 'error'); }
     },
-    export: () => U.download('نسخة-الكنترول-' + U.today() + '.json', JSON.stringify(App.state, null, 1), 'application/json'),
+    ...Guard.settingsActs(),
+    export: async () => (await Guard.require()) && U.download('نسخة-الكنترول-' + U.today() + '.json', JSON.stringify(App.state, null, 1), 'application/json'),
     editLog: async () => {
       const box = U.$('#editlog');
       box.innerHTML = '<p class="muted">جارٍ التحميل…</p>';
@@ -213,7 +215,8 @@ Views.settings = el => {
   };
   U.$('#json-in', el).onchange = async e => {
     const f = e.target.files[0];
-    if (!f) return;
+    e.target.value = '';
+    if (!f || !(await Guard.require())) return;
     try {
       const data = JSON.parse(await f.text());
       if (!data || !Array.isArray(data.staff) || !data.settings) throw new Error('ملف غير صالح');
