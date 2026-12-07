@@ -352,13 +352,15 @@ Views.staff = el => {
   onAct(el, {
     add: async () => {
       const r = await UI.form('إضافة فرد', [
-        { name: 'name', label: 'الاسم', required: true },
+        { name: 'name', label: 'الاسم', required: true, hint: 'تُضاف «أ.» قبل الاسم تلقائياً' },
         { name: 'role', label: 'الصفة', type: 'select', value: 'teacher', options: [{ value: 'teacher', label: 'معلم' }, { value: 'admin', label: 'إداري' }] },
         { name: 'subjects', label: 'المواد (للمعلم)', placeholder: 'رياضيات، فيزياء' },
         { name: 'grades', label: 'الصفوف (للمعلم)', placeholder: 'العاشر، الحادي عشر' },
         { name: 'maxLoad', label: 'حد أقصى للنصاب (اختياري)', type: 'number' },
       ]);
       if (!r) return;
+      // إضافة «أ.» قبل الاسم تلقائياً (دون تكرار إذا كُتبت)
+      r.name = 'أ. ' + r.name.replace(/^(أ|ا)\s*[./]\s*/, '').trim();
       App.mutate('إضافة ' + r.name, st => {
         st.staff.push({ id: U.uid(), name: r.name, role: r.role, subjects: r.role === 'admin' ? [] : U.splitList(r.subjects), grades: r.role === 'admin' ? [] : U.splitList(r.grades), maxLoad: r.maxLoad === '' ? null : Number(r.maxLoad), exemptAll: false });
       });
