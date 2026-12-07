@@ -606,6 +606,48 @@ function pickSubjectsGrades(title, cur) {
   });
 }
 
+/** أكثر من مادة للصف في نفس الفترة (اختلاف اختيارات الطلبة): تحديد لجان كل مادة */
+async function splitExams(grade, date, period) {
+  const st = App.state, C = App.ctx();
+  const exams = st.exams.filter(x => C.sameGrade(x.grade, grade) && x.date === date && Number(x.period) === Number(period));
+  const comms = C.committeesSorted.filter(c => C.sameGrade(c.grade, grade));
+  if (!comms.length) return UI.alert('لا توجد لجان لهذا الصف بعد. أنشئ اللجان أولاً.');
+  // الاختيار الحالي، وإلا توزيع مبدئي متتابع (أول اللجان للمادة الأولى ثم التالية)
+  const cur = {};
+  const anySet = exams.some(x => x.committees && x.committees.length);
+  comms.forEach((c, i) => {
+    const own = exams.find(x => (x.committees || []).includes(c.id));
+    cur[c.id] = own ? own.id : anySet ? '' : exams[Math.min(exams.length - 1, Math.floor(i * exams.length / comms.length))].id;
+  });
+  const body = `<p>في ${U.dateLabel(date)} — ${U.esc(C.periodName(period))} للصف <b>${U.esc(grade)}</b> أكثر من مادة. اختر مادة كل لجنة حسب اختيارات طلابها:</p>
+    <div class="tbl-wrap"><table class="tbl split-tbl"><thead><tr><th>اللجنة</th>${exams.map(x => `<th class="c">${U.esc(x.subject)}</th>`).join('')}<th class="c muted">لا تمتحن</th></tr></thead><tbody>
+    ${comms.map(c => `<tr><td><b>${U.esc(U.committeeName(c.num))}</b>${c.hall ? ` <small class="muted">${U.esc(c.hall)}</small>` : ''}${c.students ? ` <small class="muted">· ${U.arNum(c.students)} طالباً</small>` : ''}</td>
+      ${exams.map(x => `<td class="c"><input type="radio" name="c_${c.id}" value="${x.id}" ${cur[c.id] === x.id ? 'checked' : ''}></td>`).join('')}
+      <td class="c"><input type="radio" name="c_${c.id}" value="" ${cur[c.id] === '' ? 'checked' : ''}></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="muted small">كل لجنة تمتحن المادة المختارة لها فقط: تظهر في كشوف التوقيع وشاشات اللجان بمادتها، ولا يراقبها معلمو مادتها. «لا تمتحن» = اللجنة معفاة في هذه الفترة.</p>`;
+  const r = await UI.modal({
+    title: 'توزيع مواد الفترة على اللجان', body, wide: true,
+    buttons: [{ id: null, label: 'إلغاء' }, {
+      id: 'ok', label: 'حفظ التوزيع', cls: 'primary',
+      validate: w => {
+        const used = new Set(comms.map(c => (w.querySelector(`input[name="c_${c.id}"]:checked`) || {}).value).filter(Boolean));
+        const empty = exams.filter(x => !used.has(x.id));
+        if (empty.length) { UI.toast(`لم تُحدَّد أي لجنة لمادة: ${empty.map(x => x.subject).join('، ')}`, 'warn'); return false; }
+        return true;
+      },
+      collect: w => Object.fromEntries(comms.map(c => [c.id, (w.querySelector(`input[name="c_${c.id}"]:checked`) || {}).value || ''])),
+    }],
+  });
+  if (!r) return;
+  App.mutate(`توزيع مواد ${U.dateLabel(date)} (${C.periodName(period)}) للصف ${grade} على اللجان: ` + exams.map(x => `${x.subject} ← ${comms.filter(c => r[c.id] === x.id).map(c => c.num).join('،')}`).join(' | '), st => {
+    st.exams.forEach(x => {
+      if (!exams.some(e => e.id === x.id)) return;
+      x.committees = comms.filter(c => r[c.id] === x.id).map(c => c.id);
+    });
+  });
+}
+
 /* ======================= جداول الامتحانات ======================= */
 Views.exams = el => {
   const st = App.state, C = App.ctx(), s = st.settings;
@@ -633,7 +675,8 @@ Views.exams = el => {
     else {
       if (U.isWeekend(x.date)) w.push('يوم إجازة');
       if (s.startDate && (x.date < s.startDate || x.date > s.endDate)) w.push('خارج الفترة');
-      if (rows.filter(y => y.date === x.date && y.period === x.period).length > 1) w.push('مكرر في نفس الفترة');
+      const same = rows.filter(y => y.date === x.date && y.period === x.period);
+      if (same.length > 1 && (!C.committeesOfExam(x).length || !same.some(y => y.committees && y.committees.length))) w.push('مكرر في نفس الفترة');
     }
     if (!x.start || !x.end || U.minutesBetween(x.start, x.end) <= 0) w.push('مدة الامتحان غير محددة');
     return w;
@@ -664,7 +707,9 @@ Views.exams = el => {
         <td>${(t => t.length ? `<span class="tag" title="${val(t.map(p => p.name).join('، '))}">${t.length} ${t.length === 1 ? 'معلم' : t.length === 2 ? 'معلمان' : 'معلمين'}</span>`
           : '<span class="badge warn" title="لم يُكتب هذا الاسم للمادة عند أي معلم في صفحة الكادر، أو الصف غير مكتوب عنده">لا يوجد</span>')(C.teachersOf(x.subject, x.grade))}</td>
         <td><input type="number" min="0" max="30" class="w-num" data-type="number" data-path="exams#${x.id}.correctionDays" data-label="أيام تصحيح ${val(x.subject)}" value="${val(x.correctionDays)}"></td>
-        <td>${w.map(m => `<span class="badge warn">${m}</span>`).join(' ')}</td>
+        <td>${w.map(m => `<span class="badge warn">${m}</span>`).join(' ')}
+          ${(same => same.length > 1 ? `<div class="split-line">${C.committeesOfExam(x).length ? `<span class="tag split">لجان ${C.committeesOfExam(x).map(c => U.arNum(c.num)).join('، ')}</span>` : ''}
+            <button class="btn sm ${w.includes('مكرر في نفس الفترة') ? 'primary' : ''}" data-act="split" data-d="${x.date}" data-p="${x.period}">⇄ ${C.committeesOfExam(x).length ? 'تعديل التوزيع على اللجان' : 'توزيع على لجان مختلفة'}</button></div>` : '')(rows.filter(y => y.date === x.date && y.period === x.period))}</td>
         <td><button class="icon-btn danger" data-act="del" data-id="${x.id}">🗑</button></td></tr>`; }).join('')}
       </tbody></table></div>` : emptyState('لا توجد امتحانات لهذا الصف بعد.')}
       <button class="btn primary" data-act="add">+ إضافة امتحان للصف ${U.esc(g)}</button>
@@ -694,6 +739,7 @@ Views.exams = el => {
   onAct(el, {
     tab: d => { App.params.grade = d.g; App.render(); },
     mkComm: () => createCommittees(g),
+    split: d => splitExams(g, d.d, Number(d.p)),
     copyAi: async () => {
       const ps = C.periods.map(p => `${p.id} = ${p.name}`).join('، ');
       const text = `أنشئ لي ملف Excel (‎.xlsx) من جدول الامتحانات المرفق، بورقة واحدة، الصف الأول فيه عناوين الأعمدة، ثم صف لكل امتحان (لكل صف دراسي ومادة)، بهذه الأعمدة السبعة وبهذا الترتيب تماماً:

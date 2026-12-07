@@ -32,7 +32,7 @@ const Screens = {
     const seats = Model.seatRanges(st);
     const out = [];
     dates.forEach(date => C.slotsOn(date).forEach(sl => C.activeCommittees(date, sl.period).forEach(c => {
-      const x = C.examFor(c.grade, date, sl.period);
+      const x = C.examOf(c, date, sl.period);
       const r = seats[c.id];
       const duration = Model.examDuration(st, x);
       const issues = [];

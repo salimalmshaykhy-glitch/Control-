@@ -79,17 +79,30 @@ const Model = {
     C.sameGrade = (a, b) => U.matchKey(a) === U.matchKey(b);
 
     C.examKey = {};
+    C.examsAt = {};   // كل امتحانات الصف في الفترة (قد تكون أكثر من مادة لاختلاف اختيارات الطلبة)
     const slotMap = {};
     st.exams.forEach(x => {
       if (!U.isDate(x.date)) return;
-      C.examKey[U.matchKey(x.grade) + '|' + x.date + '|' + x.period] = x;
+      const k = U.matchKey(x.grade) + '|' + x.date + '|' + x.period;
+      if (!C.examKey[k]) C.examKey[k] = x;
+      (C.examsAt[k] = C.examsAt[k] || []).push(x);
       slotMap[x.date + '|' + x.period] = { date: x.date, period: Number(x.period), key: x.date + '|' + x.period };
     });
     C.slots = Object.values(slotMap).sort((a, b) => a.date === b.date ? a.period - b.period : (a.date < b.date ? -1 : 1));
     C.examDates = Array.from(new Set(C.slots.map(x => x.date)));
     C.slotsOn = d => C.slots.filter(x => x.date === d);
     C.examFor = (grade, date, period) => C.examKey[U.matchKey(grade) + '|' + date + '|' + period];
-    C.activeCommittees = (date, period) => C.committeesSorted.filter(c => C.examFor(c.grade, date, period));
+    /** امتحان لجنة بعينها: إن كان للصف أكثر من مادة في الفترة فلكل مادة لجانها (x.committees) */
+    C.examOf = (c, date, period) => {
+      const list = C.examsAt[U.matchKey(c.grade) + '|' + date + '|' + period];
+      if (!list) return undefined;
+      if (list.length === 1) return list[0];
+      return list.find(x => Array.isArray(x.committees) && x.committees.includes(c.id))
+        || list.find(x => !(x.committees && x.committees.length));
+    };
+    /** لجان امتحان معيّن */
+    C.committeesOfExam = x => C.committeesSorted.filter(c => C.sameGrade(c.grade, x.grade) && C.examOf(c, x.date, x.period) === x);
+    C.activeCommittees = (date, period) => C.committeesSorted.filter(c => C.examOf(c, date, period));
     C.required = c => Number(c.observers) || Number(s.defaultObservers) || 1;
 
     // أيام التصحيح لكل معلم (تُدمج الفترات المتداخلة تلقائياً لأنها مجموعة)
@@ -169,7 +182,7 @@ const Model = {
     if (corr) r.push('في أيام تصحيح: ' + corr.join('، '));
     if (o.role === 'main' && o.committeeId) {
       const c = C.committeeById[o.committeeId];
-      const ex = c && C.examFor(c.grade, o.date, o.period);
+      const ex = c && C.examOf(c, o.date, o.period);
       if (!ex) r.push('اللجنة غير نشطة في هذه الفترة');
       else if (C.teachesSubject(p, ex.subject)) r.push('المعلم يدرّس هذه المادة (' + ex.subject + ')');
     }

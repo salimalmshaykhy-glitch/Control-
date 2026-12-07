@@ -722,3 +722,9 @@ input:disabled { background: #f6f7fb; color: #aab; }
 .g-print td.n { font-weight: 700; }
 .g-print td.off { background: #e0352b !important; }
 .g-print tr { break-inside: avoid; }
+
+.split-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.tag.split { background: #e8f0ff; color: var(--primary-d); }
+.split-tbl td, .split-tbl th { text-align: center; }
+.split-tbl td:first-child { text-align: right; }
+.split-tbl input[type=radio] { width: 20px; height: 20px; accent-color: var(--primary); cursor: pointer; }

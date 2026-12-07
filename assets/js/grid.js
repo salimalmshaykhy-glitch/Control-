@@ -51,7 +51,7 @@ const Grid = {
     const rows = C.slots.map(sl => {
       const locked = Schedule.isLocked(sl.date);
       const exams = st.exams.filter(x => x.date === sl.date && Number(x.period) === sl.period);
-      const subjOf = g => (exams.find(x => C.sameGrade(x.grade, g)) || {}).subject;
+      const subjOf = g => exams.filter(x => C.sameGrade(x.grade, g)).map(x => x.subject).join(' / ');
       const teachers = Array.from(new Set(exams.flatMap(x => C.teachersOf(x.subject, x.grade).map(p => p.id))))
         .map(id => Grid.short(C.staffById[id].name));
       const reserves = Model.reserves(st, sl.date, sl.period);
@@ -60,7 +60,7 @@ const Grid = {
 
       const commCells = comms.map(c => {
         const need = C.required(c);
-        const ex = C.examFor(c.grade, sl.date, sl.period);
+        const ex = C.examOf(c, sl.date, sl.period);
         if (!ex) return Array.from({ length: need }, () => `<td class="g-off" title="${U.esc(U.committeeName(c.num))}: لا امتحان للصف ${U.esc(c.grade)} في هذه الفترة — معفاة"></td>`).join('');
         const mains = Model.mains(st, sl.date, sl.period, c.id);
         const cells = [];
@@ -177,7 +177,7 @@ const Grid = {
     const curId = d.aid || null, cur = curId && st.assignments.find(a => a.id === curId);
     const credits = Model.credits(st, C);
     const c = cid && C.committeeById[cid];
-    const ex = c && C.examFor(c.grade, date, period);
+    const ex = c && C.examOf(c, date, period);
     const list = st.staff.map(p => ({
       p, load: credits[p.id].main,
       why: Model.violations(st, C, { staffId: p.id, date, period, role, committeeId: cid, ignoreIds: curId ? [curId] : [] }),
@@ -273,10 +273,10 @@ const Grid = {
     C.slots.forEach(sl => {
       const exams = st.exams.filter(x => x.date === sl.date && Number(x.period) === sl.period);
       const row = [U.dayName(sl.date), sl.date.split('-').reverse().join('/')].concat(multiPeriod ? [C.periodName(sl.period)] : [],
-        grades.map(g => (exams.find(x => C.sameGrade(x.grade, g)) || {}).subject || ''),
+        grades.map(g => exams.filter(x => C.sameGrade(x.grade, g)).map(x => x.subject).join(' / ')),
         [Array.from(new Set(exams.flatMap(x => C.teachersOf(x.subject, x.grade).map(p => Grid.short(p.name))))).join(' + ')]);
       comms.forEach(c => {
-        const on = C.examFor(c.grade, sl.date, sl.period), mains = Model.mains(st, sl.date, sl.period, c.id);
+        const on = C.examOf(c, sl.date, sl.period), mains = Model.mains(st, sl.date, sl.period, c.id);
         for (let i = 0; i < C.required(c); i++) row.push(on ? nm(mains[i]) : 'معفاة');
       });
       const res = Model.reserves(st, sl.date, sl.period);
@@ -301,10 +301,10 @@ const Grid = {
       const teach = Array.from(new Set(exams.flatMap(x => C.teachersOf(x.subject, x.grade).map(p => Grid.short(p.name))))).join(' + ');
       const res = Model.reserves(st, sl.date, sl.period);
       return `<tr><td class="b">${U.dayName(sl.date)}</td><td class="b">${U.arNum(sl.date.split('-').reverse().join('/'))}${multiPeriod ? `<br><small>${U.esc(C.periodName(sl.period))}</small>` : ''}</td>
-        ${grades.map(g => { const x = exams.find(e => C.sameGrade(e.grade, g)); return x ? `<td class="b">${U.esc(x.subject)}</td>` : '<td class="off"></td>'; }).join('')}
+        ${grades.map(g => { const x = exams.filter(e => C.sameGrade(e.grade, g)).map(e => e.subject).join(' / '); return x ? `<td class="b">${U.esc(x)}</td>` : '<td class="off"></td>'; }).join('')}
         <td class="t">${U.esc(teach)}</td>
         ${comms.map(c => {
-          const on = C.examFor(c.grade, sl.date, sl.period), m = Model.mains(st, sl.date, sl.period, c.id);
+          const on = C.examOf(c, sl.date, sl.period), m = Model.mains(st, sl.date, sl.period, c.id);
           return Array.from({ length: C.required(c) }, (_, i) => on ? `<td class="n">${nm(m[i])}</td>` : '<td class="off"></td>').join('');
         }).join('')}
         ${Array.from({ length: resN }, (_, i) => `<td class="n">${nm(res[i])}</td>`).join('')}</tr>`;

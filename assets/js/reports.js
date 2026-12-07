@@ -147,7 +147,7 @@ const Reports = {
     const out = [['التاريخ', 'اليوم', 'الفترة', 'اللجنة', 'القاعة/المقر', 'الصف', 'المادة', 'المراقبون']];
     C.slots.forEach(sl => {
       C.activeCommittees(sl.date, sl.period).forEach(c => {
-        const ex = C.examFor(c.grade, sl.date, sl.period);
+        const ex = C.examOf(c, sl.date, sl.period);
         out.push([sl.date, U.dayName(sl.date), C.periodName(sl.period), U.committeeName(c.num), c.hall, c.grade, ex.subject,
           Model.mains(st, sl.date, sl.period, c.id).map(a => (C.staffById[a.staffId] || {}).name).join('، ')]);
       });
@@ -227,7 +227,7 @@ const Print = {
       body += `<table class="p-tbl p-sign"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:21%"><col style="width:33%"><col style="width:24%"></colgroup>
         <thead><tr><th>م</th><th>اللجنة</th><th>المادة / الصف</th><th>اسم المراقب</th><th>التوقيع</th></tr></thead><tbody>`;
       C.activeCommittees(date, sl.period).forEach(c => {
-        const ex = C.examFor(c.grade, date, sl.period);
+        const ex = C.examOf(c, date, sl.period);
         const mains = Model.mains(st, date, sl.period, c.id);
         const rows = Math.max(C.required(c), mains.length, 1);
         for (let i = 0; i < rows; i++) {
@@ -273,7 +273,7 @@ const Print = {
       const res = Model.reserves(st, date, sl.period);
       body += Print.section(U.esc(C.periodName(sl.period)), Print.slotTime(date, sl.period)) + `<table class="p-tbl"><thead><tr><th>اللجنة</th><th>القاعة/المقر</th><th>المادة / الصف</th><th>من راقب فعلياً</th></tr></thead><tbody>`;
       C.activeCommittees(date, sl.period).forEach(c => {
-        const ex = C.examFor(c.grade, date, sl.period);
+        const ex = C.examOf(c, date, sl.period);
         const names = [];
         Model.mains(st, date, sl.period, c.id).forEach(a => {
           if (!a.absent) names.push(Print.name(a.staffId));
@@ -296,7 +296,7 @@ const Print = {
       C.slotsOn(d).forEach(sl => {
         body += `<table class="p-tbl"><thead><tr><th colspan="4">${U.esc(C.periodName(sl.period))}</th></tr><tr><th>اللجنة</th><th>القاعة/المقر</th><th>المادة / الصف</th><th>المراقبون</th></tr></thead><tbody>`;
         C.activeCommittees(d, sl.period).forEach(c => {
-          const ex = C.examFor(c.grade, d, sl.period);
+          const ex = C.examOf(c, d, sl.period);
           body += `<tr><td>${U.committeeName(c.num)}</td><td>${U.esc(c.hall)}</td><td>${U.esc(ex.subject)} / ${U.esc(c.grade)}</td><td>${Model.mains(st, d, sl.period, c.id).map(a => Print.name(a.staffId)).join('، ') || '—'}</td></tr>`;
         });
         body += `<tr><td colspan="3"><b>الاحتياط</b></td><td>${Model.reserves(st, d, sl.period).map(a => Print.name(a.staffId)).join('، ') || '—'}</td></tr></tbody></table>`;
