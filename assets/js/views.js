@@ -85,11 +85,11 @@ Views.dashboard = el => {
       `<li class="${s[0] ? 'done' : ''}"><a href="#${s[2]}">${s[1]}</a>${s[0] ? ' ✓' : ''}</li>`).join('')}</ol></div>` : ''}
     <div class="grid two">
       <div class="card"><h3>إنجاز المواد</h3>
-        <div class="rings">
-          <div>${UI.ring(prog.correction, 120, null, 'var(--c1)')}<p>التصحيح</p></div>
-          <div>${UI.ring(prog.audit, 120, null, 'var(--c2)')}<p>التدقيق</p></div>
-          <div>${UI.ring(prog.record, 120, null, 'var(--c3)')}<p>الرصد</p></div>
+        ${prog.n ? `<div class="rings">
+          ${[['correction', 'التصحيح', 'var(--c1)'], ['audit', 'التدقيق', 'var(--c2)'], ['record', 'الرصد', 'var(--c3)']].map(([k, l, c]) =>
+            `<a href="#progress" class="ring-link">${UI.ring(prog[k], 112, null, c, U.pct(prog.cnt[k].progress, prog.n))}<p>${l}</p><small>${prog.cnt[k].done} من ${prog.n}${prog.cnt[k].progress ? ` · ${prog.cnt[k].progress} جارٍ` : ''}</small></a>`).join('')}
         </div>
+        <div class="legend center"><span><i class="dot d"></i>منتهٍ</span><span><i class="dot p"></i>جارٍ</span><span><i class="dot n"></i>لم يبدأ</span></div>` : '<p class="muted">يظهر هنا إنجاز التصحيح والتدقيق والرصد بعد إدخال جداول الامتحانات.</p>'}
       </div>
       <div class="card"><h3>اليوم: ${U.dateLabel(today)}</h3>
         ${todaySlots.length ? todaySlots.map(sl => `<p>${U.esc(C.periodName(sl.period))}: <b>${C.activeCommittees(sl.date, sl.period).length}</b> لجنة نشطة</p>`).join('')

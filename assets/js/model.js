@@ -235,17 +235,20 @@ const Model = {
     }).sort((a, b) => (a.date + a.grade).localeCompare(b.date + b.grade));
   },
 
+  /** ملخص الإنجاز. النسبة = المواد المنتهية فقط (الجاري يظهر منفصلاً) */
   progressSummary(st) {
     const items = Model.progressItems(st);
-    const val = v => v === 'done' ? 1 : v === 'progress' ? 0.5 : 0;
-    const sum = k => items.reduce((s, it) => s + val(it.stages[k]), 0);
     const n = items.length;
-    return {
-      items, n,
-      correction: U.pct(sum('correction'), n),
-      audit: U.pct(sum('audit'), n),
-      record: U.pct(sum('record'), n),
-    };
+    const out = { items, n, cnt: {} };
+    ['correction', 'audit', 'record'].forEach(k => {
+      const c = { done: 0, progress: 0, none: 0 };
+      items.forEach(it => { c[it.stages[k]] = (c[it.stages[k]] || 0) + 1; });
+      out.cnt[k] = c;
+      out[k] = U.pct(c.done, n);
+    });
+    out.complete = items.filter(it => it.stages.record === 'done' && it.stages.audit === 'done' && it.stages.correction === 'done').length;
+    out.overall = U.pct(out.complete, n);
+    return out;
   },
 };
 

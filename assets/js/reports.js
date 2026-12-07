@@ -21,33 +21,59 @@ Views.progress = el => {
   const suggestions = S.items.filter(it => it.stages.correction === 'done' &&
     it.exams.some(x => !x.correctionEndedOn && (correctionLastDay(x) || '') > today) && teachersOf(it).length);
 
+  const ST_ICON = {
+    none: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    progress: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg>',
+    done: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.8 8.3l2.2 2.2 4.2-4.4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+  const stepsDone = it => STAGES.filter(([k]) => it.stages[k] === 'done').length;
+  const isComplete = it => stepsDone(it) === 3;
+  const isIdle = it => STAGES.every(([k]) => it.stages[k] === 'none');
+  const filters = [
+    ['all', 'الكل', () => true],
+    ['open', 'قيد العمل', it => !isComplete(it) && !isIdle(it)],
+    ['idle', 'لم تبدأ', isIdle],
+    ['done', 'مكتملة', isComplete],
+  ];
+  const pf = filters.some(f => f[0] === App.params.pf) ? App.params.pf : 'all';
+  const shown = S.items.filter(filters.find(f => f[0] === pf)[2]);
+  const COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
+
   el.innerHTML = `
-  <div class="grid three">
-    ${STAGES.map(([k, label], i) => `<div class="card stage-card"><h3>${label}</h3>${UI.ring(S[k], 130, null, `var(--c${i + 1})`)}
-      <p class="muted">${S.items.filter(it => it.stages[k] === 'done').length} منتهٍ — ${S.items.filter(it => it.stages[k] === 'progress').length} جارٍ — من ${S.n}</p></div>`).join('')}
+  <div class="stats">
+    ${STAGES.map(([k, label, who], i) => UI.stat({ title: label, sub: who, color: COLORS[i], cnt: S.cnt[k], n: S.n })).join('')}
+    ${UI.stat({ title: 'مكتملة بالكامل', sub: 'المراحل الثلاث', color: 'var(--ok)', cnt: { done: S.complete }, n: S.n, rows: [['d', 'مكتملة', S.complete], ['n', 'متبقية', S.n - S.complete]] })}
   </div>
-  ${suggestions.map(it => `<div class="alert info suggest">
-    <div>انتهى تصحيح <b>${U.esc(it.subject)} — ${U.esc(it.grade)}</b>. اقتراح: إنهاء إعفاء معلميها (${teachersOf(it).map(p => U.esc(p.name)).join('، ')}) وإعادتهم للمراقبة من الغد.</div>
-    <button class="btn primary sm" data-act="endCorr" data-key="${U.esc(it.key)}">إنهاء الإعفاء</button></div>`).join('')}
+  ${suggestions.length ? `<details class="card suggest-box" ${suggestions.length <= 3 ? 'open' : ''}>
+    <summary><span class="sg-badge">${suggestions.length}</span> مواد انتهى تصحيحها ويمكن إعادة معلميها للمراقبة من الغد <span class="muted sg-more">عرض</span></summary>
+    <ul class="sg-list">${suggestions.map(it => { const t = teachersOf(it); return `<li>
+      <div><b>${U.esc(it.subject)}</b> <span class="muted">— ${U.esc(it.grade)}</span>
+        <small class="muted" title="${U.esc(t.map(p => p.name).join('، '))}">${t.length} ${t.length === 1 ? 'معلم' : t.length === 2 ? 'معلمان' : 'معلمين'}: ${U.esc(t.map(p => p.name).join('، '))}</small></div>
+      <button class="btn sm" data-act="endCorr" data-key="${U.esc(it.key)}">إنهاء الإعفاء</button></li>`; }).join('')}</ul>
+  </details>` : ''}
   <div class="card">
-    <h3>متابعة كل مادة (المادة + الصف)</h3>
-    <p class="muted">المراحل: التصحيح (المعلم) ← التدقيق (الكنترول) ← الرصد النهائي (الكنترول).</p>
-    ${S.items.length ? `<div class="tbl-wrap"><table class="tbl progress-tbl"><thead><tr><th>المادة</th><th>الصف</th><th>تاريخ الامتحان</th>
-      ${STAGES.map(s => `<th>${s[1]}</th>`).join('')}<th>الإنجاز</th></tr></thead><tbody>
-    ${S.items.map(it => {
-      const v = s => s === 'done' ? 1 : s === 'progress' ? 0.5 : 0;
-      const pct = Math.round((v(it.stages.correction) + v(it.stages.audit) + v(it.stages.record)) / 3 * 100);
-      return `<tr><td><b>${U.esc(it.subject)}</b></td><td>${U.esc(it.grade)}</td><td>${U.dateLabel(it.date)}</td>
-        ${STAGES.map(([k]) => `<td><div class="seg">${STATUS.map(([sv, sl]) =>
-          `<button class="${it.stages[k] === sv ? 'on ' + sv : ''}" data-act="set" data-key="${U.esc(it.key)}" data-stage="${k}" data-v="${sv}">${sl}</button>`).join('')}</div></td>`).join('')}
-        <td class="w-bar">${UI.bar(pct, pct === 100 ? 'ok' : '')}<small>${pct}%</small></td></tr>`;
-    }).join('')}</tbody></table></div>` : emptyState('تظهر المواد هنا تلقائياً بعد إدخال جداول الامتحانات.')}
+    <div class="card-head">
+      <h3>متابعة كل مادة</h3>
+      <div class="chips">${filters.map(([id, l, fn]) => `<button class="chip-f ${id === pf ? 'on' : ''}" data-act="pf" data-f="${id}">${l} <b>${S.items.filter(fn).length}</b></button>`).join('')}</div>
+    </div>
+    <p class="muted hint-line">اضغط على حالة المرحلة لتغييرها: <span class="st-key none">${ST_ICON.none} لم يبدأ</span> ← <span class="st-key progress">${ST_ICON.progress} جارٍ</span> ← <span class="st-key done">${ST_ICON.done} منتهٍ</span></p>
+    ${S.items.length ? (shown.length ? `<div class="tbl-wrap"><table class="tbl progress-tbl"><thead><tr><th>المادة</th><th>تاريخ الامتحان</th>
+      ${STAGES.map(s => `<th class="c">${s[1]}</th>`).join('')}<th class="c">الإنجاز</th></tr></thead><tbody>
+    ${shown.map(it => {
+      const n = stepsDone(it);
+      return `<tr class="${n === 3 ? 'row-done' : ''}"><td><b>${U.esc(it.subject)}</b><div class="muted sm-txt">${U.esc(it.grade)}</div></td><td class="nowrap">${U.dateLabel(it.date)}</td>
+        ${STAGES.map(([k, label]) => { const v = it.stages[k]; const L = STATUS.find(x => x[0] === v)[1];
+          return `<td class="c"><button class="st-pill ${v}" data-act="cycle" data-key="${U.esc(it.key)}" data-stage="${k}" title="${label}: ${L} — اضغط للتغيير">${ST_ICON[v]}<span>${L}</span></button></td>`; }).join('')}
+        <td class="c"><div class="meter" title="${n} من 3 مراحل">${STAGES.map(([k]) => `<i class="${it.stages[k]}"></i>`).join('')}</div><small class="meter-t">${n === 3 ? 'مكتملة ✓' : n + ' من 3'}</small></td></tr>`;
+    }).join('')}</tbody></table></div>` : `<p class="muted">لا توجد مواد في هذا التصنيف.</p>`) : emptyState('تظهر المواد هنا تلقائياً بعد إدخال جداول الامتحانات.')}
   </div>`;
 
   onAct(el, {
-    set: d => {
+    pf: d => { App.params.pf = d.f; App.render(); },
+    cycle: d => {
       const it = S.items.find(x => x.key === d.key);
-      if (it.stages[d.stage] === d.v) return;
+      const order = STATUS.map(x => x[0]);
+      d.v = order[(order.indexOf(it.stages[d.stage]) + 1) % order.length];
       const stageName = STAGES.find(s => s[0] === d.stage)[1];
       App.mutate(`${stageName} ${it.subject} (${it.grade}): ${STATUS.find(s => s[0] === d.v)[1]}`, st => {
         st.progress[d.key] = Object.assign({ correction: 'none', audit: 'none', record: 'none' }, st.progress[d.key] || {}, { [d.stage]: d.v });
@@ -332,9 +358,9 @@ const Slideshow = {
     const total = C.examDates.length;
     const active = C.slotsOn(today).reduce((n, sl) => n + C.activeCommittees(sl.date, sl.period).length, 0);
     return [
-      `<h2>نسبة التصحيح</h2>${UI.ring(S.correction, 320, null, 'var(--c1)')}<p>${S.items.filter(i => i.stages.correction === 'done').length} من ${S.n} مادة</p>`,
-      `<h2>نسبة التدقيق</h2>${UI.ring(S.audit, 320, null, 'var(--c2)')}<p>${S.items.filter(i => i.stages.audit === 'done').length} من ${S.n} مادة</p>`,
-      `<h2>نسبة الرصد</h2>${UI.ring(S.record, 320, null, 'var(--c3)')}<p>${S.items.filter(i => i.stages.record === 'done').length} من ${S.n} مادة</p>`,
+      `<h2>نسبة التصحيح</h2>${UI.ring(S.correction, 320, null, 'var(--c1)', U.pct(S.cnt.correction.progress, S.n))}<p>${S.items.filter(i => i.stages.correction === 'done').length} من ${S.n} مادة</p>`,
+      `<h2>نسبة التدقيق</h2>${UI.ring(S.audit, 320, null, 'var(--c2)', U.pct(S.cnt.audit.progress, S.n))}<p>${S.items.filter(i => i.stages.audit === 'done').length} من ${S.n} مادة</p>`,
+      `<h2>نسبة الرصد</h2>${UI.ring(S.record, 320, null, 'var(--c3)', U.pct(S.cnt.record.progress, S.n))}<p>${S.items.filter(i => i.stages.record === 'done').length} من ${S.n} مادة</p>`,
       `<h2>تقدم أيام الامتحانات</h2>${UI.ring(U.pct(done, total), 260, done + '/' + total, 'var(--c4)')}
         <div class="day-dots">${C.examDates.map(d => `<span class="${d < today || (st.days[d] && st.days[d].locked) ? 'done' : d === today ? 'today' : ''}"><i></i><small>${U.dateShort(d)}</small></span>`).join('')}</div>`,
       `<h2>اللجان النشطة اليوم</h2><div class="big-num">${active}</div><p>${U.dateLabel(today)}</p>`,

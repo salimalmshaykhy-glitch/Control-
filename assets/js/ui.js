@@ -100,14 +100,32 @@ const UI = {
     setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 3200);
   },
 
-  ring(pct, size, label, color) {
+  /** حلقة نسبة. part = نسبة إضافية (الجاري) تُرسم بلون أفتح بعد المنتهي */
+  ring(pct, size, label, color, part) {
     size = size || 160;
-    const r = size / 2 - 12, c = 2 * Math.PI * r, off = c * (1 - Math.min(100, Math.max(0, pct)) / 100);
-    return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="ring-bg"/>
-      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="ring-fg" style="stroke:${color || 'var(--primary)'}"
-        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
-      <text x="50%" y="50%" class="ring-txt" dominant-baseline="central" text-anchor="middle">${label != null ? label : pct + '%'}</text></svg>`;
+    const cl = v => Math.min(100, Math.max(0, Number(v) || 0));
+    const sw = Math.max(8, Math.round(size / 11)), r = size / 2 - sw / 2 - 2, c = 2 * Math.PI * r, h = size / 2;
+    const arc = (p, cls, style) => p > 0 ? `<circle cx="${h}" cy="${h}" r="${r}" class="${cls}" style="stroke-width:${sw};${style}"
+        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p / 100)).toFixed(1)}" transform="rotate(-90 ${h} ${h})"/>` : '';
+    const col = color || 'var(--primary)';
+    return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${cl(pct)}%">
+      <circle cx="${h}" cy="${h}" r="${r}" class="ring-bg" style="stroke-width:${sw}"/>
+      ${arc(cl(cl(pct) + cl(part)), 'ring-fg part', `stroke:${col}`)}${arc(cl(pct), 'ring-fg', `stroke:${col}`)}
+      <text x="50%" y="50%" class="ring-txt" style="font-size:${Math.round(size * .24)}px" dominant-baseline="central" text-anchor="middle">${label != null ? label : cl(pct) + '%'}</text></svg>`;
+  },
+
+  /** بطاقة مرحلة: حلقة + رقم رئيسي + مفتاح ألوان مختصر */
+  stat(o) {
+    const { title, sub, color, cnt, n, size } = o;
+    const pct = U.pct(cnt.done, n), part = U.pct(cnt.progress || 0, n);
+    const rows = o.rows || [['d', 'منتهٍ', cnt.done], ['p', 'جارٍ', cnt.progress], ['n', 'لم يبدأ', cnt.none]];
+    return `<div class="stat" style="--sc:${color}">
+      <div class="stat-title">${U.esc(title)}${sub ? `<small>${U.esc(sub)}</small>` : ''}</div>
+      <div class="stat-row">
+        ${UI.ring(pct, size || 92, null, color, part)}
+        <ul class="stat-list">${rows.map(([k, l, v]) => `<li><i class="dot ${k}"></i><span>${l}</span><b>${v}</b></li>`).join('')}
+          <li class="tot"><span>من أصل</span><b>${n}</b></li></ul>
+      </div></div>`;
   },
 
   bar(pct, cls) { return `<div class="bar ${cls || ''}"><i style="width:${Math.min(100, pct)}%"></i></div>`; },
