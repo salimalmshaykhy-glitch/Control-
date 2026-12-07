@@ -111,6 +111,12 @@ const U = {
     let h = Number(m[1]); if (/م|pm/i.test(s) && h < 12) h += 12; if (/ص|am/i.test(s) && h === 12) h = 0;
     return String(h).padStart(2, '0') + ':' + m[2];
   },
+  /** "08:00" + 150 ← "10:30" */
+  addMinutes(t, mins) {
+    if (!/^\d{1,2}:\d{2}$/.test(t || '')) return '';
+    const [h, m] = t.split(':').map(Number), x = (h * 60 + m + Number(mins || 0)) % 1440;
+    return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+  },
   minutesBetween(a, b) {
     if (!/^\d{1,2}:\d{2}$/.test(a || '') || !/^\d{1,2}:\d{2}$/.test(b || '')) return 0;
     const t = x => { const [h, m] = x.split(':').map(Number); return h * 60 + m; };
