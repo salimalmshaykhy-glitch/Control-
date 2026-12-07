@@ -4,5 +4,5 @@
  */
 const APP_VERSION = '1.0.0';
 window.CONFIG = {
-  API_URL: '',
+  API_URL: 'API_URL: 'https://script.google.com/macros/s/xxxxxxxx/exec',',
 };
