@@ -326,6 +326,11 @@ const App = {
   },
 };
 
+// تثبيت الموقع كتطبيق على الهاتف (PWA)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   U.$('#b-show').onclick = () => Slideshow.show();
   App.init().catch(e => Reporter.error('App.init', e));

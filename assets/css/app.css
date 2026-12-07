@@ -282,6 +282,13 @@ input:disabled { background: #f6f7fb; color: #aab; }
   .ss-slide h2 { font-size: 35px; }
 }
 
+/* ---------- عند الفتح كتطبيق على الهاتف ---------- */
+.topbar { padding-top: max(12px, env(safe-area-inset-top)); padding-left: max(22px, env(safe-area-inset-left)); padding-right: max(22px, env(safe-area-inset-right)); }
+.sidebar { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.view { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+.auth { padding-top: max(20px, env(safe-area-inset-top)); }
+@media (display-mode: standalone) { body { overscroll-behavior-y: none; } }
+
 /* ---------- قالب الطباعة ---------- */
 .print-root { display: none; }
 @media print {
