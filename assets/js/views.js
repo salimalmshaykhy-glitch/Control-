@@ -369,9 +369,11 @@ Views.staff = el => {
       <td>${i + 1}</td>
       <td><input data-path="staff#${p.id}.name" data-label="اسم" value="${val(p.name)}"></td>
       <td><select data-path="staff#${p.id}.role" data-label="الصفة"><option value="teacher" ${p.role === 'teacher' ? 'selected' : ''}>معلم</option><option value="admin" ${p.role === 'admin' ? 'selected' : ''}>إداري</option></select></td>
-      <td><input data-type="list" data-path="staff#${p.id}.subjects" data-label="مواد ${val(p.name)}" value="${val(p.subjects.join('، '))}" ${p.role === 'admin' ? 'disabled' : ''}
-        class="${p.role === 'teacher' && p.subjects.some(s => um.has(s)) ? 'invalid' : ''}" placeholder="${p.role === 'admin' ? '' : 'مثل: الرياضيات، الفيزياء'}"></td>
-      <td><input data-type="list" data-path="staff#${p.id}.grades" data-label="صفوف ${val(p.name)}" value="${val(p.grades.join('، '))}" ${p.role === 'admin' ? 'disabled' : ''} placeholder="${p.role === 'admin' ? '' : 'فارغ = كل الصفوف'}"></td>
+      ${p.role === 'admin' ? '<td class="muted">—</td><td class="muted">—</td>' : `
+      <td><button class="pick-cell ${p.subjects.some(s => um.has(s)) ? 'bad' : ''}" data-act="pick" data-id="${p.id}" title="اضغط لاختيار المواد">
+        ${p.subjects.length ? p.subjects.map(s => `<span class="mini-chip ${um.has(s) ? 'odd' : ''}">${U.esc(s)}</span>`).join('') : '<span class="pick-empty">+ اختر المواد</span>'}</button></td>
+      <td><button class="pick-cell" data-act="pick" data-id="${p.id}" title="اضغط لاختيار الصفوف">
+        ${p.grades.length ? p.grades.map(g => `<span class="mini-chip">${U.esc(g)}</span>`).join('') : '<span class="pick-empty">كل الصفوف</span>'}</button></td>`}
       <td><input type="number" min="0" class="w-num" placeholder="تلقائي" data-type="number" data-path="staff#${p.id}.maxLoad" data-label="الحد الأقصى لنصاب ${val(p.name)}" value="${val(p.maxLoad)}"></td>
       <td class="c"><input type="checkbox" data-path="staff#${p.id}.exemptAll" data-label="الإعفاء الكلي لـ ${val(p.name)}" ${p.exemptAll ? 'checked' : ''}></td>
       <td><button class="icon-btn danger" data-act="del" data-id="${p.id}" title="حذف">🗑</button></td></tr>`).join('')}
@@ -387,15 +389,28 @@ Views.staff = el => {
       const r = await UI.form('إضافة فرد', [
         { name: 'name', label: 'الاسم', required: true, hint: 'تُضاف «أ.» قبل الاسم تلقائياً' },
         { name: 'role', label: 'الصفة', type: 'select', value: 'teacher', options: [{ value: 'teacher', label: 'معلم' }, { value: 'admin', label: 'إداري' }] },
-        { name: 'subjects', label: 'المواد (للمعلم)', placeholder: 'رياضيات، فيزياء' },
-        { name: 'grades', label: 'الصفوف (للمعلم)', placeholder: 'العاشر، الحادي عشر' },
         { name: 'maxLoad', label: 'حد أقصى للنصاب (اختياري)', type: 'number' },
       ]);
       if (!r) return;
       // إضافة «أ.» قبل الاسم تلقائياً (دون تكرار إذا كُتبت)
       r.name = 'أ. ' + r.name.replace(/^(أ|ا)\s*[./]\s*/, '').trim();
+      let sg = { subjects: [], grades: [] };
+      if (r.role === 'teacher') {
+        const pick = await pickSubjectsGrades('مواد وصفوف ' + r.name, sg);
+        if (!pick) return;
+        sg = pick;
+      }
       App.mutate('إضافة ' + r.name, st => {
-        st.staff.push({ id: U.uid(), name: r.name, role: r.role, subjects: r.role === 'admin' ? [] : U.splitList(r.subjects), grades: r.role === 'admin' ? [] : U.splitList(r.grades), maxLoad: r.maxLoad === '' ? null : Number(r.maxLoad), exemptAll: false });
+        st.staff.push({ id: U.uid(), name: r.name, role: r.role, subjects: sg.subjects, grades: sg.grades, maxLoad: r.maxLoad === '' ? null : Number(r.maxLoad), exemptAll: false });
+      });
+    },
+    pick: async d => {
+      const p = C.staffById[d.id];
+      const r = await pickSubjectsGrades('مواد وصفوف ' + p.name, { subjects: p.subjects, grades: p.grades });
+      if (!r) return;
+      App.mutate(`مواد وصفوف ${p.name}: ${r.subjects.join('، ') || '—'} / ${r.grades.join('، ') || 'كل الصفوف'}`, st => {
+        const x = st.staff.find(y => y.id === d.id);
+        x.subjects = r.subjects; x.grades = r.grades;
       });
     },
     tpl: () => Excel.writeSheet('نموذج-الكادر.xlsx', 'الكادر', [['الاسم', 'الصفة', 'المواد', 'الصفوف'], ['أحمد محمد', 'معلم', 'رياضيات', 'العاشر، الحادي عشر'], ['سالم علي', 'إداري', '', '']]),
@@ -412,7 +427,8 @@ Views.staff = el => {
   U.$('#xl-in', el).onchange = e => Excel.importRows(e.target.files[0], rows => {
     const items = rows.map(r => {
       const role = /ادار|إدار/.test(String(r[1] || '')) ? 'admin' : 'teacher';
-      return { name: String(r[0] || '').trim(), role, subjects: role === 'admin' ? [] : U.splitList(r[2]), grades: role === 'admin' ? [] : U.splitList(r[3]) };
+      const L = scheduleLists();
+      return { name: String(r[0] || '').trim(), role, subjects: role === 'admin' ? [] : U.splitList(r[2]).map(v => canonical(L.subjects, v)), grades: role === 'admin' ? [] : U.splitList(r[3]).map(v => canonical(L.grades, v)) };
     }).filter(x => x.name && x.name !== 'الاسم');
     if (!items.length) return UI.alert('لم يُعثر على صفوف صالحة في الملف.');
     App.mutate(`استيراد ${items.length} فرداً من Excel`, st => {
@@ -518,7 +534,7 @@ const HELP_SUBJECTS = `<details class="help-box">
       <li><b>يُعفى في أيام التصحيح:</b> من يوم الامتحان وحتى انتهاء «أيام التصحيح» المكتوبة للامتحان (دون الجمعة والسبت)، لمعلمي المادة <u>في ذلك الصف فقط</u>. إذا تُركت خانة الصفوف فارغة يُعتبر المعلم مدرّساً للمادة في كل الصفوف.</li>
       <li><b>الاحتياط:</b> يُتجنَّب قدر الإمكان من يدرّس مادة تُمتحن في الفترة نفسها.</li>
     </ol>
-    <p><b>مهم:</b> اكتب اسم المادة بالطريقة نفسها في الصفحتين. الموقع يتجاهل «ال» والهمزات والتاء المربوطة («رياضيات» = «الرياضيات»، و«الصف العاشر» = «العاشر»)، لكن «إنجليزي» لا تطابق «اللغة الإنجليزية». عمود <b>«معلمو المادة»</b> في جداول الامتحانات يبيّن عدد المعلمين المطابقين لكل امتحان؛ وإذا ظهر «لا يوجد» فراجع الكتابة.</p>
+    <p><b>الأسهل:</b> في صفحة الكادر اضغط على خانة «المواد» أو «الصفوف» واختر من القائمة المأخوذة من جداول الامتحانات، فتتطابق الكتابة دائماً. وإن كتبتها في Excel: الموقع يتجاهل «ال» والهمزات والتاء المربوطة («رياضيات» = «الرياضيات»، و«الصف العاشر» = «العاشر»)، لكن «إنجليزي» لا تطابق «اللغة الإنجليزية». عمود <b>«معلمو المادة»</b> في جداول الامتحانات يبيّن عدد المعلمين المطابقين لكل امتحان؛ وإذا ظهر «لا يوجد» فراجع الكتابة.</p>
   </div>
 </details>`;
 
@@ -545,6 +561,49 @@ async function createCommittees(grade) {
   });
   if (ok !== false) UI.toast(`أُنشئت ${n} لجان للصف ${r.grade}${nEx ? ' وارتبطت بامتحاناته' : ''}`, 'ok');
   return ok;
+}
+
+/** المواد والصفوف المتاحة للاختيار: من جداول الامتحانات (واللجان للصفوف) */
+function scheduleLists() {
+  const st = App.state, C = App.ctx();
+  const uniq = arr => Array.from(new Map(arr.filter(Boolean).map(v => [U.matchKey(v), v])).values());
+  return {
+    subjects: uniq(st.exams.map(x => x.subject)).sort((a, b) => a.localeCompare(b, 'ar')),
+    grades: C.grades.slice(),
+  };
+}
+/** يوحّد كتابة مادة/صف مع جداول الامتحانات إن وُجدت مطابقة («رياضيات» ← «الرياضيات») */
+function canonical(list, v) { return list.find(x => U.matchKey(x) === U.matchKey(v)) || v; }
+
+/** نافذة اختيار مواد وصفوف المعلم بالضغط. يعيد {subjects, grades} أو null */
+function pickSubjectsGrades(title, cur) {
+  const L = scheduleLists();
+  cur = cur || { subjects: [], grades: [] };
+  const inList = (list, v) => list.some(x => U.matchKey(x) === U.matchKey(v));
+  const extraS = cur.subjects.filter(v => !inList(L.subjects, v));
+  const extraG = cur.grades.filter(v => !inList(L.grades, v));
+  const chips = (name, list, sel, extra) => list.map(v => `<label class="pick-chip"><input type="checkbox" name="${name}" value="${val(v)}" ${sel.some(x => U.matchKey(x) === U.matchKey(v)) ? 'checked' : ''}><span>${U.esc(v)}</span></label>`).join('')
+    + extra.map(v => `<label class="pick-chip odd" title="غير موجودة في جداول الامتحانات"><input type="checkbox" name="${name}" value="${val(v)}" checked><span>${U.esc(v)} ⚠</span></label>`).join('');
+  const body = `
+    <div class="pick-sec"><div class="pick-head"><b>المواد التي يدرّسها</b><small class="muted">من جداول الامتحانات</small></div>
+      ${L.subjects.length || extraS.length ? `<div class="pick-grid">${chips('s', L.subjects, cur.subjects, extraS)}</div>` : '<p class="muted small">لا توجد مواد في جداول الامتحانات بعد. أدخل الجداول أولاً أو اكتب المادة أدناه.</p>'}
+      <input class="pick-other" name="sOther" placeholder="مادة أخرى غير موجودة في القائمة (اختياري)">
+    </div>
+    <div class="pick-sec"><div class="pick-head"><b>الصفوف التي يدرّسها</b><small class="muted">إذا لم تختر شيئاً = كل الصفوف</small></div>
+      ${L.grades.length || extraG.length ? `<div class="pick-grid">${chips('g', L.grades, cur.grades, extraG)}</div>` : '<p class="muted small">لا توجد صفوف بعد.</p>'}
+    </div>
+    ${extraS.length || extraG.length ? '<p class="muted small">⚠ = مكتوبة سابقاً ولا تطابق جداول الامتحانات؛ ألغِ اختيارها واختر الصحيحة.</p>' : ''}`;
+  return UI.modal({
+    title, body, wide: true,
+    buttons: [{ id: null, label: 'إلغاء' }, {
+      id: 'ok', label: 'حفظ الاختيار', cls: 'primary',
+      collect: w => {
+        const got = n => U.$$(`input[name=${n}]:checked`, w).map(i => i.value);
+        const other = U.splitList(w.querySelector('[name=sOther]').value);
+        return { subjects: Array.from(new Set(got('s').concat(other))), grades: got('g') };
+      },
+    }],
+  });
 }
 
 /* ======================= جداول الامتحانات ======================= */
