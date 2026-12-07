@@ -587,6 +587,10 @@ Views.exams = el => {
       <label class="btn">استيراد من Excel<input type="file" accept=".xlsx,.xls,.csv" id="xl-in" hidden></label>
     </div>
     <p class="muted">أعمدة Excel: الصف | التاريخ | الفترة (1/2) | المادة | أيام التصحيح | يبدأ (اختياري، الافتراضي 08:00) | المدة بالساعات (مثل 2 أو 2.5)</p>
+    <div class="ai-tip">
+      <div><b>💡 لا تكتب ملف Excel بيدك:</b> اضغط «نسخ التعليمات»، ثم الصقها في أي مساعد ذكاء اصطناعي (مثل Claude أو ChatGPT أو Gemini) وأرفق معها صورة جدول الامتحانات أو ملفه (PDF أو Word أو صورة)، وسيُنشئ لك ملف Excel جاهزاً بالتنسيق المطلوب. نزّله ثم اضغط «استيراد من Excel».</div>
+      <button class="btn sm" data-act="copyAi">📋 نسخ التعليمات</button>
+    </div>
     ${g ? `
       <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : `<span class="err">لا توجد لجان لهذا الصف بعد.</span> <button class="btn primary sm" data-act="mkComm">+ إنشاء لجان «${U.esc(g)}» الآن</button> <small class="muted">— الامتحانات المدخلة ترتبط بها تلقائياً.</small>`}</p>
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>يبدأ</th><th>مدة الامتحان</th><th>ينتهي</th><th title="المعلمون الذين يدرّسون هذه المادة لهذا الصف حسب صفحة الكادر">معلمو المادة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
@@ -631,6 +635,20 @@ Views.exams = el => {
   onAct(el, {
     tab: d => { App.params.grade = d.g; App.render(); },
     mkComm: () => createCommittees(g),
+    copyAi: async () => {
+      const ps = C.periods.map(p => `${p.id} = ${p.name}`).join('، ');
+      const text = `أنشئ لي ملف Excel (‎.xlsx) من جدول الامتحانات المرفق، بورقة واحدة، الصف الأول فيه عناوين الأعمدة، ثم صف لكل امتحان (لكل صف دراسي ومادة)، بهذه الأعمدة السبعة وبهذا الترتيب تماماً:
+1) الصف: اسم الصف الدراسي كما في الجدول (مثل: العاشر، الحادي عشر، الثاني عشر).
+2) التاريخ: بصيغة YYYY-MM-DD (مثل 2026-12-07)${st.settings.startDate ? `، والفترة الامتحانية من ${st.settings.startDate} إلى ${st.settings.endDate}` : ''}.
+3) الفترة: رقم فقط (${ps}).
+4) المادة: اسم المادة كما في الجدول (مثل: الرياضيات، اللغة العربية).
+5) أيام التصحيح: رقم (إن لم يُذكر فاكتب 2).
+6) يبدأ: وقت بداية الامتحان بصيغة 24 ساعة HH:MM (مثل 08:00). إن لم يُذكر فاكتب 08:00.
+7) المدة بالساعات: رقم فقط (مثل 1.5 أو 2 أو 2.5 أو 3). إن ذُكر وقت النهاية فاحسب المدة منه.
+قواعد: لا تدمج الخلايا، ولا تضف أعمدة أخرى أو ملاحظات أو صفوفاً فارغة، وإذا كان امتحان المادة نفسها لعدة صفوف فاكتب صفاً مستقلاً لكل صف دراسي. أعطني الملف للتنزيل.`;
+      try { await navigator.clipboard.writeText(text); UI.toast('نُسخت التعليمات. الصقها في المساعد الذكي مع صورة الجدول.', 'ok'); }
+      catch (e) { UI.modal({ title: 'انسخ التعليمات', body: `<textarea class="ai-copy" rows="14" readonly>${U.esc(text)}</textarea>` }); }
+    },
     add: () => addExam(g),
     newGrade: async () => {
       const r = await UI.form('صف جديد', [{ name: 'g', label: 'اسم الصف', required: true, placeholder: 'مثل: الثاني عشر' }]);
