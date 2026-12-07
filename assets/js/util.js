@@ -128,6 +128,15 @@ const U = {
     return Math.max(0, t(b) - t(a));
   },
 
+  /** التاريخ الهجري (أم القرى): ٦ جمادى الآخرة ١٤٤٨هـ */
+  hijri(d) {
+    try {
+      const [y, m, dd] = d.split('-').map(Number);
+      const f = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+      return f.format(new Date(Date.UTC(y, m - 1, dd))).replace(/\s*هـ$/, '') + 'هـ';
+    } catch (e) { return ''; }
+  },
+
   /** العام الدراسي الافتراضي من تاريخ: ١٤٤٧هـ – ٢٠٢٥/٢٠٢٦م */
   academicYear(d) {
     const dt = U.isDate(d) ? U.parse(d) : new Date();

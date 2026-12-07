@@ -165,18 +165,41 @@ const Reports = {
 
 /* ======================= الطباعة (window.print + قالب @media print) ======================= */
 const Print = {
-  header(subtitle) {
+  /** الترويسة الرسمية. subtitle = نوع الكشف، date = يوم الكشف (اختياري: يُعرض اليوم والتاريخان) */
+  header(subtitle, date) {
     const h = App.state.header;
-    const nl = s => U.esc(s || '').replace(/\n/g, '<br>');
-    // كل سطر في الترويسة يبقى سطراً واحداً؛ يصغر الخط تلقائياً إذا طال السطر
-    const longest = Math.max(1, ...[h.right, h.left].join('\n').split('\n').map(x => x.trim().length));
-    const fs = Math.max(7, Math.min(11, 380 / longest)).toFixed(1);
-    return `<div class="p-head" style="--hfs:${fs}pt"><div class="p-r" style="font-size:${fs}pt">${nl(h.right)}</div><div class="p-logo">${h.logo ? `<img src="${h.logo}">` : ''}</div><div class="p-l" style="font-size:${fs}pt">${nl(h.left)}</div></div>
-      <h1 class="p-title">${U.esc(h.title)}</h1>${subtitle ? `<h2 class="p-sub">${subtitle}</h2>` : ''}`;
+    const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
+    const R = lines(h.right), L = lines(h.left);
+    // كل سطر يبقى سطراً واحداً؛ يصغر الخط تلقائياً إذا طال السطر
+    const longest = Math.max(1, ...R.concat(L).map(x => x.length));
+    const fs = Math.max(8, Math.min(11.5, 330 / longest)).toFixed(1);
+    const col = (arr, cls) => `<div class="${cls}" style="font-size:${fs}pt">${arr.map((x, i) => `<div class="${i === 0 ? 'first' : ''}">${U.esc(x)}</div>`).join('')}</div>`;
+    const meta = date ? `<table class="p-meta"><tr>
+        <td><span>اليوم</span><b>${U.dayName(date)}</b></td>
+        <td><span>التاريخ</span><b>${U.arNum(date.split('-').reverse().join(' / '))}م</b></td>
+        <td><span>الموافق</span><b>${U.esc(U.hijri(date))}</b></td>
+      </tr></table>` : '';
+    return `<div class="p-head">${col(R, 'p-r')}<div class="p-logo">${h.logo ? `<img src="${h.logo}" alt="">` : ''}</div>${col(L, 'p-l')}</div>
+      <div class="p-rule"></div>
+      <div class="p-titles"><h1 class="p-title">${U.esc(h.title)}</h1>${subtitle ? `<h2 class="p-sub">${subtitle}</h2>` : ''}</div>${meta}`;
+  },
+  /** عنوان قسم (مثل الفترة) مع وقتها */
+  section(title, note) {
+    return `<div class="p-sec"><b>${title}</b>${note ? `<span>${note}</span>` : ''}</div>`;
+  },
+  /** وقت فترة في يوم: من أبكر امتحان إلى آخر امتحان */
+  slotTime(date, period) {
+    const xs = App.state.exams.filter(x => x.date === date && Number(x.period) === Number(period) && x.start && x.end);
+    if (!xs.length) return '';
+    const a = xs.map(x => x.start).sort()[0], b = xs.map(x => x.end).sort().pop();
+    return `من الساعة <bdi>${U.arNum(a)}</bdi> إلى الساعة <bdi>${U.arNum(b)}</bdi>`;
   },
   footer() {
     const sigs = (App.state.header.signatures || []).filter(Boolean);
-    return sigs.length ? `<div class="p-sigs">${sigs.map(s => `<div><b>${U.esc(s)}</b><span>....................................</span></div>`).join('')}</div>` : '';
+    const now = new Date();
+    return (sigs.length ? `<div class="p-sigs">${sigs.map(s => `<div class="p-sig"><b>${U.esc(s)}</b>
+        <div class="p-sig-line"><span>الاسم:</span><i></i></div><div class="p-sig-line"><span>التوقيع:</span><i></i></div></div>`).join('')}</div>` : '')
+      + `<div class="p-foot">طُبع من نظام الكنترول بتاريخ <bdi dir="ltr">${U.arNum(U.today().split('-').reverse().join('/'))}</bdi>م — الساعة <bdi dir="ltr">${U.arNum(String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'))}</bdi></div>`;
   },
   go(html, landscape) {
     const root = U.$('#print-root');
@@ -194,28 +217,33 @@ const Print = {
 
   signatureSheet(date) {
     const st = App.state, C = App.ctx();
-    let body = Print.header(`كشف التوقيع الصباحي — ${U.dateLabel(date)}`);
+    let body = Print.header('كشف التوقيع الصباحي للمراقبين', date);
     C.slotsOn(date).forEach(sl => {
-      body += `<h3 class="p-h3">${U.esc(C.periodName(sl.period))}</h3><table class="p-tbl"><thead><tr><th style="width:22%">اللجنة ومقرها</th><th style="width:22%">المادة / الصف</th><th>اسم المراقب</th><th style="width:24%">التوقيع</th></tr></thead><tbody>`;
+      body += Print.section(U.esc(C.periodName(sl.period)), Print.slotTime(date, sl.period));
+      body += `<table class="p-tbl p-sign"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:21%"><col style="width:33%"><col style="width:24%"></colgroup>
+        <thead><tr><th>م</th><th>اللجنة</th><th>المادة / الصف</th><th>اسم المراقب</th><th>التوقيع</th></tr></thead><tbody>`;
       C.activeCommittees(date, sl.period).forEach(c => {
         const ex = C.examFor(c.grade, date, sl.period);
         const mains = Model.mains(st, date, sl.period, c.id);
-        const rows = Math.max(1, mains.length);
+        const rows = Math.max(C.required(c), mains.length, 1);
         for (let i = 0; i < rows; i++) {
-          body += `<tr>${i === 0 ? `<td rowspan="${rows}"><b>${U.committeeName(c.num)}</b><br><small>${U.esc(c.hall || '')}</small></td><td rowspan="${rows}">${U.esc(ex.subject)}<br><small>${U.esc(c.grade)}</small></td>` : ''}
-            <td>${mains[i] ? Print.name(mains[i].staffId) : '<i>— ناقصة —</i>'}</td><td></td></tr>`;
+          body += `<tr class="${i === 0 ? 'grp' : ''}">${i === 0 ? `<td rowspan="${rows}" class="c">${U.arNum(c.num)}</td>
+            <td rowspan="${rows}" class="c"><b>${U.committeeName(c.num)}</b>${c.hall ? `<small>${U.esc(c.hall)}</small>` : ''}</td>
+            <td rowspan="${rows}" class="c">${U.esc(ex.subject)}<small>${U.esc(c.grade)}</small></td>` : ''}
+            <td>${mains[i] ? Print.name(mains[i].staffId) : '<span class="p-blank"></span>'}</td><td></td></tr>`;
         }
       });
       body += '</tbody></table>';
     });
-    body += `<h3 class="p-h3">المراقبون الاحتياط</h3><table class="p-tbl"><thead><tr><th style="width:8%">م</th><th>الاسم</th><th style="width:22%">الفترة</th><th style="width:24%">التوقيع</th></tr></thead><tbody>`;
-    let i = 0;
-    C.slotsOn(date).forEach(sl => Model.reserves(st, date, sl.period).forEach(a => {
-      body += `<tr><td>${++i}</td><td>${Print.name(a.staffId)}</td><td>${U.esc(C.periodName(sl.period))}</td><td></td></tr>`;
-    }));
-    if (!i) body += '<tr><td colspan="4">—</td></tr>';
-    body += '</tbody></table>' + Print.footer();
-    Print.go(body);
+    const res = [];
+    C.slotsOn(date).forEach(sl => Model.reserves(st, date, sl.period).forEach(a => res.push([a, sl])));
+    if (res.length) {
+      body += Print.section('المراقبون الاحتياط');
+      body += `<table class="p-tbl p-sign"><colgroup><col style="width:5%"><col style="width:43%"><col style="width:28%"><col style="width:24%"></colgroup>
+        <thead><tr><th>م</th><th>الاسم</th><th>الفترة</th><th>التوقيع</th></tr></thead><tbody>${res.map(([a, sl], i) =>
+        `<tr><td class="c">${U.arNum(i + 1)}</td><td>${Print.name(a.staffId)}</td><td class="c">${U.esc(C.periodName(sl.period))}</td><td></td></tr>`).join('')}</tbody></table>`;
+    }
+    Print.go(body + Print.footer());
   },
 
   dailyLocations(date) {
@@ -224,10 +252,10 @@ const Print = {
     C.slotsOn(date).forEach(sl => C.activeCommittees(date, sl.period).forEach(c =>
       Model.mains(st, date, sl.period, c.id).forEach(a => rows.push({ n: (C.staffById[a.staffId] || {}).name || '', c, p: sl.period }))));
     rows.sort((a, b) => a.n.localeCompare(b.n, 'ar'));
-    let body = Print.header(`كشف مواقع المعلمين — ${U.dateLabel(date)}`) +
+    let body = Print.header('كشف مواقع المعلمين', date) +
       `<table class="p-tbl"><thead><tr><th>م</th><th>اسم المعلم</th><th>رقم اللجنة</th><th>القاعة/المقر</th><th>الفترة</th></tr></thead><tbody>${rows.map((r, i) =>
         `<tr><td>${i + 1}</td><td>${U.esc(r.n)}</td><td>${U.committeeName(r.c.num)} (${r.c.num})</td><td>${U.esc(r.c.hall)}</td><td>${U.esc(C.periodName(r.p))}</td></tr>`).join('')}</tbody></table>
-      <h3 class="p-h3">المراقبون الاحتياط</h3><table class="p-tbl"><thead><tr><th>م</th><th>الاسم</th><th>الفترة</th></tr></thead><tbody>`;
+      ${Print.section('المراقبون الاحتياط')}<table class="p-tbl"><thead><tr><th>م</th><th>الاسم</th><th>الفترة</th></tr></thead><tbody>`;
     let i = 0;
     C.slotsOn(date).forEach(sl => Model.reserves(st, date, sl.period).forEach(a => { body += `<tr><td>${++i}</td><td>${Print.name(a.staffId)}</td><td>${U.esc(C.periodName(sl.period))}</td></tr>`; }));
     if (!i) body += '<tr><td colspan="3">—</td></tr>';
@@ -236,10 +264,10 @@ const Print = {
 
   dayFinal(date) {
     const st = App.state, C = App.ctx();
-    let body = Print.header(`الكشف النهائي لليوم — ${U.dateLabel(date)}`);
+    let body = Print.header('الكشف النهائي لليوم', date);
     C.slotsOn(date).forEach(sl => {
       const res = Model.reserves(st, date, sl.period);
-      body += `<h3 class="p-h3">${U.esc(C.periodName(sl.period))}</h3><table class="p-tbl"><thead><tr><th>اللجنة</th><th>القاعة/المقر</th><th>المادة / الصف</th><th>من راقب فعلياً</th></tr></thead><tbody>`;
+      body += Print.section(U.esc(C.periodName(sl.period)), Print.slotTime(date, sl.period)) + `<table class="p-tbl"><thead><tr><th>اللجنة</th><th>القاعة/المقر</th><th>المادة / الصف</th><th>من راقب فعلياً</th></tr></thead><tbody>`;
       C.activeCommittees(date, sl.period).forEach(c => {
         const ex = C.examFor(c.grade, date, sl.period);
         const names = [];
