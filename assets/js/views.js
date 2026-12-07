@@ -134,7 +134,6 @@ Views.settings = el => {
           <option value="1" ${Number(s.defaultObservers) === 1 ? 'selected' : ''}>مراقب واحد</option>
           <option value="2" ${Number(s.defaultObservers) === 2 ? 'selected' : ''}>مراقبان</option></select></label>
         <label class="field"><span>عدد الاحتياط لكل فترة امتحان</span><input type="number" min="0" max="20" data-type="number" data-path="settings.reservesPerSlot" data-label="عدد الاحتياط" value="${val(s.reservesPerSlot)}"></label>
-        <label class="field"><span>وقت إرسال كشف اليوم الصباحي</span><input type="time" data-path="settings.morningTime" data-label="وقت الإرسال الصباحي" value="${val(s.morningTime)}"></label>
       </div>
       <h4>الفترات</h4>
       ${s.periods.slice(0, Number(s.periodsCount) === 1 ? 1 : 2).map(p => `<div class="form-grid three">

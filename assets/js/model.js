@@ -16,7 +16,6 @@ const Model = {
         ],
         defaultObservers: 2,
         reservesPerSlot: 2,
-        morningTime: '06:00',
       },
       header: {
         logo: '',
