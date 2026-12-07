@@ -35,9 +35,6 @@ const Grid = {
   },
 
   render(el) {
-    // نحفظ موضع التمرير حتى لا يقفز الجدول إلى بدايته بعد كل اختيار
-    const w0 = el.querySelector('.g-wrap');
-    if (w0) Grid.scroll = { x: w0.scrollLeft, y: w0.scrollTop };
     const M = Grid.model(), { st, C, comms, resN, multiPeriod, grades } = M;
     if (!C.slots.length) {
       el.innerHTML = `<div class="card">${emptyState('لا توجد امتحانات بعد. أدخل جداول الامتحانات أولاً.', '<a class="btn primary" href="#exams">جداول الامتحانات</a>')}</div>`;
@@ -134,8 +131,18 @@ const Grid = {
           <span>${U.esc(Grid.short(p.name))}</span><b>${U.arNum(c.main)}</b>${c.reserve ? `<small>+${U.arNum(c.reserve)} ح</small>` : ''}</div>`;
       }).join('')}</div></div>`;
 
+    // الصفحة تُبنى من جديد بعد كل تعديل: نعيد الجدول إلى موضع التمرير نفسه (يُحفظ باستمرار أثناء التمرير)
     const w1 = el.querySelector('.g-wrap');
-    if (w1 && Grid.scroll) { w1.scrollLeft = Grid.scroll.x; w1.scrollTop = Grid.scroll.y; }
+    if (w1) {
+      if (Grid.scroll) { w1.scrollLeft = Grid.scroll.x; w1.scrollTop = Grid.scroll.y; }
+      w1.addEventListener('scroll', () => { Grid.scroll = { x: w1.scrollLeft, y: w1.scrollTop }; }, { passive: true });
+    }
+    // وميض الخانة التي عُدّلت للتو
+    if (Grid.last) {
+      const t = el.querySelector(Grid.last);
+      Grid.last = null;
+      if (t) t.classList.add('flash');
+    }
     Grid.bind(el);
   },
 
@@ -206,6 +213,9 @@ const Grid = {
       const b = e.target.closest('.g-opt');
       if (!b) return;
       Grid.close();
+      const w = td.closest('.g-wrap');
+      if (w) Grid.scroll = { x: w.scrollLeft, y: w.scrollTop };
+      Grid.last = `td[data-type="${d.type}"][data-date="${date}"][data-period="${period}"]${cid ? `[data-cid="${cid}"]` : ''}[data-i="${d.i}"]`;
       Grid.set({ date, period, role, cid, idx: Number(d.i), curId }, b.dataset.pid || null);
     });
     setTimeout(() => {
