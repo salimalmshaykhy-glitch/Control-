@@ -728,3 +728,18 @@ input:disabled { background: #f6f7fb; color: #aab; }
 .split-tbl td, .split-tbl th { text-align: center; }
 .split-tbl td:first-child { text-align: right; }
 .split-tbl input[type=radio] { width: 20px; height: 20px; accent-color: var(--primary); cursor: pointer; }
+
+/* ---------- بدء فصل جديد ---------- */
+.term-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 14px; }
+.term-cols ul { margin: 6px 0 0; padding-inline-start: 20px; font-size: 15px; line-height: 1.8; }
+.term-keep { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 10px 14px; }
+.term-keep b { color: #15803d; }
+.term-clear { background: #fff7f7; border: 1px solid #fecaca; border-radius: 12px; padding: 10px 14px; }
+.term-clear b { color: #b91c1c; }
+.term-arch { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.term-form { white-space: normal; }
+.term-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.term-form .chk { display: flex; gap: 8px; align-items: center; margin: 8px 0; cursor: pointer; }
+.term-form .chk input { width: 18px; height: 18px; }
+.term-confirm { display: block; margin-top: 8px; width: 160px; font: inherit; padding: 6px 10px; border: 1px solid #d97706; border-radius: 8px; }
+@media (max-width: 640px) { .term-cols, .term-dates { grid-template-columns: 1fr; } }

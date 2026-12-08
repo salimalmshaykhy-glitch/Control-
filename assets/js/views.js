@@ -179,6 +179,7 @@ Views.settings = el => {
       <p class="muted small">الرابط وحده لا يكشف أي بيانات؛ الدخول يحتاج كلمة المرور. أرسله لأعضاء الكنترول فقط.</p>`}
     </div>
     ${Guard.settingsCard()}
+    ${newTermCard()}
     <div class="card"><h3>نسخة احتياطية (للطوارئ فقط)</h3>
       <p class="muted">البيانات تُحفظ تلقائياً في Google Sheet ومشتركة بين الأجهزة. استخدم هذا عند الطوارئ فقط.</p>
       <div class="row-btns">
@@ -192,6 +193,7 @@ Views.settings = el => {
   bindPaths(el);
   onAct(el, {
     rmLogo: () => App.mutate('حذف الشعار', st => { st.header.logo = ''; }),
+    newTerm: () => newTerm(),
     previewPrint: () => Print.preview(),
     devName: () => App.askDeviceName(false).then(() => App.render()),
     logout: () => App.logout(),
@@ -646,6 +648,83 @@ async function splitExams(grade, date, period) {
       x.committees = comms.filter(c => r[c.id] === x.id).map(c => c.id);
     });
   });
+}
+
+/* ======================= بدء فصل / دور امتحاني جديد ======================= */
+function newTermCard() {
+  const st = App.state;
+  const arch = (st.meta.archives || []).slice(-5).reverse();
+  return `<div class="card term-card"><h3>بدء فصل أو دور امتحاني جديد</h3>
+    <p class="muted">بضغطة واحدة: يُنزَّل أرشيف كامل للفصل الحالي، ثم تُمسح بيانات الامتحانات وتبقى البيانات الثابتة جاهزة للفصل القادم.</p>
+    <div class="term-cols">
+      <div class="term-keep"><b>✓ يبقى كما هو</b><ul>
+        <li>الكادر البشري (${U.arNum(st.staff.length)}) بموادهم وصفوفهم</li>
+        <li>اللجان (${U.arNum(st.committees.length)}) بقاعاتها وعدد مراقبيها</li>
+        <li>الترويسة والشعار والتوقيعات، والفترات وإعدادات التوزيع</li>
+        <li>كلمة المرور ورمز رئيس الكنترول</li></ul></div>
+      <div class="term-clear"><b>✕ يُمسح</b><ul>
+        <li>جداول الامتحانات (${U.arNum(st.exams.length)})</li>
+        <li>التوزيع (${U.arNum(st.assignments.length)} تكليفاً) والأيام المقفلة</li>
+        <li>الإعفاءات (${U.arNum(st.exemptions.length)}) وإنجاز المواد</li>
+        <li>تاريخا بداية الفترة ونهايتها</li></ul></div>
+    </div>
+    <button class="btn warn" data-act="newTerm">↻ بدء فصل جديد…</button>
+    ${arch.length ? `<div class="term-arch"><b>الفصول السابقة:</b> ${arch.map(a => `<span class="tag" title="${U.esc(a.title)}">${U.esc(a.title)} — ${U.esc(U.dateShort(a.at.slice(0, 10)) + '/' + a.at.slice(0, 4))}</span>`).join(' ')}
+      <small class="muted">ملفات الأرشيف في مجلد التنزيلات، وتُسترجع من «استيراد نسخة JSON».</small></div>` : ''}
+  </div>`;
+}
+
+async function newTerm() {
+  const st = App.state;
+  if (!(await Guard.require())) return;
+  const oldTitle = (st.screens.title || '').trim();
+  const suggest = oldTitle.replace(/الأول/, 'الثاني') === oldTitle ? oldTitle : oldTitle.replace(/الأول/, 'الثاني');
+  const r = await UI.modal({
+    title: 'بدء فصل أو دور امتحاني جديد', wide: true,
+    body: `<div class="term-form">
+      <label class="field"><span>عنوان الامتحان الجديد (يظهر في الشاشات واللوحات)</span><input name="title" value="${val(suggest)}"></label>
+      <div class="term-dates">
+        <label class="field"><span>بداية الفترة الامتحانية (اختياري)</span><input type="date" name="from"></label>
+        <label class="field"><span>نهايتها</span><input type="date" name="to"></label>
+      </div>
+      <label class="chk"><input type="checkbox" name="students"> تصفير أعداد الطلاب وأرقام الجلوس في اللجان (إذا تغيّرت أعداد الطلاب)</label>
+      <label class="chk"><input type="checkbox" name="exAll" checked> إلغاء الإعفاء الكلي عن الأفراد المعفيين طوال الفترة السابقة</label>
+      <div class="alert warn">سيُنزَّل أولاً ملف أرشيف للفصل الحالي (احتفظ به). للتأكيد اكتب كلمة <b>جديد</b>:
+        <input name="confirm" class="term-confirm" autocomplete="off"></div>
+    </div>`,
+    buttons: [{ id: null, label: 'إلغاء' }, {
+      id: 'ok', label: 'تنزيل الأرشيف وبدء الفصل الجديد', cls: 'warn',
+      validate: w => {
+        if (w.querySelector('[name=confirm]').value.trim() !== 'جديد') { UI.toast('اكتب كلمة «جديد» للتأكيد', 'warn'); return false; }
+        const f = w.querySelector('[name=from]').value, t = w.querySelector('[name=to]').value;
+        if (f && t && t < f) { UI.toast('تاريخ النهاية قبل البداية', 'warn'); return false; }
+        return true;
+      },
+      collect: w => ({
+        title: w.querySelector('[name=title]').value.trim(),
+        from: w.querySelector('[name=from]').value, to: w.querySelector('[name=to]').value,
+        students: w.querySelector('[name=students]').checked, exAll: w.querySelector('[name=exAll]').checked,
+      }),
+    }],
+  });
+  if (!r) return;
+  // ١) الأرشيف أولاً: نسخة كاملة تُسترجع من «استيراد نسخة JSON»
+  const label = oldTitle || 'الفصل السابق';
+  const safe = label.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '-').slice(0, 60);
+  U.download(`أرشيف-${safe}-${U.today()}.json`, JSON.stringify(App.state, null, 1), 'application/json');
+  // ٢) المسح مع الإبقاء على الثوابت
+  const counts = { exams: st.exams.length, assignments: st.assignments.length };
+  const ok = await App.mutate(`بدء فصل جديد (أُرشف «${label}»: ${counts.exams} امتحاناً و${counts.assignments} تكليفاً)`, st => {
+    st.meta.archives = (st.meta.archives || []).concat({ title: label, at: new Date().toISOString(), exams: counts.exams, assignments: counts.assignments });
+    st.exams = []; st.assignments = []; st.exemptions = []; st.days = {}; st.progress = {};
+    st.settings.startDate = r.from || ''; st.settings.endDate = r.to || '';
+    if (r.title) st.screens.title = r.title;
+    st.screens.year = '';
+    if (r.students) st.committees.forEach(c => { c.students = 0; delete c.seatFrom; });
+    if (r.exAll) st.staff.forEach(p => { p.exemptAll = false; });
+    ['generatedAt', 'generatedBy', 'redistributedAt'].forEach(k => { delete st.meta[k]; });
+  });
+  if (ok) UI.alert('بدأ الفصل الجديد. نُزّل ملف الأرشيف في مجلد التنزيلات.\n\nالخطوة التالية: أدخل جداول الامتحانات الجديدة، ثم اضغط «حفظ» في أعلى الصفحة ليُعتمد التغيير على كل الأجهزة. وإذا تراجعت قبل الحفظ فاضغط «تراجع».', 'تم');
 }
 
 /* ======================= جداول الامتحانات ======================= */
