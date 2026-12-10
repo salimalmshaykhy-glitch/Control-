@@ -328,6 +328,7 @@ const App = {
     try {
       if (Guard.isProtected(v) && Guard.locked()) Guard.screen(inner, v);
       else Views[v](inner);
+      if (typeof Mobile !== 'undefined') Mobile.cardify(inner);
       U.$$('input:not([type=checkbox]):not([type=file]), textarea', inner).forEach(i => { i.setAttribute('autocomplete', 'off'); });
     } catch (e) {
       Reporter.error('render: ' + v, e);

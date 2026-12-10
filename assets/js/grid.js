@@ -24,14 +24,15 @@ const Grid = {
 
   short(name) { return String(name || '').replace(/^أ\.\s*/, ''); },
 
-  cellHtml(a, attrs, locked) {
+  cellHtml(a, attrs, locked, tag) {
+    tag = tag || 'td';
     const C = App.ctx();
-    if (!a) return `<td class="g-cell empty ${locked ? 'locked' : ''}" ${attrs} title="${locked ? 'يوم مقفل' : 'خانة شاغرة — اضغط للاختيار'}">${locked ? '' : '<span>+</span>'}</td>`;
+    if (!a) return `<${tag} class="g-cell empty ${locked ? 'locked' : ''}" ${attrs} title="${locked ? 'يوم مقفل' : 'خانة شاغرة — اضغط للاختيار'}">${locked ? '' : '<span>+</span>'}</${tag}>`;
     const p = C.staffById[a.staffId] || { name: '؟' };
     const iss = Grid.issues(a);
     const st = [a.absent ? 'غائب' : '', a.activated ? 'نزل للمراقبة' : ''].filter(Boolean).join('، ');
-    return `<td class="g-cell ${iss.length ? 'bad' : ''} ${locked ? 'locked' : ''} ${a.absent ? 'absent' : ''}" ${attrs} data-pid="${a.staffId}" data-aid="${a.id}"
-      title="${U.esc(p.name)}${st ? ' (' + st + ')' : ''}${iss.length ? '\n⚠ ' + U.esc(iss.join('\n⚠ ')) : ''}">${iss.length ? '<i class="g-warn">⚠</i>' : ''}${U.esc(Grid.short(p.name))}</td>`;
+    return `<${tag} class="g-cell ${iss.length ? 'bad' : ''} ${locked ? 'locked' : ''} ${a.absent ? 'absent' : ''}" ${attrs} data-pid="${a.staffId}" data-aid="${a.id}"
+      title="${U.esc(p.name)}${st ? ' (' + st + ')' : ''}${iss.length ? '\n⚠ ' + U.esc(iss.join('\n⚠ ')) : ''}">${iss.length ? '<i class="g-warn">⚠</i>' : ''}${U.esc(Grid.short(p.name))}</${tag}>`;
   },
 
   render(el) {
@@ -143,17 +144,52 @@ const Grid = {
       Grid.last = null;
       if (t) t.classList.add('flash');
     }
+    if (typeof Mobile !== 'undefined' && Mobile.on) {
+      const w = el.querySelector('.g-wrap');
+      w.outerHTML = Grid.phoneHtml();
+      const sel = el.querySelector('.gp-sel');
+      if (sel) sel.addEventListener('change', () => { Grid.day = sel.value; App.render(); });
+    }
     Grid.bind(el);
   },
 
+  /** الهاتف: يوم واحد، بطاقة لكل لجنة وخانات مراقبيها، واللجان المعفاة في سطر واحد */
+  phoneHtml() {
+    const { st, C, comms, resN, multiPeriod } = Grid.model();
+    const dates = C.examDates;
+    if (!Grid.day || !dates.includes(Grid.day)) Grid.day = dates.find(d => d >= U.today()) || dates[0];
+    const d = Grid.day, i = dates.indexOf(d), locked = Schedule.isLocked(d);
+    const nav = `<div class="gp-nav">
+      <button class="btn" data-act="gday" data-d="${dates[i - 1] || ''}" ${i > 0 ? '' : 'disabled'} aria-label="اليوم السابق">→</button>
+      <select class="gp-sel" aria-label="اختر اليوم">${dates.map(x => `<option value="${x}" ${x === d ? 'selected' : ''}>${U.dayName(x)} ${U.dateShort(x)}${Schedule.isLocked(x) ? ' 🔒' : ''}</option>`).join('')}</select>
+      <button class="btn" data-act="gday" data-d="${dates[i + 1] || ''}" ${i < dates.length - 1 ? '' : 'disabled'} aria-label="اليوم التالي">←</button></div>`;
+    const slots = C.slotsOn(d).map(sl => {
+      const at = (type, cid, k) => `data-type="${type}" data-date="${sl.date}" data-period="${sl.period}" ${cid ? `data-cid="${cid}"` : ''} data-i="${k}"`;
+      const off = [];
+      const cards = comms.map(c => {
+        const ex = C.examOf(c, sl.date, sl.period);
+        if (!ex) { off.push(U.arNum(c.num)); return ''; }
+        const mains = Model.mains(st, sl.date, sl.period, c.id);
+        const cells = Array.from({ length: C.required(c) }, (_, k) => Grid.cellHtml(mains[k], at('m', c.id, k), locked, 'button')).join('');
+        return `<div class="gp-com"><div class="gp-h"><b>${U.esc(U.committeeName(c.num))}</b><small>${U.esc(c.grade)} · ${U.esc(ex.subject)}${c.hall ? ' · ' + U.esc(c.hall) : ''}</small></div><div class="gp-cells">${cells}</div></div>`;
+      }).join('');
+      const res = Model.reserves(st, sl.date, sl.period);
+      const resCells = Array.from({ length: resN }, (_, k) => Grid.cellHtml(res[k], at('r', '', k), locked, 'button')).join('');
+      return `<section class="gp-slot">${multiPeriod || C.slotsOn(d).length > 1 ? `<h4>${U.esc(C.periodName(sl.period))}</h4>` : ''}
+        ${cards}
+        ${resN ? `<div class="gp-com res"><div class="gp-h"><b>الاحتياط</b></div><div class="gp-cells">${resCells}</div></div>` : ''}
+        ${off.length ? `<div class="gp-off"><i></i>معفاة في هذه الفترة (لا امتحان لصفها): اللجان ${off.join('، ')}</div>` : ''}</section>`;
+    }).join('');
+    return `<div class="gp">${nav}${locked ? '<p class="muted small">🔒 يوم مقفل — للعرض فقط.</p>' : ''}${slots}</div>`;
+  },
+
   bind(el) {
-    const tbl = el.querySelector('.g-tbl');
     // تظليل كل مواضع الشخص نفسه
     const hl = pid => U.$$('[data-pid]', el).forEach(x => x.classList.toggle('hl', !!pid && x.dataset.pid === pid));
     el.addEventListener('mouseover', e => { const t = e.target.closest('[data-pid]'); hl(t ? t.dataset.pid : null); });
     el.addEventListener('mouseleave', () => hl(null));
-    tbl.addEventListener('click', e => {
-      const td = e.target.closest('td.g-cell');
+    el.addEventListener('click', e => {
+      const td = e.target.closest('.g-cell');
       if (!td || td.classList.contains('locked')) return;
       Grid.open(td);
     });
@@ -165,6 +201,7 @@ const Grid = {
         t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
       },
       xl: () => Grid.excel(),
+      gday: d => { if (d.d) { Grid.day = d.d; App.render(); } },
       print: () => Guard.require(() => Grid.print()),
     });
   },
@@ -216,7 +253,7 @@ const Grid = {
       Grid.close();
       const w = td.closest('.g-wrap');
       if (w) Grid.scroll = { x: w.scrollLeft, y: w.scrollTop };
-      Grid.last = `td[data-type="${d.type}"][data-date="${date}"][data-period="${period}"]${cid ? `[data-cid="${cid}"]` : ''}[data-i="${d.i}"]`;
+      Grid.last = `.g-cell[data-type="${d.type}"][data-date="${date}"][data-period="${period}"]${cid ? `[data-cid="${cid}"]` : ''}[data-i="${d.i}"]`;
       Grid.set({ date, period, role, cid, idx: Number(d.i), curId }, b.dataset.pid || null);
     });
     setTimeout(() => {

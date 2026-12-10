@@ -25,6 +25,17 @@ const Mobile = {
 
   buzz(ms) { if (Mobile.on && navigator.vibrate) try { navigator.vibrate(ms || 10); } catch (e) { /* */ } },
 
+  /** على الهاتف: كل صف في الجداول العريضة يصبح بطاقة، وكل خانة تحمل اسم عمودها */
+  CARD_TABLES: '.view-staff table.tbl.edit, .view-exams table.tbl.edit, .view-committees table.tbl.edit, table.progress-tbl',
+  cardify(root) {
+    if (!Mobile.on) return;
+    U.$$(Mobile.CARD_TABLES, root).forEach(t => {
+      t.classList.add('mcards');
+      const heads = U.$$('thead th', t).map(th => th.textContent.trim());
+      U.$$('tbody tr', t).forEach(tr => U.$$(':scope > td', tr).forEach((td, i) => { if (heads[i]) td.dataset.l = heads[i]; else td.classList.add('nol'); }));
+    });
+  },
+
   /* ---------- شريط التنقل السفلي ---------- */
   buildTabbar() {
     const bar = document.createElement('nav');
