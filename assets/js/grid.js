@@ -144,12 +144,6 @@ const Grid = {
       Grid.last = null;
       if (t) t.classList.add('flash');
     }
-    if (typeof Mobile !== 'undefined' && Mobile.on) {
-      const w = el.querySelector('.g-wrap');
-      w.outerHTML = Grid.phoneHtml();
-      const sel = el.querySelector('.gp-sel');
-      if (sel) sel.addEventListener('change', () => { Grid.day = sel.value; App.render(); });
-    }
     Grid.bind(el);
   },
 
