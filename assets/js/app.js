@@ -8,6 +8,9 @@ const ICONS = {
   schedule: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4M8 13h3M13 13h3M8 17h3',
   grid: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
   progress: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  more: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  install: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  share: 'M12 15V3M8 7l4-4 4 4M5 11v10h14V11',
   reports: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8',
   screens: 'M2 4h20v13H2zM8 21h8M12 17v4M6 8h12M6 12h7',
   planning: 'M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z',
@@ -316,6 +319,7 @@ const App = {
     U.$$('#nav a').forEach(a => { a.classList.toggle('active', a.dataset.v === v); a.classList.toggle('locked', Guard.isProtected(a.dataset.v) && Guard.locked()); });
     const label = (NAV.find(n => n[0] === v) || [])[1];
     U.$('#page-title').textContent = label || '';
+    if (typeof Mobile !== 'undefined') Mobile.sync(v);
     const el = U.$('#view');
     const scroll = el.scrollTop;
     const inner = document.createElement('div');
@@ -341,8 +345,8 @@ const App = {
     else if (pending) net = `<span class="pill warn">● جارٍ رفع الحفظ…</span>`;
     else net = `<span class="pill on">● متصل${Api.url === 'demo' ? ' (تجريبي)' : ''}</span>`;
     let lock = '';
-    if (Sync.editing) lock = `<span class="pill edit">✎ التعديل مفتوح على هذا الحاسوب</span>`;
-    else if (Sync.lock && !Sync.lock.mine) lock = `<span class="pill lock">🔒 التعديل مفتوح على الحاسوب الآخر${Sync.lock.by ? ': ' + U.esc(Sync.lock.by) : ''}</span>`;
+    if (Sync.editing) lock = `<span class="pill edit">✎ التعديل مفتوح على هذا الجهاز</span>`;
+    else if (Sync.lock && !Sync.lock.mine) lock = `<span class="pill lock" title="التعديل مفتوح على جهاز آخر">🔒 <span class="pl-t">التعديل مفتوح على الجهاز الآخر${Sync.lock.by ? ': ' + U.esc(Sync.lock.by) : ''}</span></span>`;
     st.innerHTML = net + lock + (Guard.active() && Guard.unlocked() ? `<button class="pill head" id="b-headlock" title="إخفاء صفحات المراقبين الآن">${icon('lock')} قفل صفحات الرئيس</button>` : '');
     const hl = U.$('#b-headlock'); if (hl) hl.onclick = () => Guard.lock();
 
@@ -370,6 +374,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 document.addEventListener('DOMContentLoaded', () => {
   U.$('#b-show').onclick = () => Slideshow.show();
+  Mobile.init();
   Guard.init();
   App.init().catch(e => Reporter.error('App.init', e));
 });

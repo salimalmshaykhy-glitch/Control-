@@ -200,6 +200,7 @@ const Grid = {
     Object.assign(pop.style, { left: left + 'px', top: top + 'px', width: W + 'px' });
     td.classList.add('editing');
     Grid.pop = { el: pop, td };
+    if (typeof Mobile !== 'undefined' && Mobile.on) { pop._close = () => Grid.close(); Mobile.pushLayer(pop); }
     const q = pop.querySelector('.g-q');
     setTimeout(() => q.focus(), 20);
     q.addEventListener('input', () => {
@@ -229,7 +230,9 @@ const Grid = {
   close() {
     if (!Grid.pop) return;
     Grid.pop.td.classList.remove('editing');
-    Grid.pop.el.parentNode && Grid.pop.el.parentNode.removeChild(Grid.pop.el);
+    const node = Grid.pop.el;
+    node.parentNode && node.parentNode.removeChild(node);
+    if (typeof Mobile !== 'undefined') Mobile.onLayerClosed(node);
     Grid.pop = null;
     document.removeEventListener('mousedown', Grid._out);
     document.removeEventListener('keydown', Grid._esc);
