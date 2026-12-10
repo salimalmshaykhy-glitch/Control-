@@ -103,7 +103,14 @@ const Model = {
     /** لجان امتحان معيّن */
     C.committeesOfExam = x => C.committeesSorted.filter(c => C.sameGrade(c.grade, x.grade) && C.examOf(c, x.date, x.period) === x);
     C.activeCommittees = (date, period) => C.committeesSorted.filter(c => C.examOf(c, date, period));
-    C.required = c => Number(c.observers) || Number(s.defaultObservers) || 1;
+    /** عدد المراقبين المطلوب: استثناء الامتحان ← ثم إعداد اللجنة ← ثم الافتراضي */
+    C.baseRequired = c => Number(c.observers) || Number(s.defaultObservers) || 1;
+    C.required = (c, date, period) => {
+      if (date) { const x = C.examOf(c, date, period); if (x && Number(x.observers)) return Number(x.observers); }
+      return C.baseRequired(c);
+    };
+    /** أكبر عدد خانات تحتاجه اللجنة في أي فترة (لأعمدة الجدول اليدوي) */
+    C.maxRequired = c => Math.max(C.baseRequired(c), ...st.exams.filter(x => Number(x.observers) && C.sameGrade(x.grade, c.grade)).map(x => Number(x.observers)));
 
     // أيام التصحيح لكل معلم (تُدمج الفترات المتداخلة تلقائياً لأنها مجموعة)
     C.correction = {};
@@ -231,7 +238,7 @@ const Model = {
       if (opts && opts.date && sl.date !== opts.date) return;
       C.activeCommittees(sl.date, sl.period).forEach(c => {
         const have = Model.mains(st, sl.date, sl.period, c.id).length;
-        const need = C.required(c);
+        const need = C.required(c, sl.date, sl.period);
         if (have < need) out.push({ date: sl.date, period: sl.period, committee: c, have, need });
       });
     });

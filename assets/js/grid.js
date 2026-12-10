@@ -60,9 +60,9 @@ const Grid = {
       const where = `${U.dayName(sl.date)} ${U.dateShort(sl.date)}${multiPeriod ? ' – ' + C.periodName(sl.period) : ''}`;
 
       const commCells = comms.map(c => {
-        const need = C.required(c);
+        const cols = C.maxRequired(c), need = C.required(c, sl.date, sl.period);
         const ex = C.examOf(c, sl.date, sl.period);
-        if (!ex) return Array.from({ length: need }, () => `<td class="g-off" title="${U.esc(U.committeeName(c.num))}: لا امتحان للصف ${U.esc(c.grade)} في هذه الفترة — معفاة"></td>`).join('');
+        if (!ex) return Array.from({ length: cols }, () => `<td class="g-off" title="${U.esc(U.committeeName(c.num))}: لا امتحان للصف ${U.esc(c.grade)} في هذه الفترة — معفاة"></td>`).join('');
         const mains = Model.mains(st, sl.date, sl.period, c.id);
         const cells = [];
         for (let i = 0; i < need; i++) {
@@ -72,6 +72,7 @@ const Grid = {
           cells.push(Grid.cellHtml(a, at('m', c.id, i), locked));
         }
         // مراقبون زائدون عن العدد المطلوب (من توزيع سابق) لا يختفون
+        for (let i = need; i < cols; i++) cells.push(`<td class="g-na" title="${U.esc(ex.subject)}: يكفي ${need === 1 ? 'مراقب واحد' : need + ' مراقبين'} لهذا الامتحان (استثناء)"></td>`);
         mains.slice(need).forEach(a => notes.push({ kind: 'bad', where, text: `${U.committeeName(c.num)}: مراقب زائد عن المطلوب — ${(C.staffById[a.staffId] || {}).name}`, sel: `[data-cid="${c.id}"][data-date="${sl.date}"]` }));
         return cells.join('');
       }).join('');
@@ -108,6 +109,7 @@ const Grid = {
         <span><i class="lg off"></i> لجنة معفاة (لا امتحان لصفها)</span>
         <span><i class="lg bad"></i> ملاحظة صارمة</span>
         <span><i class="lg empty"></i> خانة شاغرة</span>
+        ${st.exams.some(x => Number(x.observers)) ? '<span><i class="lg na"></i> خانة غير مطلوبة (امتحان باستثناء في عدد المراقبين)</span>' : ''}
         <span class="muted">مرّر المؤشر على اسم لتظليل كل مواضعه في الجدول.</span>
       </div>
       <div class="g-wrap"><table class="g-tbl">
@@ -115,10 +117,10 @@ const Grid = {
           <th class="g-day" rowspan="2">اليوم</th><th class="g-date" rowspan="2">التاريخ</th>
           ${grades.map(g => `<th class="g-h-subj" rowspan="2">المواد ${U.esc(/^الصف\s/.test(g) ? 'لل' + g : 'للصف ' + g)}</th>`).join('')}
           <th class="g-h-teach" rowspan="2">معلمو المادة</th>
-          ${comms.map((c, i) => `<th class="g-h-com ${i % 2 ? 'alt' : ''}" colspan="${C.required(c)}">${U.esc(U.committeeName(c.num))}</th>`).join('')}
+          ${comms.map((c, i) => `<th class="g-h-com ${i % 2 ? 'alt' : ''}" colspan="${C.maxRequired(c)}">${U.esc(U.committeeName(c.num))}</th>`).join('')}
           ${resN ? `<th class="g-h-res" colspan="${resN}">الاحتياط</th>` : ''}
         </tr><tr>
-          ${comms.map((c, i) => `<th class="g-h-sub ${i % 2 ? 'alt' : ''}" colspan="${C.required(c)}">${U.esc(c.grade)}${c.hall ? ' · ' + U.esc(c.hall) : ''}</th>`).join('')}
+          ${comms.map((c, i) => `<th class="g-h-sub ${i % 2 ? 'alt' : ''}" colspan="${C.maxRequired(c)}">${U.esc(c.grade)}${c.hall ? ' · ' + U.esc(c.hall) : ''}</th>`).join('')}
           ${resN ? `<th class="g-h-sub res" colspan="${resN}">${U.arNum(resN)} لكل فترة</th>` : ''}
         </tr></thead>
         <tbody>${rows}</tbody></table></div>
@@ -164,7 +166,7 @@ const Grid = {
         const ex = C.examOf(c, sl.date, sl.period);
         if (!ex) { off.push(U.arNum(c.num)); return ''; }
         const mains = Model.mains(st, sl.date, sl.period, c.id);
-        const cells = Array.from({ length: C.required(c) }, (_, k) => Grid.cellHtml(mains[k], at('m', c.id, k), locked, 'button')).join('');
+        const cells = Array.from({ length: C.required(c, sl.date, sl.period) }, (_, k) => Grid.cellHtml(mains[k], at('m', c.id, k), locked, 'button')).join('');
         return `<div class="gp-com"><div class="gp-h"><b>${U.esc(U.committeeName(c.num))}</b><small>${U.esc(c.grade)} · ${U.esc(ex.subject)}${c.hall ? ' · ' + U.esc(c.hall) : ''}</small></div><div class="gp-cells">${cells}</div></div>`;
       }).join('');
       const res = Model.reserves(st, sl.date, sl.period);
@@ -301,7 +303,7 @@ const Grid = {
     const { st, C, comms, resN, multiPeriod, grades } = Grid.model();
     const nm = a => a ? Grid.short((C.staffById[a.staffId] || {}).name) : '';
     const h1 = ['اليوم', 'التاريخ'].concat(multiPeriod ? ['الفترة'] : [], grades.map(g => 'المواد ' + (/^الصف\s/.test(g) ? 'لل' + g : 'للصف ' + g)), ['معلمو المادة']);
-    comms.forEach(c => { for (let i = 0; i < C.required(c); i++) h1.push(U.committeeName(c.num) + (C.required(c) > 1 ? ' (' + (i + 1) + ')' : '')); });
+    comms.forEach(c => { const n = C.maxRequired(c); for (let i = 0; i < n; i++) h1.push(U.committeeName(c.num) + (n > 1 ? ' (' + (i + 1) + ')' : '')); });
     for (let i = 0; i < resN; i++) h1.push('الاحتياط ' + (i + 1));
     const out = [h1];
     C.slots.forEach(sl => {
@@ -311,7 +313,7 @@ const Grid = {
         [Array.from(new Set(exams.flatMap(x => C.teachersOf(x.subject, x.grade).map(p => Grid.short(p.name))))).join(' + ')]);
       comms.forEach(c => {
         const on = C.examOf(c, sl.date, sl.period), mains = Model.mains(st, sl.date, sl.period, c.id);
-        for (let i = 0; i < C.required(c); i++) row.push(on ? nm(mains[i]) : 'معفاة');
+        const need = C.required(c, sl.date, sl.period); for (let i = 0; i < C.maxRequired(c); i++) row.push(!on ? 'معفاة' : i < need ? nm(mains[i]) : '—');
       });
       const res = Model.reserves(st, sl.date, sl.period);
       for (let i = 0; i < resN; i++) row.push(nm(res[i]));
@@ -325,11 +327,11 @@ const Grid = {
   print() {
     const { st, C, comms, resN, multiPeriod, grades } = Grid.model();
     const nm = a => a ? U.esc(Grid.short((C.staffById[a.staffId] || {}).name)) : '';
-    const nCols = 3 + grades.length + comms.reduce((t, c) => t + C.required(c), 0) + resN;
+    const nCols = 3 + grades.length + comms.reduce((t, c) => t + C.maxRequired(c), 0) + resN;
     const fs = Math.max(6.5, Math.min(10.5, 10.5 - (nCols - 14) * .16)).toFixed(1);
     const head = `<tr><th rowspan="2">اليوم</th><th rowspan="2">التاريخ</th>${grades.map(g => `<th rowspan="2">${U.esc(/^الصف\s/.test(g) ? g : 'الصف ' + g)}</th>`).join('')}
-      <th rowspan="2" class="t">معلمو المادة</th>${comms.map(c => `<th class="c" colspan="${C.required(c)}">${U.esc(U.committeeName(c.num))}</th>`).join('')}${resN ? `<th class="c" colspan="${resN}">الاحتياط</th>` : ''}</tr>
-      <tr>${comms.map(c => `<th class="s" colspan="${C.required(c)}">${U.esc(c.grade)}</th>`).join('')}${resN ? `<th class="s" colspan="${resN}"></th>` : ''}</tr>`;
+      <th rowspan="2" class="t">معلمو المادة</th>${comms.map(c => `<th class="c" colspan="${C.maxRequired(c)}">${U.esc(U.committeeName(c.num))}</th>`).join('')}${resN ? `<th class="c" colspan="${resN}">الاحتياط</th>` : ''}</tr>
+      <tr>${comms.map(c => `<th class="s" colspan="${C.maxRequired(c)}">${U.esc(c.grade)}</th>`).join('')}${resN ? `<th class="s" colspan="${resN}"></th>` : ''}</tr>`;
     const rows = C.slots.map(sl => {
       const exams = st.exams.filter(x => x.date === sl.date && Number(x.period) === sl.period);
       const teach = Array.from(new Set(exams.flatMap(x => C.teachersOf(x.subject, x.grade).map(p => Grid.short(p.name))))).join(' + ');
@@ -339,7 +341,8 @@ const Grid = {
         <td class="t">${U.esc(teach)}</td>
         ${comms.map(c => {
           const on = C.examOf(c, sl.date, sl.period), m = Model.mains(st, sl.date, sl.period, c.id);
-          return Array.from({ length: C.required(c) }, (_, i) => on ? `<td class="n">${nm(m[i])}</td>` : '<td class="off"></td>').join('');
+          const need = C.required(c, sl.date, sl.period);
+          return Array.from({ length: C.maxRequired(c) }, (_, i) => !on ? '<td class="off"></td>' : i < need ? `<td class="n">${nm(m[i])}</td>` : '<td class="na"></td>').join('');
         }).join('')}
         ${Array.from({ length: resN }, (_, i) => `<td class="n">${nm(res[i])}</td>`).join('')}</tr>`;
     }).join('');

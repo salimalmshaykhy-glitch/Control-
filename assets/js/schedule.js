@@ -72,7 +72,7 @@ const Schedule = {
       ${comms.map(c => {
         const ex = C.examOf(c, sl.date, sl.period);
         const mains = Model.mains(st, sl.date, sl.period, c.id);
-        const need = C.required(c);
+        const need = C.required(c, sl.date, sl.period);
         const short = mains.length < need;
         const conflict = mains.some(a => a.conflicts && a.conflicts.length);
         return `<div class="com-card ${short ? 'short' : ''} ${conflict ? 'has-conflict' : ''}" ${zoneAttrs('main', c.id)}>

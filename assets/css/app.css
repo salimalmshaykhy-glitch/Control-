@@ -872,7 +872,7 @@ input:disabled { background: #f6f7fb; color: #aab; }
   table.mcards td:empty { display: none; }
   table.mcards td input:not([type=checkbox]), table.mcards td select, table.mcards .pick-cell { width: 100%; min-width: 0; }
   /* جداول الامتحانات */
-  .view-exams table.mcards td:nth-child(4), .view-exams table.mcards td:nth-child(10) { grid-column: 1 / -1; }
+  .view-exams table.mcards td:nth-child(4), .view-exams table.mcards td:nth-child(11) { grid-column: 1 / -1; }
   .view-exams table.mcards td:nth-child(2) { justify-content: flex-end; font-weight: 700; }
   .view-exams table.mcards td:last-child { position: absolute; left: 10px; bottom: 10px; }
   .view-exams table.mcards td:last-child::before { display: none; }
@@ -951,3 +951,10 @@ input:disabled { background: #f6f7fb; color: #aab; }
   .view-staff table.mcards td:nth-child(8)::before { display: none; }
   .view-staff table.mcards td:nth-child(8) .icon-btn { width: 36px; height: 36px; border-radius: 11px; background: #fdf0f0; border: 0; font-size: 16px; display: grid; place-items: center; padding: 0; }
 }
+
+/* استثناء عدد المراقبين لامتحان */
+.w-obs { min-width: 130px; }
+.w-obs.obs-ex { border-color: #f59e0b; background: #fffbeb; font-weight: 700; color: #92400e; }
+.g-tbl td.g-na { background: repeating-linear-gradient(45deg, #f1f3f7 0 5px, #e4e8ef 5px 10px); }
+.g-print td.na { background: repeating-linear-gradient(45deg, #fff 0 3px, #ddd 3px 5px); }
+.lg.na { background: repeating-linear-gradient(45deg, #f1f3f7 0 3px, #cfd5df 3px 6px); }

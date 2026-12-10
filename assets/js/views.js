@@ -774,7 +774,7 @@ Views.exams = el => {
     </div>
     ${g ? `
       <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : `<span class="err">لا توجد لجان لهذا الصف بعد.</span> <button class="btn primary sm" data-act="mkComm">+ إنشاء لجان «${U.esc(g)}» الآن</button> <small class="muted">— الامتحانات المدخلة ترتبط بها تلقائياً.</small>`}</p>
-      ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>يبدأ</th><th>مدة الامتحان</th><th>ينتهي</th><th title="المعلمون الذين يدرّسون هذه المادة لهذا الصف حسب صفحة الكادر">معلمو المادة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
+      ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>يبدأ</th><th>مدة الامتحان</th><th>ينتهي</th><th title="المعلمون الذين يدرّسون هذه المادة لهذا الصف حسب صفحة الكادر">معلمو المادة</th><th title="عدد المراقبين في كل لجنة لهذا الامتحان فقط">المراقبون لكل لجنة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
       ${rows.map(x => { const w = warn(x); return `<tr class="${w.length ? 'warn-row' : ''}">
         <td><input type="date" data-path="exams#${x.id}.date" data-label="تاريخ امتحان ${val(x.subject)}" value="${val(x.date)}"></td>
         <td>${U.isDate(x.date) ? U.dayName(x.date) : ''}</td>
@@ -785,6 +785,9 @@ Views.exams = el => {
         <td class="dur-cell" dir="ltr">${x.start && x.end ? U.esc(x.end) : '<span class="muted">—</span>'}</td>
         <td>${(t => t.length ? `<span class="tag" title="${val(t.map(p => p.name).join('، '))}">${t.length} ${t.length === 1 ? 'معلم' : t.length === 2 ? 'معلمان' : 'معلمين'}</span>`
           : '<span class="badge warn" title="لم يُكتب هذا الاسم للمادة عند أي معلم في صفحة الكادر، أو الصف غير مكتوب عنده">لا يوجد</span>')(C.teachersOf(x.subject, x.grade))}</td>
+        <td><select class="w-obs ${Number(x.observers) ? 'obs-ex' : ''}" data-type="number" data-path="exams#${x.id}.observers" data-label="عدد مراقبي امتحان ${val(x.subject)}">
+          <option value="" ${!Number(x.observers) ? 'selected' : ''}>حسب اللجنة</option>
+          ${[1, 2, 3].map(n => `<option value="${n}" ${Number(x.observers) === n ? 'selected' : ''}>${n === 1 ? 'مراقب واحد' : n === 2 ? 'مراقبان' : '٣ مراقبين'}</option>`).join('')}</select></td>
         <td><input type="number" min="0" max="30" class="w-num" data-type="number" data-path="exams#${x.id}.correctionDays" data-label="أيام تصحيح ${val(x.subject)}" value="${val(x.correctionDays)}"></td>
         <td>${w.map(m => `<span class="badge warn">${m}</span>`).join(' ')}
           ${(same => same.length > 1 ? `<div class="split-line">${C.committeesOfExam(x).length ? `<span class="tag split">لجان ${C.committeesOfExam(x).map(c => U.arNum(c.num)).join('، ')}</span>` : ''}

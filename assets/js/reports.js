@@ -229,7 +229,7 @@ const Print = {
       C.activeCommittees(date, sl.period).forEach(c => {
         const ex = C.examOf(c, date, sl.period);
         const mains = Model.mains(st, date, sl.period, c.id);
-        const rows = Math.max(C.required(c), mains.length, 1);
+        const rows = Math.max(C.required(c, date, sl.period), mains.length, 1);
         for (let i = 0; i < rows; i++) {
           body += `<tr class="${i === 0 ? 'grp' : ''}">${i === 0 ? `<td rowspan="${rows}" class="c">${U.arNum(c.num)}</td>
             <td rowspan="${rows}" class="c"><b>${U.committeeName(c.num)}</b>${c.hall ? `<small>${U.esc(c.hall)}</small>` : ''}</td>

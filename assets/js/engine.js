@@ -65,7 +65,7 @@ const Engine = {
       const comms = C.activeCommittees(sl.date, sl.period).map(c => {
         const k = sl.date + '|' + sl.period + '|' + c.id;
         const have = (bySlotCom[k] || []).length;
-        return { c, ex: C.examOf(c, sl.date, sl.period), need: Math.max(0, C.required(c) - have) };
+        return { c, ex: C.examOf(c, sl.date, sl.period), need: Math.max(0, C.required(c, sl.date, sl.period) - have) };
       });
       // الأصعب أولاً: اللجان الأقل في عدد المرشحين
       comms.forEach(o => { o.pool = people.filter(p => mainOk(p, sl, o.c, o.ex)).length; });
@@ -115,7 +115,7 @@ const Engine = {
   plan(st) {
     const C = Model.ctx(st);
     let seats = 0;
-    C.slots.forEach(sl => C.activeCommittees(sl.date, sl.period).forEach(c => { seats += C.required(c); }));
+    C.slots.forEach(sl => C.activeCommittees(sl.date, sl.period).forEach(c => { seats += C.required(c, sl.date, sl.period); }));
     const people = st.staff.map(p => ({ p, avail: p.exemptAll ? 0 : C.availDays[p.id], corr: Object.keys(C.correction[p.id]).length }));
     // توزيع نسبي مع احترام الحد الأقصى (water-filling)
     let remaining = seats;
