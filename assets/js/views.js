@@ -367,9 +367,9 @@ Views.staff = el => {
     ${HELP_SUBJECTS}
     <datalist id="grades-dl">${C.grades.map(g => `<option value="${val(g)}">`).join('')}</datalist>
     ${list.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>م</th><th>الاسم</th><th>الصفة</th><th>المواد</th><th>الصفوف</th><th>حد أقصى للنصاب</th><th>إعفاء كلي</th><th></th></tr></thead><tbody>
-    ${list.map((p, i) => `<tr class="${p.exemptAll ? 'muted-row' : ''}">
+    ${list.map((p, i) => `<tr class="sf-${p.role} ${p.exemptAll ? 'muted-row' : ''}">
       <td>${i + 1}</td>
-      <td><input data-path="staff#${p.id}.name" data-label="اسم" value="${val(p.name)}"></td>
+      <td><span class="sf-av" aria-hidden="true">${U.esc((p.name || '؟').replace(/^(أ\.|الأستاذ[ة]?)\s*/, '').trim().charAt(0) || '؟')}</span>${p.exemptAll ? '<span class="sf-ex">معفى كلياً</span>' : ''}<input data-path="staff#${p.id}.name" data-label="اسم" value="${val(p.name)}"></td>
       <td><select data-path="staff#${p.id}.role" data-label="الصفة"><option value="teacher" ${p.role === 'teacher' ? 'selected' : ''}>معلم</option><option value="admin" ${p.role === 'admin' ? 'selected' : ''}>إداري</option></select></td>
       ${p.role === 'admin' ? '<td class="muted">—</td><td class="muted">—</td>' : `
       <td><button class="pick-cell ${p.subjects.some(s => um.has(s)) ? 'bad' : ''}" data-act="pick" data-id="${p.id}" title="اضغط لاختيار المواد">
