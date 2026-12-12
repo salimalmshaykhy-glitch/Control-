@@ -116,7 +116,7 @@ const Guard = {
   /** بطاقة الإعدادات: تعيين/تغيير/إلغاء الرمز */
   settingsCard() {
     const on = Guard.hasPin();
-    return `<div class="card"><h3>${icon('lock')} رمز رئيس الكنترول</h3>
+    return `<div class="card"><h3>رمز رئيس الكنترول</h3>
       <p class="muted">يحجب عن بقية مستخدمي الموقع — بعد توزيع المعلمين على اللجان — صفحات:
         <b>${Guard.PROTECTED.map(v => (NAV.find(n => n[0] === v) || [])[1]).join('، ')}</b>،
         وطباعة الكشوف والنسخة الاحتياطية. تبقى بقية الصفحات متاحة للجميع.</p>

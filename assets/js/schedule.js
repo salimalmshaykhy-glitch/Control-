@@ -75,7 +75,7 @@ const Schedule = {
         const need = C.required(c, sl.date, sl.period);
         const short = mains.length < need;
         const conflict = mains.some(a => a.conflicts && a.conflicts.length);
-        return `<div class="com-card ${short ? 'short' : ''} ${conflict ? 'has-conflict' : ''}" ${zoneAttrs('main', c.id)}>
+        return `<div class="com-card cm-g${Math.max(0, C.grades.findIndex(g => C.sameGrade(g, c.grade))) % 4} ${short ? 'short' : ''} ${conflict ? 'has-conflict' : ''}" ${zoneAttrs('main', c.id)}>
           <div class="com-head"><b>${U.committeeName(c.num)}</b><span>${U.esc(c.hall || '')}</span></div>
           <div class="com-sub">${U.esc(c.grade)} — ${U.esc(ex.subject)}${c.students ? ' · ' + c.students + ' طالباً' : ''}</div>
           <div class="chips">

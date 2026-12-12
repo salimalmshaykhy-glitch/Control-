@@ -94,7 +94,7 @@ Views.dashboard = el => {
       </div>
       <div class="card"><h3>اليوم: ${U.dateLabel(today)}</h3>
         ${todaySlots.length ? todaySlots.map(sl => `<p>${U.esc(C.periodName(sl.period))}: <b>${C.activeCommittees(sl.date, sl.period).length}</b> لجنة نشطة</p>`).join('')
-          : `<p class="muted">لا توجد امتحانات اليوم.${nextDay ? ' أقرب يوم امتحان: ' + U.dateLabel(nextDay) : ''}</p>`}
+          : `<p class="muted">لا توجد امتحانات اليوم.${nextDay && nextDay !== scrDay ? ' أقرب يوم امتحان: ' + U.dateLabel(nextDay) : ''}</p>`}
         <div class="row-btns">
           ${todaySlots.length ? `<a class="btn primary" href="#schedule" data-act="goDay" data-date="${today}">متابعة اليوم</a>
           <button class="btn" data-act="printToday">طباعة كشف التوقيع</button>` : ''}
