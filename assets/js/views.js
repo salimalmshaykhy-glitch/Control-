@@ -360,7 +360,11 @@ Views.staff = el => {
       <button class="btn ghost" data-act="tpl">تنزيل نموذج Excel</button>
       <input class="search" id="q" placeholder="بحث بالاسم أو المادة…" value="${val(q)}">
     </div>
-    <p class="muted">أعمدة Excel بالترتيب: الاسم | الصفة (معلم/إداري) | المواد | الصفوف — افصل بين المواد أو الصفوف بفاصلة.</p>
+    <details class="help-box xl-help">
+      <summary>📥 الإدخال من ملف Excel</summary>
+      <div class="help-body"><p class="muted" style="margin-top:0">أعمدة Excel بالترتيب: الاسم | الصفة (معلم/إداري) | المواد | الصفوف — افصل بين المواد أو الصفوف بفاصلة.</p>
+        <p class="muted">اضغط «تنزيل نموذج Excel» لتحصل على ملف جاهز بهذه الأعمدة، املأه ثم اضغط «استيراد من Excel».</p></div>
+    </details>
     ${unmatched.length ? `<div class="alert warn"><b>مواد لا تطابق أي مادة في جداول الامتحانات:</b>
       ${unmatched.map(([sub, names]) => `<span class="tag" title="${val(names.join('، '))}">${U.esc(sub)} <small>(${names.length})</small></span>`).join(' ')}
       <div class="small">لن يُعرف أن هؤلاء يدرّسون المادة. اكتب اسم المادة كما هو في جداول الامتحانات${examSubjects.length ? ': ' + examSubjects.map(U.esc).join('، ') : ''}.</div></div>` : ''}
