@@ -1015,3 +1015,47 @@ input:disabled { background: #f6f7fb; color: #aab; }
 }
 .xl-help .ai-tip { margin-bottom: 0; }
 .xl-help summary small { font-weight: 500; font-size: 13px; }
+
+/* اللجان على الهاتف: بطاقة لوحة باب اللجنة */
+@media (max-width: 760px) {
+  .view-committees table.mcards tr { --gc: #2950c8; --gc2: #1e3a8a; --gbg: #eaf0ff; position: relative; grid-template-columns: 74px repeat(6, 1fr); column-gap: 8px; row-gap: 10px; padding: 14px; border-radius: 18px; border: 1px solid #e6ebf3; border-right: 5px solid var(--gc); box-shadow: 0 2px 10px rgba(30, 58, 138, .06);
+    grid-template-areas: "num nam nam nam nam nam nam" "num grd grd grd grd grd grd" "hal hal hal hal hal hal hal" "stu sea sea obs obs obs obs"; }
+  .view-committees table.mcards tr.cm-g1 { --gc: #0e9f8f; --gc2: #0b7a6e; --gbg: #e3f7f4; }
+  .view-committees table.mcards tr.cm-g2 { --gc: #d97706; --gc2: #b45309; --gbg: #fdf1df; }
+  .view-committees table.mcards tr.cm-g3 { --gc: #7c3aed; --gc2: #5b21b6; --gbg: #f1eaff; }
+  /* الرقم: مربع كبير ملوّن بلون الصف */
+  .view-committees table.mcards td:nth-child(1) { grid-area: num; align-items: center; justify-content: center; min-height: 80px; border-radius: 16px !important; background: linear-gradient(160deg, var(--gc), var(--gc2)) !important; box-shadow: 0 4px 12px rgba(30, 58, 138, .2); }
+  .view-committees table.mcards td:nth-child(1)::before { content: "لجنة"; color: #fff; opacity: .85; font-size: 12px; }
+  .view-committees table.mcards td:nth-child(1) input { width: 100% !important; border: 0 !important; background: transparent !important; color: #fff; text-align: center; font-size: 30px !important; font-weight: 800; padding: 0 !important; min-height: 0; height: 38px; box-shadow: none !important; -moz-appearance: textfield; }
+  .view-committees table.mcards td:nth-child(1) input::-webkit-inner-spin-button, .view-committees table.mcards td:nth-child(1) input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  /* الاسم والصف */
+  .view-committees table.mcards td:nth-child(2) { grid-area: nam; justify-content: center; padding-left: 42px !important; font-size: 20px; }
+  .view-committees table.mcards td:nth-child(2) b { font-weight: 800; }
+  .view-committees table.mcards td:nth-child(2)::before { display: none; }
+  .view-committees table.mcards td:nth-child(3) { grid-area: grd; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .view-committees table.mcards td:nth-child(3)::before { display: none; }
+  .view-committees table.mcards td:nth-child(3) input { width: auto !important; max-width: 62%; flex: 0 1 auto; height: 30px; min-height: 0; font-size: 13.5px !important; font-weight: 700; color: var(--gc2); background: var(--gbg); border: 0; border-radius: 99px; padding: 0 12px !important; }
+  .view-committees table.mcards td:nth-child(3) small { font-size: 12px; }
+  /* القاعة */
+  .view-committees table.mcards td:nth-child(4) { grid-area: hal; flex-direction: row; align-items: center; gap: 8px; }
+  .view-committees table.mcards td:nth-child(4)::before { content: "📍 القاعة"; flex: none; }
+  .view-committees table.mcards td:nth-child(4) input { flex: 1; }
+  /* الأرقام: الطلاب والجلوس والمراقبون */
+  .view-committees table.mcards td:nth-child(5), .view-committees table.mcards td:nth-child(6), .view-committees table.mcards td:nth-child(7) { background: #f4f6fb !important; border-radius: 12px !important; padding: 7px 8px !important; align-items: center; justify-content: center; text-align: center; gap: 4px; }
+  .view-committees table.mcards td:nth-child(5) { grid-area: stu; }
+  .view-committees table.mcards td:nth-child(6) { grid-area: sea; }
+  .view-committees table.mcards td:nth-child(7) { grid-area: obs; }
+  .view-committees table.mcards td:nth-child(5)::before { content: "👥 الطلاب"; }
+  .view-committees table.mcards td:nth-child(6)::before { content: "🎫 الجلوس"; }
+  .view-committees table.mcards td:nth-child(7)::before { content: "👁 المراقبون"; }
+  .view-committees table.mcards td:nth-child(5) input { width: 100% !important; max-width: 70px; text-align: center; font-weight: 800; font-size: 17px !important; height: 34px; min-height: 0; padding: 0 !important; border-radius: 9px; background: #fff; }
+  .view-committees table.mcards td.seats-cell { flex-direction: column; }
+  .view-committees table.mcards td.seats-cell input { width: 100% !important; max-width: 70px; text-align: center; font-weight: 700; height: 30px; min-height: 0; padding: 0 !important; border-radius: 9px; background: #fff; font-size: 14px !important; }
+  .view-committees table.mcards td.seats-cell .muted { font-size: 13px; font-weight: 700; }
+  .view-committees table.mcards td:nth-child(7) select { width: 100% !important; height: 34px; min-height: 0; font-size: 14px !important; border-radius: 9px; padding: 0 8px 0 22px; background-color: #fff; }
+  /* الحذف */
+  .view-committees table.mcards td:last-child { position: absolute; left: 12px; top: 12px; }
+  .view-committees table.mcards td:last-child::before { display: none; }
+  .view-committees table.mcards td:last-child .icon-btn { width: 36px; height: 36px; border-radius: 11px; background: #fdf0f0; border: 0; font-size: 16px; display: grid; place-items: center; padding: 0; }
+  .view-committees .toolbar > .muted { flex-basis: 100%; font-size: 13px; }
+}

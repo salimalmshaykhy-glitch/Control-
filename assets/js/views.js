@@ -282,7 +282,7 @@ Views.committees = el => {
       <div class="small">لا داعي لإعادة إدخال الامتحانات: بمجرد إنشاء لجان بنفس اسم الصف ترتبط بها كل امتحاناته تلقائياً.</div></div>` : ''}
     <p class="muted small">🔗 الربط تلقائي بالصف: كل امتحان في جداول الامتحانات يشمل كل اللجان التي لها نفس اسم الصف، أياً كان ترتيب الإدخال (اللجان أولاً أو الامتحانات أولاً).</p>
     ${list.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>رقم</th><th>اللجنة</th><th>الصف التابعة له</th><th>القاعة/المقر</th><th>عدد الطلاب</th><th>أرقام الجلوس</th><th>عدد المراقبين</th><th></th></tr></thead><tbody>
-    ${list.map(c => `<tr>
+    ${list.map(c => `<tr class="cm-g${Math.max(0, C.grades.findIndex(g => C.sameGrade(g, c.grade))) % 4}">
       <td><input type="number" min="1" class="w-num" data-type="number" data-path="committees#${c.id}.num" data-label="رقم اللجنة" value="${val(c.num)}"></td>
       <td><b>${U.committeeName(c.num)}</b></td>
       <td><input list="grades-dl" data-path="committees#${c.id}.grade" data-label="صف اللجنة" value="${val(c.grade)}">
