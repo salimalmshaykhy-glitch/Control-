@@ -910,22 +910,58 @@ Views.exams = el => {
 /* ======================= حاسبة التخطيط المسبق ======================= */
 Views.planning = el => {
   const P = Engine.plan(App.state);
-  const rows = P.people.slice().sort((a, b) => b.avail - a.avail || a.p.name.localeCompare(b.p.name, 'ar'));
+  const rows = P.people.slice().sort((a, b) => b.expected - a.expected || b.avail - a.avail || a.p.name.localeCompare(b.p.name, 'ar'));
+  const inf = P.capacity === Infinity, ok = inf || P.capacity >= P.seats;
+  const diff = inf ? 0 : P.capacity - P.seats;
+  const tight = ok && !inf && P.seats && diff / P.seats < 0.1;
+  const tone = !ok ? 'bad' : tight ? 'warn' : 'ok';
+  const pct = inf || !P.capacity ? 100 : Math.min(100, Math.round(P.seats / P.capacity * 100));
+  const maxExp = Math.max(1, ...rows.map(x => x.expected));
+  const active = rows.filter(x => x.avail && !x.p.exemptAll);
+  const avg = active.length ? active.reduce((t, x) => t + x.expected, 0) / active.length : 0;
+  const n = v => v;
+  const verdict = !ok ? { i: '⚠️', t: 'الكادر لا يكفي', d: `ينقص نحو ${n(-diff)} مراقبة — قلّل الإعفاءات، أو ارفع الحد الأقصى للنصاب، أو اجعل بعض اللجان بمراقب واحد.` }
+    : tight ? { i: '🟠', t: 'الكادر يكفي بالكاد', d: `الفائض ${n(diff)} مراقبة فقط — أي غياب أو إعفاء جديد قد يُحدث نقصاً.` }
+    : { i: '✅', t: 'الكادر يكفي', d: inf ? 'لا يوجد حد أقصى للنصاب، فالطاقة مفتوحة.' : `فائض ${n(diff)} مراقبة عن المطلوب — التوزيع سيغطي كل اللجان.` };
   el.innerHTML = `
-  <div class="grid kpis">
-    <div class="kpi"><div class="kpi-n">${P.days}</div><div class="kpi-l">أيام امتحانات</div></div>
-    <div class="kpi"><div class="kpi-n">${P.slots}</div><div class="kpi-l">فترات امتحان</div></div>
-    <div class="kpi"><div class="kpi-n">${P.seats}</div><div class="kpi-l">مراقبات مطلوبة</div></div>
-    <div class="kpi ${P.capacity < P.seats ? 'bad' : ''}"><div class="kpi-n">${P.capacity === Infinity ? '∞' : P.capacity}</div><div class="kpi-l">الطاقة القصوى المتاحة</div></div>
+  <div class="pl-hero ${tone}">
+    <div class="pl-verdict"><span class="pl-vi">${verdict.i}</span><div><h2>${verdict.t}</h2><p>${verdict.d}</p></div></div>
+    <div class="pl-meter" role="img" aria-label="المطلوب ${P.seats} من الطاقة ${inf ? 'غير محدودة' : P.capacity}">
+      <div class="pl-bar"><i style="width:${pct}%"></i></div>
+      <div class="pl-scale"><span>👁 المطلوب <b>${n(P.seats)}</b></span><span>💪 الطاقة <b>${inf ? '∞' : n(P.capacity)}</b></span></div>
+    </div>
   </div>
   ${P.uncovered ? `<div class="alert bad">تقدير: قد يبقى نحو ${P.uncovered} مراقبة دون تغطية بسبب الحدود القصوى والإعفاءات. ستظهر كلجان ناقصة.</div>` : ''}
-  <div class="card"><h3>الأيام المتاحة ومتوسط النصاب المتوقع لكل فرد</h3>
-    <p class="muted">الأيام المتاحة = أيام الامتحانات بعد خصم الإعفاءات وأيام التصحيح. النصاب المتوقع متناسب مع الأيام المتاحة.</p>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>م</th><th>الاسم</th><th>الصفة</th><th>الأيام المتاحة</th><th>أيام التصحيح</th><th>الحد الأقصى</th><th>النصاب المتوقع</th></tr></thead><tbody>
-    ${rows.map((x, i) => `<tr class="${x.avail ? '' : 'muted-row'}"><td>${i + 1}</td><td>${U.esc(x.p.name)}</td><td>${x.p.role === 'admin' ? 'إداري' : 'معلم'}</td>
-      <td>${x.p.exemptAll ? '<span class="badge">معفى كلياً</span>' : x.avail}</td><td>${x.corr}</td><td>${x.p.maxLoad != null && x.p.maxLoad !== '' ? x.p.maxLoad : '—'}</td>
-      <td><b>${x.expected.toFixed(1)}</b></td></tr>`).join('')}
-    </tbody></table></div>
+  <div class="pl-kpis">
+    <div class="pl-k c1"><span class="pl-ki">📅</span><b>${n(P.days)}</b><small>أيام امتحانات</small></div>
+    <div class="pl-k c2"><span class="pl-ki">🕐</span><b>${n(P.slots)}</b><small>فترات امتحان</small></div>
+    <div class="pl-k c3"><span class="pl-ki">👁</span><b>${n(P.seats)}</b><small>مراقبات مطلوبة</small></div>
+    <div class="pl-k ${ok ? 'c4' : 'c5'}"><span class="pl-ki">💪</span><b>${inf ? '∞' : n(P.capacity)}</b><small>الطاقة القصوى المتاحة</small></div>
+  </div>
+  <details class="help-box"><summary>❓ كيف أقرأ هذه الصفحة؟</summary><div class="help-body">
+    <p><b>👁 المراقبات المطلوبة</b> = مجموع خانات المراقبين في كل اللجان وكل الفترات (حسب عدد المراقبين لكل لجنة أو امتحان).</p>
+    <p><b>💪 الطاقة القصوى</b> = أكبر عدد مراقبات يستطيع الكادر تغطيته بعد خصم الإعفاءات وأيام التصحيح والحد الأقصى للنصاب.</p>
+    <p>إذا كانت الطاقة أكبر من المطلوب فالكادر يكفي ✅، وإن كانت أقل يظهر التنبيه بالأحمر ⚠️. هذه الصفحة للعرض فقط ولا تغيّر التوزيع.</p></div></details>
+  <div class="card">
+    <div class="pl-head"><h3>👥 النصاب المتوقع لكل فرد</h3><span class="tag">المتوسط ${avg.toFixed(1)} مراقبة</span></div>
+    <p class="muted small">مرتّبون من الأكثر نصاباً. الأيام المتاحة = أيام الامتحانات بعد خصم الإعفاءات وأيام التصحيح، والنصاب يتناسب معها.</p>
+    <div class="pl-legend"><span><i class="d lv-mid"></i>قريب من المتوسط</span><span><i class="d lv-hi"></i>أعلى من المتوسط</span><span><i class="d lv-lo"></i>أقل من المتوسط</span><span><i class="d lv-off"></i>معفى / غير متاح</span></div>
+    <div class="pl-list">
+    ${rows.map(x => {
+      const off = x.p.exemptAll || !x.avail;
+      const hasMax = x.p.maxLoad != null && x.p.maxLoad !== '';
+      const atMax = hasMax && x.expected >= Number(x.p.maxLoad) - 0.05;
+      const lvl = off ? 'off' : x.expected > avg * 1.3 ? 'hi' : x.expected < avg * 0.7 ? 'lo' : 'mid';
+      const ch = (x.p.name || '؟').replace(/^(أ\.|الأستاذ[ة]?)\s*/, '').trim().charAt(0) || '؟';
+      return `<div class="pl-p ${lvl} ${x.p.role === 'admin' ? 'adm' : ''}">
+        <span class="pl-av">${U.esc(ch)}</span>
+        <div class="pl-main"><div class="pl-nm"><b>${U.esc(x.p.name)}</b><small>${x.p.role === 'admin' ? 'إداري' : 'معلم'}</small></div>
+          ${off ? `<div class="pl-off">${x.p.exemptAll ? '🚫 معفى كلياً' : '⛔ لا أيام متاحة'}</div>` : `
+          <div class="pl-chips"><span class="ch av">📅 ${n(x.avail)} ${x.avail === 1 ? 'يوم' : 'أيام'}</span>${x.corr ? `<span class="ch co">✍️ تصحيح ${n(x.corr)}</span>` : ''}${hasMax ? `<span class="ch mx ${atMax ? 'full' : ''}">⚖️ حد ${n(x.p.maxLoad)}${atMax ? ' (مكتمل)' : ''}</span>` : ''}</div>
+          <div class="pl-lb"><i style="width:${Math.round(x.expected / maxExp * 100)}%"></i></div>`}</div>
+        <div class="pl-exp"><b>${off ? '—' : x.expected.toFixed(1)}</b><small>مراقبة</small></div></div>`;
+    }).join('')}
+    </div>
   </div>`;
 };
 
