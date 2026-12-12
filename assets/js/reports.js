@@ -123,7 +123,7 @@ Views.reports = el => {
     </div>
   </div>
   <div class="card"><h3>لوحة إحصائيات الأفراد</h3>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>م</th><th>الاسم</th><th>الصفة</th><th>رصيد المراقبات الأساسية</th><th>الاحتياط</th><th>نزل من الاحتياط</th><th>أيام التصحيح</th><th>الغياب</th><th>الأيام المتاحة</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table class="tbl stats-tbl"><thead><tr><th>م</th><th>الاسم</th><th>الصفة</th><th>رصيد المراقبات الأساسية</th><th>الاحتياط</th><th>نزل من الاحتياط</th><th>أيام التصحيح</th><th>الغياب</th><th>الأيام المتاحة</th></tr></thead><tbody>
     ${rows.map((p, i) => { const c = cr[p.id]; return `<tr class="${p.exemptAll ? 'muted-row' : ''}"><td>${i + 1}</td><td>${U.esc(p.name)}</td><td>${p.role === 'admin' ? 'إداري' : 'معلم'}</td>
       <td><b>${c.main}</b></td><td>${c.reserve}</td><td>${c.activated}</td><td>${c.corr}</td><td>${c.absent ? `<span class="badge bad">${c.absent}</span>` : 0}</td><td>${p.exemptAll ? 'معفى' : C.availDays[p.id]}</td></tr>`; }).join('')}
     </tbody></table></div>

@@ -217,13 +217,13 @@ const Grid = {
     })).sort((a, b) => (a.why.length > 0) - (b.why.length > 0) || a.load - b.load || a.p.name.localeCompare(b.p.name, 'ar'));
     const pop = document.createElement('div');
     pop.className = 'g-pop';
-    pop.innerHTML = `<div class="g-pop-h"><b>${c ? U.esc(U.committeeName(c.num)) : 'الاحتياط'}</b>
+    pop.innerHTML = `<div class="g-pop-h"><span class="g-pop-ic" aria-hidden="true">${c ? '🏫' : '🛟'}</span><b>${c ? U.esc(U.committeeName(c.num)) : 'الاحتياط'}</b>
         <small>${U.dayName(date)} ${U.dateShort(date)}${ex ? ' · ' + U.esc(ex.subject) : ''}</small></div>
       <input class="g-q" placeholder="بحث بالاسم…">
       <div class="g-list">
         ${cur ? '<button class="g-opt clear" data-pid="">✕ إفراغ الخانة</button>' : ''}
         ${list.map(({ p, load, why }) => `<button class="g-opt ${why.length ? 'no' : 'ok'} ${cur && cur.staffId === p.id ? 'cur' : ''}" data-pid="${p.id}" data-n="${U.esc(p.name)}">
-          <span class="nm">${U.esc(p.name)}</span><span class="ld" title="مراقباته حتى الآن">${U.arNum(load)}</span>
+          <span class="av" aria-hidden="true">${U.esc((p.name || '؟').replace(/^(أ\.|الأستاذ[ة]?)\s*/, '').trim().charAt(0))}</span><span class="nm">${U.esc(p.name)}</span><span class="ld" title="مراقباته حتى الآن">${U.arNum(load)}</span>
           ${why.length ? `<small>⚠ ${U.esc(why.join(' · '))}</small>` : ''}</button>`).join('')}
       </div>`;
     document.body.appendChild(pop);

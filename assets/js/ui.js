@@ -105,11 +105,40 @@ const UI = {
     });
   },
 
+  /** أيقونة ملوّنة لعناوين البطاقات حسب موضوعها */
+  CARD_ICONS: [
+    [/^لجان ناقصة/, '🚨', 'bad'], [/^نصاب المراقبين/, '⚖️', 'blue'], [/^نسخة احتياطية/, '💾', 'teal'], [/^معاينة شاشات|^بيانات الشاشات/, '🖥', 'violet'],
+    [/^متابعة كل مادة/, '📋', 'green'], [/^لوحة إحصائيات/, '📊', 'blue'], [/^كامل الفترة/, '📚', 'violet'], [/^سجل التعديلات/, '🕘', 'slate'],
+    [/^رابط دعوة/, '🔗', 'teal'], [/^خطوات الإعداد/, '🧭', 'blue'], [/^ترويسة الطباعة/, '🖨', 'orange'], [/^بدء فصل/, '🎓', 'blue'],
+    [/^اليوم/, '📍', 'green'], [/^الملاحظات/, '📝', 'orange'], [/^الكشوف اليومية/, '🗓', 'blue'], [/^الفترة الامتحانية/, '📆', 'blue'],
+    [/^الجهاز والحساب/, '📱', 'violet'], [/^الجاهزية والتصدير/, '🚀', 'green'], [/^الإعفاءات/, '🛡', 'teal'], [/^إنجاز المواد/, '📈', 'green'],
+    [/^جدول التوزيع اليدوي/, '🗂', 'blue'],
+  ],
+  decorate(root) {
+    root.querySelectorAll('.card h3:not(.p-h3):not(.h-deco)').forEach(h => {
+      const t = h.textContent.trim();
+      const m = UI.CARD_ICONS.find(([re]) => re.test(t));
+      if (!m) return;
+      h.classList.add('h-deco', 'ht-' + m[2]);
+      h.insertAdjacentHTML('afterbegin', `<span class="h-ic" aria-hidden="true">${m[1]}</span>`);
+    });
+    const KPI = [[/نشطة/, '🏫', 'blue'], [/المنجزة|منجز/, '✅', 'green'], [/ناقصة/, '🚨', 'bad'], [/تعارض/, '⚠️', 'orange'], [/مراقب/, '👁', 'orange'], [/أيام/, '📅', 'blue'], [/فترات/, '🕐', 'violet']];
+    root.querySelectorAll('.kpi:not(.k-deco)').forEach(k => {
+      const l = (k.querySelector('.kpi-l') || {}).textContent || '';
+      const m = KPI.find(([re]) => re.test(l));
+      if (!m) return;
+      k.classList.add('k-deco', 'kt-' + m[2]);
+      k.insertAdjacentHTML('afterbegin', `<span class="kpi-ic" aria-hidden="true">${m[1]}</span>`);
+    });
+  },
+
   toast(msg, kind) {
     const root = document.getElementById('toast-root');
     const t = document.createElement('div');
     t.className = 'toast ' + (kind || 'info');
-    t.textContent = msg;
+    const ic = { ok: '✓', error: '✕', warn: '!', info: 'i' }[kind || 'info'] || 'i';
+    t.innerHTML = `<span class="t-ic" aria-hidden="true">${ic}</span><span class="t-m"></span>`;
+    t.querySelector('.t-m').textContent = msg;
     root.appendChild(t);
     setTimeout(() => t.classList.add('show'), 10);
     setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 3200);

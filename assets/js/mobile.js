@@ -26,7 +26,7 @@ const Mobile = {
   buzz(ms) { if (Mobile.on && navigator.vibrate) try { navigator.vibrate(ms || 10); } catch (e) { /* */ } },
 
   /** على الهاتف: كل صف في الجداول العريضة يصبح بطاقة، وكل خانة تحمل اسم عمودها */
-  CARD_TABLES: '.view-staff table.tbl.edit, .view-exams table.tbl.edit, .view-committees table.tbl.edit, table.progress-tbl',
+  CARD_TABLES: '.view-reports table.tbl.stats-tbl, .view-staff table.tbl.edit, .view-exams table.tbl.edit, .view-committees table.tbl.edit, table.progress-tbl',
   cardify(root) {
     if (!Mobile.on) return;
     U.$$(Mobile.CARD_TABLES, root).forEach(t => {
