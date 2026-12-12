@@ -872,11 +872,6 @@ input:disabled { background: #f6f7fb; color: #aab; }
   table.mcards td:empty { display: none; }
   table.mcards td input:not([type=checkbox]), table.mcards td select, table.mcards .pick-cell { width: 100%; min-width: 0; }
   /* جداول الامتحانات */
-  .view-exams table.mcards td:nth-child(4), .view-exams table.mcards td:nth-child(11) { grid-column: 1 / -1; }
-  .view-exams table.mcards td:nth-child(2) { justify-content: flex-end; font-weight: 700; }
-  .view-exams table.mcards td:last-child { position: absolute; left: 10px; bottom: 10px; }
-  .view-exams table.mcards td:last-child::before { display: none; }
-  .view-exams table.mcards tr { position: relative; }
   /* إنجاز المواد: المادة عنواناً، ثم المراحل الثلاث في صف */
   table.progress-tbl.mcards tr { grid-template-columns: repeat(3, 1fr); }
   table.progress-tbl.mcards td:nth-child(1) { grid-column: 1 / 3; }
@@ -958,3 +953,63 @@ input:disabled { background: #f6f7fb; color: #aab; }
 .g-tbl td.g-na { background: repeating-linear-gradient(45deg, #f1f3f7 0 5px, #e4e8ef 5px 10px); }
 .g-print td.na { background: repeating-linear-gradient(45deg, #fff 0 3px, #ddd 3px 5px); }
 .lg.na { background: repeating-linear-gradient(45deg, #f1f3f7 0 3px, #cfd5df 3px 6px); }
+
+.ex-tile { display: none; }
+/* جداول الامتحانات على الهاتف: بطاقة امتحان */
+@media (max-width: 760px) {
+  .view-exams table.mcards tr { --pc: #2950c8; --pc2: #1e3a8a; --pbg: #eaf0ff; position: relative; grid-template-columns: 70px repeat(6, 1fr); column-gap: 8px; row-gap: 10px; padding: 14px; border-radius: 18px; border: 1px solid #e6ebf3; border-right: 5px solid var(--pc); box-shadow: 0 2px 10px rgba(30, 58, 138, .06);
+    grid-template-areas: "tile sub sub sub sub sub sub" "tile per per per per per per" "st st du du du en en" "tch tch tch tch tch tch tch" "obs obs obs obs obs cor cor" "wrn wrn wrn wrn wrn wrn wrn"; }
+  .view-exams table.mcards tr:not(:has(> td:nth-child(11) *)) { grid-template-areas: "tile sub sub sub sub sub sub" "tile per per per per per per" "st st du du du en en" "tch tch tch tch tch tch tch" "obs obs obs obs obs cor cor"; }
+  .view-exams table.mcards tr.ex-p2 { --pc: #7c3aed; --pc2: #5b21b6; --pbg: #f1eaff; }
+  .view-exams table.mcards tr.ex-p3 { --pc: #0e9f8f; --pc2: #0b7a6e; --pbg: #e3f7f4; }
+  .view-exams table.mcards tr.warn-row { background: #fffdf7; }
+  .view-exams table.mcards td::before { font-size: 12px; }
+  /* التاريخ: بطاقة تقويم، والضغط عليها يفتح منتقي التاريخ */
+  .view-exams table.mcards td:nth-child(1) { grid-area: tile; position: relative; }
+  .view-exams table.mcards td:nth-child(1)::before { display: none; }
+  .view-exams .ex-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 78px; border-radius: 15px; color: #fff; background: linear-gradient(160deg, var(--pc), var(--pc2)); box-shadow: 0 4px 12px rgba(30, 58, 138, .2); line-height: 1.15; }
+  .view-exams .ex-tile b { font-size: 28px; font-weight: 800; }
+  .view-exams .ex-tile small { font-size: 11.5px; opacity: .9; font-weight: 600; }
+  .view-exams .ex-tile.empty { background: #fde8e8; color: #b91c1c; box-shadow: none; }
+  .view-exams table.mcards td:nth-child(1) input { position: absolute; inset: 0; opacity: 0; width: 100% !important; height: 100%; }
+  .view-exams table.mcards td:nth-child(2) { display: none; }
+  /* المادة عنواناً */
+  .view-exams table.mcards td:nth-child(4) { grid-area: sub; padding-left: 42px !important; justify-content: center; }
+  .view-exams table.mcards td:nth-child(4)::before { display: none; }
+  .view-exams table.mcards td:nth-child(4) input { font-size: 20px !important; font-weight: 800; border: 0 !important; background: transparent !important; padding: 0 !important; min-height: 0; height: 30px; box-shadow: none !important; }
+  .view-exams table.mcards td:nth-child(4) input:focus { border-bottom: 2px solid var(--pc) !important; border-radius: 0; }
+  /* الفترة: شارة */
+  .view-exams table.mcards td:nth-child(3) { grid-area: per; flex-direction: row; align-items: center; }
+  .view-exams table.mcards td:nth-child(3)::before { display: none; }
+  .view-exams table.mcards td:nth-child(3) select { width: auto !important; height: 30px; min-height: 0; font-size: 13.5px !important; font-weight: 700; color: var(--pc2); background-color: var(--pbg); border: 0; border-radius: 99px; padding: 0 12px 0 28px; }
+  /* شريط الوقت */
+  .view-exams table.mcards td:nth-child(5), .view-exams table.mcards td:nth-child(6), .view-exams table.mcards td:nth-child(7) { background: #f4f6fb !important; border-radius: 12px !important; padding: 7px 8px !important; align-items: center; text-align: center; justify-content: center; }
+  .view-exams table.mcards td:nth-child(5) { grid-area: st; }
+  .view-exams table.mcards td:nth-child(6) { grid-area: du; }
+  .view-exams table.mcards td:nth-child(7) { grid-area: en; font-weight: 800; font-size: 16px; color: var(--pc2); }
+  .view-exams table.mcards td:nth-child(5)::before { content: "🕗 يبدأ"; }
+  .view-exams table.mcards td:nth-child(6)::before { content: "⏳ المدة"; }
+  .view-exams table.mcards td:nth-child(7)::before { content: "🏁 ينتهي"; }
+  .view-exams table.mcards td:nth-child(5) input, .view-exams table.mcards td:nth-child(6) select { border: 0; background: transparent; text-align: center; text-align-last: center; font-weight: 700; padding: 0 !important; min-height: 0; height: 26px; font-size: 15px !important; width: 100% !important; }
+  .view-exams table.mcards td:nth-child(6) select { background-image: none; }
+  /* المعلمون */
+  .view-exams table.mcards td:nth-child(8) { grid-area: tch; flex-direction: row; align-items: center; justify-content: space-between; }
+  .view-exams table.mcards td:nth-child(8)::before { content: "👥 معلمو المادة"; }
+  /* المراقبون وأيام التصحيح */
+  .view-exams table.mcards td:nth-child(9), .view-exams table.mcards td:nth-child(10) { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; background: #f4f6fb !important; border-radius: 12px !important; padding: 6px 10px !important; min-height: 46px; }
+  .view-exams table.mcards td:nth-child(9) { grid-area: obs; }
+  .view-exams table.mcards td:nth-child(10) { grid-area: cor; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 6px !important; }
+  .view-exams table.mcards td:nth-child(9)::before { content: "👁 المراقبون"; white-space: nowrap; }
+  .view-exams table.mcards td:nth-child(10)::before { content: "✍️ تصحيح"; white-space: nowrap; }
+  .view-exams table.mcards td:nth-child(9) select { width: auto !important; min-width: 0; flex: 1; height: 32px; min-height: 0; font-size: 13.5px !important; border-radius: 9px; padding: 0 6px 0 22px; background-color: #fff; }
+  .view-exams table.mcards td:nth-child(10) input { width: 46px !important; min-width: 46px; flex: none; text-align: center; font-weight: 800; padding: 4px !important; min-height: 32px; height: 32px; border-radius: 9px; background: #fff; }
+  .view-exams table.mcards td:nth-child(10) input + *, .view-exams table.mcards td:nth-child(10) small { display: none; }
+  /* التنبيهات */
+  .view-exams table.mcards td:nth-child(11) { grid-area: wrn; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .view-exams table.mcards td:nth-child(11)::before { display: none; }
+  .view-exams table.mcards td:nth-child(11):not(:has(*)) { display: none; }
+  /* الحذف */
+  .view-exams table.mcards td:last-child { position: absolute; left: 12px; top: 12px; }
+  .view-exams table.mcards td:last-child::before { display: none; }
+  .view-exams table.mcards td:last-child .icon-btn { width: 36px; height: 36px; border-radius: 11px; background: #fdf0f0; border: 0; font-size: 16px; display: grid; place-items: center; padding: 0; }
+}

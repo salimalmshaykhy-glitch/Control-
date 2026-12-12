@@ -728,6 +728,12 @@ async function newTerm() {
 }
 
 /* ======================= جداول الامتحانات ======================= */
+const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+/** بطاقة تقويم صغيرة للتاريخ (تظهر على الهاتف فقط) */
+const exTile = d => U.isDate(d)
+  ? `<span class="ex-tile" aria-hidden="true"><small>${U.dayName(d)}</small><b>${Number(d.slice(8, 10))}</b><small>${AR_MONTHS[Number(d.slice(5, 7)) - 1]}</small></span>`
+  : '<span class="ex-tile empty" aria-hidden="true"><b>؟</b><small>التاريخ</small></span>';
+
 Views.exams = el => {
   const st = App.state, C = App.ctx(), s = st.settings;
   const grades = C.grades;
@@ -775,8 +781,8 @@ Views.exams = el => {
     ${g ? `
       <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : `<span class="err">لا توجد لجان لهذا الصف بعد.</span> <button class="btn primary sm" data-act="mkComm">+ إنشاء لجان «${U.esc(g)}» الآن</button> <small class="muted">— الامتحانات المدخلة ترتبط بها تلقائياً.</small>`}</p>
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>يبدأ</th><th>مدة الامتحان</th><th>ينتهي</th><th title="المعلمون الذين يدرّسون هذه المادة لهذا الصف حسب صفحة الكادر">معلمو المادة</th><th title="عدد المراقبين في كل لجنة لهذا الامتحان فقط">المراقبون لكل لجنة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
-      ${rows.map(x => { const w = warn(x); return `<tr class="${w.length ? 'warn-row' : ''}">
-        <td><input type="date" data-path="exams#${x.id}.date" data-label="تاريخ امتحان ${val(x.subject)}" value="${val(x.date)}"></td>
+      ${rows.map(x => { const w = warn(x); return `<tr class="ex-p${Number(x.period) || 1} ${w.length ? 'warn-row' : ''}">
+        <td>${exTile(x.date)}<input type="date" data-path="exams#${x.id}.date" data-label="تاريخ امتحان ${val(x.subject)}" value="${val(x.date)}"></td>
         <td>${U.isDate(x.date) ? U.dayName(x.date) : ''}</td>
         <td><select class="w-per" data-type="number" data-path="exams#${x.id}.period" data-label="فترة امتحان ${val(x.subject)}">${C.periods.concat(Number(x.period) > C.periods.length ? [{ id: x.period, name: C.periodName(x.period) }] : []).map(p => `<option value="${p.id}" ${Number(p.id) === Number(x.period) ? 'selected' : ''}>${U.esc(p.name)}</option>`).join('')}</select></td>
         <td><input class="w-subj" data-path="exams#${x.id}.subject" data-label="مادة امتحان" value="${val(x.subject)}"></td>
