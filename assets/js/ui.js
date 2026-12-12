@@ -2,13 +2,28 @@
 'use strict';
 
 const UI = {
-  modal({ title, body, buttons, wide, danger, onOpen }) {
+  /** أيقونة النافذة ولونها حسب عنوانها */
+  MODAL_ICONS: [
+    [/حذف|إزالة|مسح/, '🗑', 'bad'], [/تعارض|تحذير/, '⚠️', 'warn'], [/كلمة المرور|الرمز|رئيس الكنترول|دخول/, '🔐', 'violet'],
+    [/استيراد|Excel|تصدير|تنزيل|أرشيف/, '📥', 'teal'], [/طباع|A3|PDF|كشف/, '🖨', 'blue'], [/جهاز|تثبيت/, '📱', 'violet'],
+    [/فصل|دور امتحاني|جديد/, '🎓', 'blue'], [/لجن|لجان/, '🏫', 'blue'], [/امتحان|مادة|مواد/, '📝', 'orange'],
+    [/إعفاء|معفى/, '🛡', 'teal'], [/غياب|غائب|بديل|احتياط/, '🙋', 'orange'], [/توزيع|مراقب/, '📅', 'blue'],
+    [/فرد|معلم|الكادر|الصفوف/, '👤', 'teal'], [/الصفحات/, '🧭', 'blue'], [/تنبيه/, '🔔', 'warn'], [/تأكيد/, '❓', 'blue'],
+  ],
+  modalIcon(title, danger) {
+    if (danger) return ['⚠️', 'bad'];
+    const m = UI.MODAL_ICONS.find(([re]) => re.test(title || ''));
+    return m ? [m[1], m[2]] : ['✨', 'blue'];
+  },
+
+  modal({ title, body, buttons, wide, danger, onOpen, icon }) {
     return new Promise(resolve => {
       const root = document.getElementById('modal-root');
       const wrap = document.createElement('div');
       wrap.className = 'modal-backdrop';
-      wrap.innerHTML = `<div class="modal ${wide ? 'wide' : ''} ${danger ? 'danger' : ''}" role="dialog" aria-modal="true">
-        <div class="modal-head"><h3>${U.esc(title || '')}</h3><button class="icon-btn" data-x aria-label="إغلاق">✕</button></div>
+      const [ic, tone] = icon ? [icon, danger ? 'bad' : 'blue'] : UI.modalIcon(title, danger);
+      wrap.innerHTML = `<div class="modal ${wide ? 'wide' : ''} ${danger ? 'danger' : ''} mt-${tone}" role="dialog" aria-modal="true">
+        <div class="modal-head"><span class="modal-ic" aria-hidden="true">${ic}</span><h3>${U.esc(title || '')}</h3><button class="icon-btn modal-x" data-x aria-label="إغلاق">✕</button></div>
         <div class="modal-body"></div>
         <div class="modal-foot"></div></div>`;
       const bodyEl = wrap.querySelector('.modal-body');
