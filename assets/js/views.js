@@ -773,11 +773,16 @@ Views.exams = el => {
       <button class="btn ghost" data-act="newGrade">+ صف جديد</button>
       <label class="btn">استيراد من Excel<input type="file" accept=".xlsx,.xls,.csv" id="xl-in" hidden></label>
     </div>
-    <p class="muted">أعمدة Excel: الصف | التاريخ | الفترة (1/2) | المادة | أيام التصحيح | يبدأ (اختياري، الافتراضي 08:00) | المدة بالساعات (مثل 2 أو 2.5)</p>
+    <details class="help-box xl-help">
+      <summary>📥 الإدخال من ملف Excel</summary>
+      <div class="help-body">
+    <p class="muted" style="margin-top:0">أعمدة Excel: الصف | التاريخ | الفترة (1/2) | المادة | أيام التصحيح | يبدأ (اختياري، الافتراضي 08:00) | المدة بالساعات (مثل 2 أو 2.5)</p>
     <div class="ai-tip">
       <div><b>💡 لا تكتب ملف Excel بيدك:</b> اضغط «نسخ التعليمات»، ثم الصقها في أي مساعد ذكاء اصطناعي (مثل Claude أو ChatGPT أو Gemini) وأرفق معها صورة جدول الامتحانات أو ملفه (PDF أو Word أو صورة)، وسيُنشئ لك ملف Excel جاهزاً بالتنسيق المطلوب. نزّله ثم اضغط «استيراد من Excel».</div>
       <button class="btn sm" data-act="copyAi">📋 نسخ التعليمات</button>
     </div>
+      </div>
+    </details>
     ${g ? `
       <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : `<span class="err">لا توجد لجان لهذا الصف بعد.</span> <button class="btn primary sm" data-act="mkComm">+ إنشاء لجان «${U.esc(g)}» الآن</button> <small class="muted">— الامتحانات المدخلة ترتبط بها تلقائياً.</small>`}</p>
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>يبدأ</th><th>مدة الامتحان</th><th>ينتهي</th><th title="المعلمون الذين يدرّسون هذه المادة لهذا الصف حسب صفحة الكادر">معلمو المادة</th><th title="عدد المراقبين في كل لجنة لهذا الامتحان فقط">المراقبون لكل لجنة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
