@@ -16,7 +16,7 @@ const Rules = {
       outro: true, outroIcon: '✅', outroTitle: 'شكراً لالتزامكم', outroText: 'دقتكم في التصحيح تصنع عدالة النتائج · رئيس الكنترول',
       showNum: true, showCounter: true, showBar: true, showHeader: true, showText: true,
       statSeconds: 8, statsPos: 'after',
-      stats: ['overall', 'board', 'deadlines', 'next', 'done'].map(t => Rules.newStat(t)),
+      stats: ['overall', 'papers', 'board', 'deadlines', 'next', 'done'].map(t => Rules.newStat(t)),
       rules: [
         r('📘', 'blue', 'نموذج الإجابة المعتمد', 'الالتزام التام بنموذج الإجابة وتوزيع الدرجات المعتمد، دون اجتهاد شخصي.'),
         r('🖍', 'red', 'ألوان الأقلام', 'المصحح بالقلم الأحمر، والمدقق بالقلم الأخضر، ويُمنع قلم الرصاص والمصحح الأبيض.'),
@@ -39,6 +39,7 @@ const Rules = {
     deadlines: ['مواعيد انتهاء التصحيح', '⏰', 'amb', 'المواد التي لم ينتهِ تصحيحها مرتبة حسب الموعد'],
     next: ['الامتحانات القادمة', '📅', 'blue', 'مواد الأيام القادمة وفتراتها'],
     done: ['المواد المكتملة', '🏆', 'grn', 'المواد التي أنهت التصحيح والتدقيق والرصد'],
+    papers: ['عدد الأوراق المصححة', '📄', 'grn', 'يُحسب تلقائياً: عدد طلاب صف كل مادة انتهى تصحيحها'],
     custom: ['رقم مخصص', '🔢', 'grn', 'رقم كبير وعنوان تكتبه بنفسك (مثل عدد الأوراق المصححة)'],
     message: ['رسالة / تنبيه', '📢', 'red', 'نص تكتبه يظهر بخط كبير (تعميم، تذكير، تهنئة)'],
   },
@@ -57,6 +58,10 @@ const Rules = {
     const out = Object.assign(d, v && typeof v === 'object' ? v : {});
     if (!Array.isArray(out.rules)) out.rules = d.rules;
     if (!Array.isArray(out.stats)) out.stats = d.stats;
+    if (!out.papersAdded) { // ترحيل لمرة واحدة: إضافة «عدد الأوراق المصححة» لمن حفظ الإعدادات قبل وجودها
+      out.papersAdded = true;
+      if (!out.stats.some(x => x && x.type === 'papers')) { const i = out.stats.findIndex(x => x && x.type === 'overall'); out.stats.splice(i + 1, 0, Rules.newStat('papers')); }
+    }
     out.rules.forEach(r => { if (!r.id) r.id = U.uid(); if (r.show == null) r.show = true; if (!r.tone) r.tone = 'blue'; });
     out.stats = out.stats.filter(x => x && Rules.STAT_TYPES[x.type]);
     out.stats.forEach(x => { if (!x.id) x.id = U.uid(); if (x.show == null) x.show = true; if (!x.tone) x.tone = 'blue'; });
@@ -68,8 +73,10 @@ const Rules = {
 
   /** لقطة مختصرة من بيانات الإنجاز والجداول (مواد وصفوف وتواريخ فقط — بلا أسماء) تُحفظ مع الإعدادات لتصل لشاشة العرض */
   snapshot(st) {
+    const per = {}; // عدد الطلاب لكل صف = مجموع طلاب لجانه
+    st.committees.forEach(c => { const k = U.matchKey(c.grade); per[k] = (per[k] || 0) + (Number(c.students) || 0); });
     const items = Model.progressItems(st).slice(0, 150).map(it => ({
-      s: it.subject, g: it.grade, x: it.date,
+      s: it.subject, g: it.grade, x: it.date, n: per[U.matchKey(it.grade)] || 0,
       d: it.exams.map(correctionLastDay).filter(Boolean).sort().pop() || '',
       c: it.stages.correction, a: it.stages.audit, r: it.stages.record,
     }));
@@ -127,6 +134,16 @@ const Rules = {
       const list = items.filter(full);
       if (!list.length) return none('لم تكتمل أي مادة بعد');
       return `<div class="dn"><div class="dn-n"><b>${list.length}</b><span>من ${items.length} مادة</span></div><div class="chips">${list.slice(0, 24).map(it => `<span>✓ ${e(it.s)} <small>${e(it.g)}</small></span>`).join('')}</div></div>`;
+    }
+    if (x.type === 'papers') {
+      const tot = items.reduce((a, i) => a + (Number(i.n) || 0), 0);
+      if (!tot) return none('أدخل عدد الطلاب في صفحة اللجان ليُحسب عدد الأوراق');
+      const sum = k => items.filter(i => i[k] === 'done').reduce((a, i) => a + (Number(i.n) || 0), 0);
+      const fmt = v => Number(v).toLocaleString('en-US'), c = sum('c'), pc = v => Math.round(v / tot * 100);
+      const bar = (lbl, v, col) => `<div class="pp-r"><span>${lbl}</span><div class="pp-b"><i style="width:${pc(v)}%;background:${col}"></i></div><b>${fmt(v)}</b><em>${pc(v)}%</em></div>`;
+      return `<div class="pp"><div class="pp-big"><b>${fmt(c)}</b><span>ورقة مصححة من ${fmt(tot)}</span><em>${pc(c)}%</em></div>
+        <div class="pp-rows">${bar('التصحيح', c, '#4f7cff')}${bar('التدقيق', sum('a'), '#14b8a6')}${bar('الرصد', sum('r'), '#f59e0b')}</div>
+        <small class="pp-n">يُحتسب عدد أوراق المادة كاملاً عند وضع مرحلتها «منتهٍ»</small></div>`;
     }
     if (x.type === 'custom') return `<div class="cu"><b>${e(x.value || '0')}</b><span>${e(x.label || '')}</span></div>`;
     if (x.type === 'message') return `<div class="ms">${e(x.text || '')}</div>`;
@@ -221,6 +238,13 @@ body{position:relative;font-family:Tajawal,Tahoma,Arial,sans-serif;color:#e8eefc
 .dn{display:grid;gap:1.6em;justify-items:center;width:100%}.dn-n{display:flex;align-items:baseline;gap:.5em}.dn-n b{font-size:7em;color:#4ade80;line-height:1}.dn-n span{font-size:2.2em;color:#b6c4ea}
 .chips{display:flex;flex-wrap:wrap;gap:.7em;justify-content:center;max-width:90em}.chips span{background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.35);border-radius:99px;padding:.35em 1em;font-size:1.6em}
 .chips small{color:#a9b9e3;font-size:.8em}
+.pp{display:grid;gap:2.4em;justify-items:center;width:min(100%,80em)}
+.pp-big{display:flex;align-items:baseline;gap:.6em;flex-wrap:wrap;justify-content:center}.pp-big b{font-size:10em;line-height:1;font-weight:800;color:#4ade80}
+.pp-big span{font-size:2.6em;font-weight:700}.pp-big em{font-style:normal;font-size:2.4em;font-weight:800;color:#c7d6ff;background:rgba(79,124,255,.25);border-radius:99px;padding:.1em .7em}
+.pp-rows{display:grid;gap:1em;width:100%}.pp-r{display:grid;grid-template-columns:8em 1fr 7em 4em;align-items:center;gap:1.2em}
+.pp-r span{font-size:2em;font-weight:800;text-align:right}.pp-r b{font-size:2em;text-align:left;direction:ltr}.pp-r em{font-style:normal;font-size:1.7em;color:#9fb2e0}
+.pp-b{height:1.6em;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}.pp-b i{display:block;height:100%;border-radius:99px}
+.pp-n{font-size:1.4em;color:#8ea0c9}
 .cu{display:grid;justify-items:center;gap:.3em}.cu b{font-size:12em;line-height:1;font-weight:800;background:var(--c1);-webkit-background-clip:text;background-clip:text;color:transparent}.cu span{font-size:3em;font-weight:700}
 .ms{font-size:4em;font-weight:800;line-height:1.5;max-width:22em;white-space:pre-line}
 </style></head><body>
@@ -463,7 +487,7 @@ const Display = {
     let fr = document.getElementById('dsp');
     if (!fr) { document.body.innerHTML = '<iframe id="dsp" title="شاشة قواعد التصحيح"></iframe>'; fr = document.getElementById('dsp'); }
     Display.day = U.today();
-    const c = Rules.normalize(cfg);
+    const c = Rules.normalize(Object.assign({}, cfg, { papersAdded: true })); // ما يرسله الخادم هو القائمة النهائية
     fr.srcdoc = Rules.doc(c, cfg.snap || null);
   },
   async tick(server, key) {
