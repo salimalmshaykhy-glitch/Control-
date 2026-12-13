@@ -295,6 +295,11 @@ const Mock = {
     if (b.action === 'login') { if (String(b.email).toLowerCase() !== d.email || b.password !== d.pw) return { ok: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة' }; const t = U.uid(); d.sessions[t] = 1; Mock.put(d); return ok({ token: t }); }
     if (b.action === 'forgot') return ok();
     if (b.action === 'reset') return { ok: false, error: 'غير متاح في الوضع التجريبي' };
+    if (b.action === 'display') {
+      if (!d.displayKey || b.key !== d.displayKey) return { ok: false, display: false, error: 'رابط العرض غير صالح أو تم إلغاؤه' };
+      const r = U.clone((d.state || {}).rulesShow || {}); if (Array.isArray(r.rules)) r.rules = r.rules.filter(x => x.show);
+      return ok({ rev: d.rev, rules: r });
+    }
     if (!d.sessions[b.token]) return { ok: false, auth: false };
     const lockValid = d.lock && Date.now() - d.lock.ts < 600000 ? d.lock : null;
     switch (b.action) {
@@ -311,6 +316,9 @@ const Mock = {
         d.edits = d.edits.slice(0, 100);
         Mock.put(d); return ok({ rev: d.rev });
       case 'getEditLog': return ok({ rows: d.edits });
+      case 'displayInfo': return ok({ key: d.displayKey || '' });
+      case 'displayKey': d.displayKey = U.uid() + U.uid(); Mock.put(d); return ok({ key: d.displayKey });
+      case 'displayRevoke': d.displayKey = ''; Mock.put(d); return ok();
       case 'logout': delete d.sessions[b.token]; Mock.put(d); return ok();
       case 'changePassword': if (b.oldPassword !== d.pw) return { ok: false, error: 'كلمة المرور الحالية غير صحيحة' }; d.pw = b.newPassword; Mock.put(d); return ok();
       default: return ok();

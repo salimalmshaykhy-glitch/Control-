@@ -166,11 +166,12 @@ Views.rules = el => {
         <button class="btn primary" data-act="play">▶ تشغيل بملء الشاشة</button>
         <button class="btn" data-act="dl">⬇ تنزيل ملف العرض للشاشة</button>
       </div>
+      ${Rules.link.html()}
       <details class="help-box"><summary>💡 كيف أشغّلها على شاشة غرفة التصحيح دون أن يظهر الموقع؟</summary>
-        <ol><li>اضغط «تنزيل ملف العرض للشاشة» وانقل الملف إلى حاسوب الشاشة (فلاش أو بريد).</li>
-        <li>افتحه بمتصفح Chrome، ثم اضغط مرتين على الشاشة (أو مفتاح F) لملء الشاشة.</li>
-        <li>الملف مستقل تماماً: لا يحتاج تسجيل دخول ولا يحتوي أي بيانات من الموقع، فلمسه لا يكشف شيئاً.</li>
-        <li>عند تعديل العبارات هنا نزّل الملف من جديد واستبدل القديم.</li></ol></details>
+        <ol><li><b>بالرابط المباشر (الأفضل):</b> أنشئ «رابط العرض» وافتحه بمتصفح Chrome على حاسوب الشاشة. لا يحتاج تسجيل دخول، ولا يصل إلا إلى العبارات الظاهرة، ويتحدّث تلقائياً كل دقيقة.</li>
+        <li><b>أو بالملف:</b> اضغط «تنزيل ملف العرض للشاشة» وانقله للحاسوب وافتحه بـ Chrome (يعمل دون إنترنت، لكن يلزم تنزيله من جديد بعد كل تعديل).</li>
+        <li>اضغط مرتين على الشاشة (أو مفتاح F) لملء الشاشة. لمس الشاشة لا يفعل إلا الانتقال للعبارة التالية.</li>
+        <li>إن تسرّب الرابط أو أردت إيقافه: «إلغاء الرابط» أو «رابط جديد» يوقفه فوراً.</li></ol></details>
     </div>
   </div>
 
@@ -222,7 +223,7 @@ Views.rules = el => {
     if (i < 0 || j < 0 || j >= a.length) return false;
     [a[i], a[j]] = [a[j], a[i]];
   });
-  onAct(el, {
+  onAct(el, Object.assign({}, Rules.link.acts, {
     play: () => Rules.play(App.state.rulesShow),
     dl: () => Rules.download(App.state.rulesShow),
     secs: d => App.mutate('مدة كل عبارة', st => { if (st.rulesShow.seconds === Number(d.s)) return false; st.rulesShow.seconds = Number(d.s); }),
@@ -246,5 +247,91 @@ Views.rules = el => {
       if (!(await UI.confirm('ستُضاف العبارات العشر المقترحة بدل العبارات الحالية. هل تريد المتابعة؟', 'استعادة العبارات المقترحة', 'استعادة', true))) return;
       App.mutate('استعادة العبارات المقترحة', st => { st.rulesShow.rules = Rules.defaults().rules; });
     },
-  });
+  }));
+};
+
+/* ======================= وضع العرض فقط (رابط شاشة غرفة التصحيح) ======================= */
+/* ‎?display=المفتاح&server=رابط-الخادم‎ — لا تسجيل دخول، ولا يُحمَّل أي جزء من الموقع، ويُجلب من الخادم عبارات الشاشة فقط */
+const Display = {
+  rev: null,
+  async fetch(server, key) {
+    if (server === 'demo') return Mock.handle({ action: 'display', key });
+    const r = await fetch(server, { method: 'POST', body: JSON.stringify({ action: 'display', key }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
+    return r.json();
+  },
+  msg(text) {
+    document.body.innerHTML = `<div class="dsp-msg"><div class="logo-dot">ك</div><p>${U.esc(text)}</p></div>`;
+  },
+  show(cfg) {
+    let fr = document.getElementById('dsp');
+    if (!fr) { document.body.innerHTML = '<iframe id="dsp" title="شاشة قواعد التصحيح"></iframe>'; fr = document.getElementById('dsp'); }
+    fr.srcdoc = Rules.doc(Rules.normalize(cfg));
+  },
+  async tick(server, key) {
+    try {
+      const res = await Display.fetch(server, key);
+      if (res && res.ok) {
+        if (res.rev !== Display.rev) { Display.rev = res.rev; Display.show(res.rules); LS.set('display_cache', { key, rev: res.rev, rules: res.rules }); }
+      } else if (res && res.display === false) {
+        Display.rev = null; LS.del('display_cache');
+        Display.msg((res.error || 'رابط العرض غير صالح') + ' — اطلب رابطاً جديداً من رئيس الكنترول.');
+      } else if (res && /غير معروف/.test(res.error || '') && Display.rev == null) {
+        Display.msg('الخادم لا يدعم شاشة العرض بعد — يلزم تحديث السكربت ونشر إصدار جديد.');
+      }
+    } catch (e) {
+      if (Display.rev == null) Display.msg('جارٍ الاتصال بالخادم… سيُعاد المحاولة تلقائياً.');
+    }
+  },
+  run(server, key) {
+    document.title = 'شاشة قواعد التصحيح';
+    document.body.className = 'dsp-mode';
+    if (!(server === 'demo' || App.INVITE_RE.test(server)) || !key) return Display.msg('رابط العرض ناقص أو غير صحيح.');
+    const c = LS.get('display_cache', null);
+    if (c && c.key === key) { Display.rev = c.rev; Display.show(c.rules); } // عرض آخر نسخة فوراً حتى دون إنترنت
+    Display.tick(server, key);
+    setInterval(() => Display.tick(server, key), 60000); // تحديث كل دقيقة
+    const wake = () => { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); };
+    wake(); document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+  },
+};
+
+/** بطاقة رابط العرض في صفحة القواعد */
+Rules.link = {
+  key: undefined, err: '',
+  url(key) { return location.origin + location.pathname + '?display=' + encodeURIComponent(key) + '&server=' + encodeURIComponent(Api.url); },
+  async load(force) {
+    if (Rules.link.key !== undefined && !force) return;
+    try {
+      const r = await Api.call('displayInfo');
+      if (r.ok) { Rules.link.key = r.key || ''; Rules.link.err = ''; }
+      else { Rules.link.key = null; Rules.link.err = /غير معروف/.test(r.error || '') ? 'old' : (r.error || 'تعذّر'); }
+    } catch (e) { Rules.link.key = null; Rules.link.err = 'net'; }
+    if (App.view === 'rules') App.render();
+  },
+  html() {
+    const L = Rules.link;
+    if (L.key === undefined) { L.load(); return '<div class="rs-link"><b>🔗 رابط العرض المباشر</b><p>جارٍ التحقق…</p></div>'; }
+    if (L.err === 'old') return `<div class="rs-link warn"><b>🔗 رابط العرض المباشر</b><p>يحتاج تحديث سكربت Google ونشر إصدار جديد ليعمل.</p></div>`;
+    if (L.err) return `<div class="rs-link warn"><b>🔗 رابط العرض المباشر</b><p>تعذّر الاتصال بالخادم.</p><button class="btn sm" data-act="lnkRetry">إعادة المحاولة</button></div>`;
+    if (!L.key) return `<div class="rs-link"><b>🔗 رابط العرض المباشر</b><p>رابط تفتحه على حاسوب الشاشة فيعرض العبارات فقط، ويتحدّث تلقائياً كل دقيقة بعد أي تعديل هنا.</p>
+      <button class="btn primary sm" data-act="lnkNew">إنشاء رابط العرض</button></div>`;
+    return `<div class="rs-link on"><b>🔗 رابط العرض المباشر <span class="badge ok">مفعّل</span></b>
+      <input dir="ltr" readonly value="${val(L.url(L.key))}" onclick="this.select()">
+      <div class="row-btns"><button class="btn sm primary" data-act="lnkCopy">نسخ الرابط</button><a class="btn sm" target="_blank" rel="noopener" href="${val(L.url(L.key))}">فتح</a>
+        <button class="btn sm" data-act="lnkNew">رابط جديد</button><button class="btn sm danger" data-act="lnkOff">إلغاء الرابط</button></div></div>`;
+  },
+  acts: {
+    lnkRetry: () => Rules.link.load(true),
+    lnkCopy: () => { const u = Rules.link.url(Rules.link.key); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => UI.toast('تم نسخ رابط العرض', 'ok'), () => UI.alert(u, 'رابط العرض')); },
+    lnkNew: async () => {
+      if (Rules.link.key && !(await UI.confirm('سيتوقف الرابط الحالي عن العمل على أي شاشة مفتوح عليها. هل تريد إنشاء رابط جديد؟', 'رابط عرض جديد', 'إنشاء'))) return;
+      try { const r = await Api.call('displayKey'); if (!r.ok) throw new Error(r.error); Rules.link.key = r.key; App.render(); UI.toast('تم إنشاء رابط العرض', 'ok'); }
+      catch (e) { UI.alert('تعذّر إنشاء الرابط: ' + (e.message || 'خطأ في الاتصال')); }
+    },
+    lnkOff: async () => {
+      if (!(await UI.confirm('سيتوقف رابط العرض فوراً على كل الشاشات. هل تريد الإلغاء؟', 'إلغاء رابط العرض', 'إلغاء الرابط', true))) return;
+      try { const r = await Api.call('displayRevoke'); if (!r.ok) throw new Error(r.error); Rules.link.key = ''; App.render(); UI.toast('تم إلغاء رابط العرض', 'ok'); }
+      catch (e) { UI.alert('تعذّر الإلغاء: ' + (e.message || 'خطأ في الاتصال')); }
+    },
+  },
 };
