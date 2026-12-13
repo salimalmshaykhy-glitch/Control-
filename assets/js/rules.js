@@ -15,6 +15,8 @@ const Rules = {
       intro: true, introIcon: '📜', introTitle: 'قواعد واشتراطات التصحيح', introText: 'يُرجى الالتزام التام بالقواعد التالية قبل البدء وأثناء التصحيح',
       outro: true, outroIcon: '✅', outroTitle: 'شكراً لالتزامكم', outroText: 'دقتكم في التصحيح تصنع عدالة النتائج · رئيس الكنترول',
       showNum: true, showCounter: true, showBar: true, showHeader: true, showText: true,
+      statSeconds: 8, statsPos: 'after',
+      stats: ['overall', 'board', 'deadlines', 'next', 'done'].map(t => Rules.newStat(t)),
       rules: [
         r('📘', 'blue', 'نموذج الإجابة المعتمد', 'الالتزام التام بنموذج الإجابة وتوزيع الدرجات المعتمد، دون اجتهاد شخصي.'),
         r('🖍', 'red', 'ألوان الأقلام', 'المصحح بالقلم الأحمر، والمدقق بالقلم الأخضر، ويُمنع قلم الرصاص والمصحح الأبيض.'),
@@ -30,29 +32,134 @@ const Rules = {
     };
   },
 
+  /** أنواع الإحصاءات: [الاسم، الأيقونة، اللون، الوصف] */
+  STAT_TYPES: {
+    overall: ['نسبة الإنجاز', '📊', 'blue', 'نسب التصحيح والتدقيق والرصد لكل المواد'],
+    board: ['لوحة متابعة المواد', '📋', 'vio', 'بطاقة لكل مادة بمراحلها الثلاث وموعدها'],
+    deadlines: ['مواعيد انتهاء التصحيح', '⏰', 'amb', 'المواد التي لم ينتهِ تصحيحها مرتبة حسب الموعد'],
+    next: ['الامتحانات القادمة', '📅', 'blue', 'مواد الأيام القادمة وفتراتها'],
+    done: ['المواد المكتملة', '🏆', 'grn', 'المواد التي أنهت التصحيح والتدقيق والرصد'],
+    custom: ['رقم مخصص', '🔢', 'grn', 'رقم كبير وعنوان تكتبه بنفسك (مثل عدد الأوراق المصححة)'],
+    message: ['رسالة / تنبيه', '📢', 'red', 'نص تكتبه يظهر بخط كبير (تعميم، تذكير، تهنئة)'],
+  },
+  newStat(type) {
+    const T = Rules.STAT_TYPES[type] || Rules.STAT_TYPES.custom;
+    const x = { id: U.uid(), type, show: true, title: T[0], icon: T[1], tone: T[2] };
+    if (type === 'custom') Object.assign(x, { value: '0', label: 'ورقة تم تصحيحها' });
+    if (type === 'message') x.text = 'نص الرسالة';
+    if (type === 'board') x.openOnly = true;
+    if (type === 'next') x.days = 3;
+    return x;
+  },
+
   normalize(v) {
     const d = Rules.defaults();
     const out = Object.assign(d, v && typeof v === 'object' ? v : {});
     if (!Array.isArray(out.rules)) out.rules = d.rules;
+    if (!Array.isArray(out.stats)) out.stats = d.stats;
     out.rules.forEach(r => { if (!r.id) r.id = U.uid(); if (r.show == null) r.show = true; if (!r.tone) r.tone = 'blue'; });
+    out.stats = out.stats.filter(x => x && Rules.STAT_TYPES[x.type]);
+    out.stats.forEach(x => { if (!x.id) x.id = U.uid(); if (x.show == null) x.show = true; if (!x.tone) x.tone = 'blue'; });
     out.seconds = Math.min(60, Math.max(1, Number(out.seconds) || 2));
+    out.statSeconds = Math.min(120, Math.max(2, Number(out.statSeconds) || 8));
+    if (out.statsPos !== 'before') out.statsPos = 'after';
     return out;
+  },
+
+  /** لقطة مختصرة من بيانات الإنجاز والجداول (مواد وصفوف وتواريخ فقط — بلا أسماء) تُحفظ مع الإعدادات لتصل لشاشة العرض */
+  snapshot(st) {
+    const items = Model.progressItems(st).slice(0, 150).map(it => ({
+      s: it.subject, g: it.grade, x: it.date,
+      d: it.exams.map(correctionLastDay).filter(Boolean).sort().pop() || '',
+      c: it.stages.correction, a: it.stages.audit, r: it.stages.record,
+    }));
+    const t = U.today();
+    const exams = st.exams.filter(x => x.subject && x.date >= t).sort((a, b) => (a.date + a.period + a.grade).localeCompare(b.date + b.period + b.grade))
+      .slice(0, 80).map(x => ({ d: x.date, p: Number(x.period) || 1, s: x.subject, g: x.grade, f: x.start || '', e: x.end || '' }));
+    const pn = {};
+    (st.settings.periods || []).forEach(p => { pn[p.id] = p.name; });
+    return { items, exams, pn };
+  },
+
+  /* ---------- محتوى شرائح الإحصاءات ---------- */
+  ST_L: { none: 'لم يبدأ', progress: 'جارٍ', done: 'منتهٍ' },
+  daysTo(d) { return Math.round((new Date(d + 'T00:00:00') - new Date(U.today() + 'T00:00:00')) / 864e5); },
+  dueTag(d) {
+    if (!d) return '';
+    const n = Rules.daysTo(d);
+    if (n < 0) return '<em class="due late">متأخر ' + (-n) + ' ي</em>';
+    if (n === 0) return '<em class="due warn">ينتهي اليوم</em>';
+    if (n === 1) return '<em class="due warn">ينتهي غداً</em>';
+    return '<em class="due ok">متبقٍ ' + n + ' أيام</em>';
+  },
+  statBody(x, data, page) {
+    const e = U.esc, items = (data && data.items) || [];
+    const full = it => it.c === 'done' && it.a === 'done' && it.r === 'done';
+    const none = msg => `<div class="s-none">${msg}</div>`;
+    if (x.type === 'overall') {
+      if (!items.length) return none('لا توجد مواد بعد');
+      const ring = (lbl, n, color) => { const p = Math.round(n / items.length * 100), C = 339.3;
+        return `<div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="rb"/><circle cx="60" cy="60" r="54" class="rf" style="stroke:${color};stroke-dasharray:${(C * p / 100).toFixed(1)} ${C}"/></svg>
+          <b>${p}%</b><small>${lbl}</small><span>${n} من ${items.length}</span></div>`; };
+      return `<div class="rings">${ring('التصحيح', items.filter(i => i.c === 'done').length, '#4f7cff')}${ring('التدقيق', items.filter(i => i.a === 'done').length, '#14b8a6')}
+        ${ring('الرصد', items.filter(i => i.r === 'done').length, '#f59e0b')}${ring('مكتملة بالكامل', items.filter(full).length, '#22c55e')}</div>`;
+    }
+    if (x.type === 'board') {
+      const list = page || [];
+      if (!list.length) return none(x.openOnly ? '✓ كل المواد مكتملة' : 'لا توجد مواد بعد');
+      return `<div class="bd">${list.map(it => `<div class="sc ${full(it) ? 'full' : ''}"><div class="sc-h"><b>${e(it.s)}</b><span>${e(it.g)}</span></div>
+        <div class="stg">${[['c', 'التصحيح'], ['a', 'التدقيق'], ['r', 'الرصد']].map(([k, l]) => `<i class="${it[k]}">${l}<small>${Rules.ST_L[it[k]]}</small></i>`).join('')}</div>
+        ${it.c !== 'done' ? Rules.dueTag(it.d) : (full(it) ? '<em class="due ok">مكتملة ✓</em>' : '')}</div>`).join('')}</div>`;
+    }
+    if (x.type === 'deadlines') {
+      const list = items.filter(i => i.c !== 'done' && i.d).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 8);
+      if (!list.length) return none('✓ لا توجد مواد متبقية في التصحيح');
+      return `<div class="dl">${list.map(it => `<div class="dr"><b>${e(it.s)}</b><span>${e(it.g)}</span><span class="dd">${e(U.dateLabel(it.d))}</span>${Rules.dueTag(it.d)}</div>`).join('')}</div>`;
+    }
+    if (x.type === 'next') {
+      const t = U.today(), ex = ((data && data.exams) || []).filter(z => z.d >= t);
+      const dates = Array.from(new Set(ex.map(z => z.d))).slice(0, Math.min(5, Math.max(1, Number(x.days) || 3)));
+      if (!dates.length) return none('لا توجد امتحانات قادمة');
+      return `<div class="nx">${dates.map(d => `<div class="nd"><h4>${d === t ? 'اليوم' : e(U.dateLabel(d))}</h4>${ex.filter(z => z.d === d).slice(0, 7).map(z =>
+        `<div class="ne"><b>${e(z.s)}</b><span>${e(z.g)} · ${e((data.pn || {})[z.p] || ('الفترة ' + z.p))}</span></div>`).join('')}</div>`).join('')}</div>`;
+    }
+    if (x.type === 'done') {
+      const list = items.filter(full);
+      if (!list.length) return none('لم تكتمل أي مادة بعد');
+      return `<div class="dn"><div class="dn-n"><b>${list.length}</b><span>من ${items.length} مادة</span></div><div class="chips">${list.slice(0, 24).map(it => `<span>✓ ${e(it.s)} <small>${e(it.g)}</small></span>`).join('')}</div></div>`;
+    }
+    if (x.type === 'custom') return `<div class="cu"><b>${e(x.value || '0')}</b><span>${e(x.label || '')}</span></div>`;
+    if (x.type === 'message') return `<div class="ms">${e(x.text || '')}</div>`;
+    return '';
   },
 
   /** الشرائح الظاهرة فعلاً بالترتيب */
-  slides(cfg) {
+  slides(cfg, data) {
     const shown = cfg.rules.filter(r => r.show && String(r.title || r.text || '').trim());
+    const rules = shown.map((r, i) => ({ kind: 'rule', icon: r.icon, tone: r.tone, title: r.title, text: r.text, n: i + 1, of: shown.length, sec: cfg.seconds }));
+    const stats = [];
+    (cfg.stats || []).filter(x => x.show).forEach(x => {
+      const base = { kind: 'stat', icon: x.icon, tone: x.tone, title: x.title, x, sec: cfg.statSeconds };
+      if (x.type === 'board') {
+        const all = ((data && data.items) || []).filter(it => !x.openOnly || !(it.c === 'done' && it.a === 'done' && it.r === 'done'));
+        const pages = Math.max(1, Math.ceil(all.length / 9));
+        for (let i = 0; i < pages && i < 8; i++) stats.push(Object.assign({}, base, { page: all.slice(i * 9, i * 9 + 9), sub: pages > 1 ? `${i + 1} / ${pages}` : '' }));
+      } else stats.push(base);
+    });
     const out = [];
-    if (cfg.intro) out.push({ kind: 'intro', icon: cfg.introIcon, tone: 'amb', title: cfg.introTitle, text: cfg.introText });
-    shown.forEach((r, i) => out.push({ kind: 'rule', icon: r.icon, tone: r.tone, title: r.title, text: r.text, n: i + 1, of: shown.length }));
-    if (cfg.outro) out.push({ kind: 'outro', icon: cfg.outroIcon, tone: 'grn', title: cfg.outroTitle, text: cfg.outroText });
+    if (cfg.intro) out.push({ kind: 'intro', icon: cfg.introIcon, tone: 'amb', title: cfg.introTitle, text: cfg.introText, sec: cfg.seconds });
+    if (cfg.statsPos === 'before') out.push(...stats, ...rules); else out.push(...rules, ...stats);
+    if (cfg.outro) out.push({ kind: 'outro', icon: cfg.outroIcon, tone: 'grn', title: cfg.outroTitle, text: cfg.outroText, sec: cfg.seconds });
     return out;
   },
 
+
   /** مستند HTML مستقل يعرض الشرائح بالتتابع (للمعاينة، ولملف شاشة الغرفة) */
-  doc(cfg) {
-    const e = U.esc, list = Rules.slides(cfg), total = list.filter(s => s.kind === 'rule').length;
-    const slides = list.map(s => `<div class="slide t-${e(s.tone)} k-${s.kind}" data-n="${s.n || 0}">
+  doc(cfg, data) {
+    const e = U.esc, list = Rules.slides(cfg, data), total = list.filter(s => s.kind === 'rule').length;
+    const slides = list.map(s => s.kind === 'stat' ? `<div class="slide t-${e(s.tone)} k-stat" data-n="0" data-s="${s.sec}">
+      <div class="sh"><div class="ic">${e(s.icon || '')}</div><h3>${e(s.title || '')}</h3>${s.sub ? `<span class="pg">${e(s.sub)}</span>` : ''}</div>
+      <div class="sb">${Rules.statBody(s.x, data, s.page)}</div></div>` : `<div class="slide t-${e(s.tone)} k-${s.kind}" data-n="${s.n || 0}" data-s="${s.sec}">
       <div class="ic">${e(s.icon || '')}</div>
       ${s.kind === 'rule' && cfg.showNum ? `<div class="num">القاعدة ${s.n} من ${s.of}</div>` : ''}
       <h2>${e(s.title || '')}</h2>${cfg.showText && s.text ? `<p>${e(s.text)}</p>` : ''}</div>`).join('');
@@ -83,6 +190,39 @@ body{position:relative;font-family:Tajawal,Tahoma,Arial,sans-serif;color:#e8eefc
 .dots{display:flex;gap:.5em;justify-content:center;margin-bottom:.95em}.dots span{width:1.8em;height:.42em;border-radius:99px;background:rgba(255,255,255,.18)}
 .dots span.on{background:#fff}.dots span.done{background:rgba(255,255,255,.5)}
 .empty{position:absolute;inset:0;display:grid;place-items:center;font-size:2.4em;color:#9fb2e0}
+.k-stat{inset:12% 4% 11%;justify-content:flex-start;gap:2.2em}
+.sh{display:flex;align-items:center;gap:1em}.sh .ic{font-size:2.6em;margin:0;border-radius:.42em}.sh h3{font-size:3.2em;font-weight:800}
+.pg{font-size:1.4em;font-weight:800;color:var(--c3);background:rgba(255,255,255,.08);border-radius:99px;padding:.2em .8em;direction:ltr}
+.sb{width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.s-none{font-size:3em;color:#9fb2e0;font-weight:700}
+.rings{display:grid;grid-template-columns:repeat(4,1fr);gap:3em;width:100%}
+.ring{position:relative;display:grid;justify-items:center;gap:.3em}.ring svg{width:15em;height:15em;transform:rotate(-90deg)}
+.ring .rb{fill:none;stroke:rgba(255,255,255,.1);stroke-width:12}.ring .rf{fill:none;stroke-width:12;stroke-linecap:round}
+.ring b{position:absolute;top:0;height:15em;display:grid;place-items:center;font-size:3.6em;font-weight:800;line-height:1;width:100%}
+.ring b{font-size:3.6em;height:4.17em}
+.ring small{font-size:2.1em;font-weight:800}.ring span{font-size:1.5em;color:#9fb2e0}
+.bd{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2em;width:100%}
+.sc{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.12);border-radius:1.2em;padding:1em 1.2em;text-align:right;display:grid;gap:.7em}
+.sc.full{border-color:rgba(34,197,94,.5);background:rgba(34,197,94,.1)}
+.sc-h{display:flex;justify-content:space-between;align-items:baseline;gap:.5em}.sc-h b{font-size:1.9em;font-weight:800}.sc-h span{font-size:1.3em;color:#a9b9e3;white-space:nowrap}
+.stg{display:grid;grid-template-columns:repeat(3,1fr);gap:.5em}
+.stg i{font-style:normal;text-align:center;border-radius:.7em;padding:.35em .2em;font-size:1.2em;font-weight:700;background:rgba(255,255,255,.06);color:#8ea0c9}
+.stg i small{display:block;font-size:1.1em;margin-top:.1em}
+.stg i.done{background:rgba(34,197,94,.22);color:#86efac}.stg i.progress{background:rgba(245,158,11,.24);color:#fcd34d}
+.due{font-style:normal;justify-self:start;font-weight:800;border-radius:99px;padding:.2em .8em;font-size:1.25em}
+.due.ok{background:rgba(79,124,255,.25);color:#c7d6ff}.due.warn{background:rgba(245,158,11,.3);color:#fde68a}.due.late{background:rgba(239,68,68,.32);color:#fecaca}
+.dl{display:grid;gap:.7em;width:min(100%,70em)}
+.dr{display:grid;grid-template-columns:1.4fr 1fr 1.2fr auto;align-items:center;gap:1em;text-align:right;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:1em;padding:.7em 1.3em}
+.dr b{font-size:2em}.dr span{font-size:1.6em;color:#b6c4ea}.dr .due{font-size:1.5em;justify-self:end}
+.nx{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1.4em;width:100%;align-items:start}
+.nd{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:1.2em;padding:1.1em;display:grid;gap:.6em}
+.nd h4{font-size:1.9em;color:#ffd27a;margin-bottom:.2em}
+.ne{background:rgba(255,255,255,.06);border-radius:.8em;padding:.5em .8em;text-align:right;display:grid}.ne b{font-size:1.7em}.ne span{font-size:1.25em;color:#a9b9e3}
+.dn{display:grid;gap:1.6em;justify-items:center;width:100%}.dn-n{display:flex;align-items:baseline;gap:.5em}.dn-n b{font-size:7em;color:#4ade80;line-height:1}.dn-n span{font-size:2.2em;color:#b6c4ea}
+.chips{display:flex;flex-wrap:wrap;gap:.7em;justify-content:center;max-width:90em}.chips span{background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.35);border-radius:99px;padding:.35em 1em;font-size:1.6em}
+.chips small{color:#a9b9e3;font-size:.8em}
+.cu{display:grid;justify-items:center;gap:.3em}.cu b{font-size:12em;line-height:1;font-weight:800;background:var(--c1);-webkit-background-clip:text;background-clip:text;color:transparent}.cu span{font-size:3em;font-weight:700}
+.ms{font-size:4em;font-weight:800;line-height:1.5;max-width:22em;white-space:pre-line}
 </style></head><body>
 <div id="bgw"><div id="bg"></div></div>
 ${cfg.showHeader ? `<div class="top"><div class="logo"><b>ك</b></div><div><h1>${e(cfg.header || '')}</h1><p>${e(cfg.introTitle || '')}</p></div><div class="sp"></div>${cfg.showCounter ? '<div class="cnt" id="cnt"></div>' : ''}</div>` : ''}
@@ -90,15 +230,18 @@ ${slides || '<div class="empty">لا توجد عبارات مختارة للعر
 ${cfg.showBar ? `<div class="foot"><div class="dots" id="dots">${'<span></span>'.repeat(total)}</div><div class="bar"><i id="bar"></i></div></div>` : ''}
 <script>
 (function(){
-var SEG=${Number(cfg.seconds) || 2},S=[].slice.call(document.querySelectorAll('.slide')),D=[].slice.call(document.querySelectorAll('#dots span')),
- cnt=document.getElementById('cnt'),bar=document.getElementById('bar'),bg=document.getElementById('bg'),T=${total},N=S.length,off=0,t0=performance.now();
+var S=[].slice.call(document.querySelectorAll('.slide')),D=[].slice.call(document.querySelectorAll('#dots span')),
+ cnt=document.getElementById('cnt'),bar=document.getElementById('bar'),bg=document.getElementById('bg'),T=${total},N=S.length,off=0,t0=performance.now(),
+ DU=S.map(function(s){return +s.getAttribute('data-s')||2}),ST=[],cyc=0;
+DU.forEach(function(d){ST.push(cyc);cyc+=d});
+function at(tt){var k=0;while(k<N-1&&tt>=ST[k+1])k++;return k}
 function ease(x){x=Math.max(0,Math.min(1,x));return 1-Math.pow(1-x,3)}
 function frame(now){
- if(!N)return;var t=Math.max(0,(now-t0)/1000+off),cyc=N*SEG;
- var tt=t%cyc,k=Math.min(N-1,Math.floor(tt/SEG)),lt=tt-k*SEG,inn=ease(lt/.4),out=1-ease((lt-(SEG-.3))/.3),ie=ease(lt/.5);
+ if(!N)return;var t=Math.max(0,(now-t0)/1000+off);
+ var tt=t%cyc,k=at(tt),SEG=DU[k],lt=tt-ST[k],inn=ease(lt/.4),out=1-ease((lt-(SEG-.3))/.3),ie=ease(lt/.5);
  for(var i=0;i<N;i++){var el=S[i];if(i!==k){el.style.opacity=0;continue}
   el.style.opacity=Math.min(inn,out);el.style.transform='translateY('+((1-inn)*4-(1-out)*3)+'vh) scale('+(.96+.04*inn)+')';
-  el.querySelector('.ic').style.transform='scale('+(.6+.4*ie)+') rotate('+((1-ie)*-12)+'deg)'}
+  var ic=el.querySelector('.ic');if(ic)ic.style.transform='scale('+(.6+.4*ie)+') rotate('+((1-ie)*-12)+'deg)'}
  var n=+S[k].getAttribute('data-n'),last=S[k].className.indexOf('k-outro')>=0;
  for(var j=0;j<D.length;j++)D[j].className=(j===n-1)?'on':((n&&j<n-1)||last?'done':'');
  if(cnt)cnt.textContent=n?n+' / '+T:'${e(cfg.introIcon || '📜')}';
@@ -107,7 +250,7 @@ function frame(now){
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 /* اللمس أو النقر: الانتقال للعبارة التالية فقط */
-document.addEventListener('click',function(){var t=(performance.now()-t0)/1000+off;off+=SEG-(t%SEG)});
+document.addEventListener('click',function(){if(!N)return;var t=Math.max(0,(performance.now()-t0)/1000+off),tt=t%cyc,k=at(tt);off+=ST[k]+DU[k]-tt});
 document.addEventListener('dblclick',function(){if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})});
 document.addEventListener('keydown',function(ev){if(ev.key==='f'||ev.key==='F')document.documentElement.requestFullscreen().catch(function(){})});
 document.addEventListener('contextmenu',function(ev){ev.preventDefault()});
@@ -120,7 +263,7 @@ document.addEventListener('contextmenu',function(ev){ev.preventDefault()});
     const ov = document.createElement('div');
     ov.className = 'rs-play';
     ov.innerHTML = `<iframe title="عرض قواعد التصحيح"></iframe><button class="rs-x" aria-label="إغلاق">✕ إغلاق (Esc)</button>`;
-    ov.querySelector('iframe').srcdoc = Rules.doc(cfg);
+    ov.querySelector('iframe').srcdoc = Rules.doc(cfg, Rules.snapshot(App.state));
     const close = () => { document.removeEventListener('keydown', key); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); ov.remove(); };
     const key = e => { if (e.key === 'Escape') close(); };
     ov.querySelector('.rs-x').onclick = close;
@@ -130,7 +273,7 @@ document.addEventListener('contextmenu',function(ev){ev.preventDefault()});
   },
 
   download(cfg) {
-    U.download('شاشة-قواعد-التصحيح.html', Rules.doc(cfg), 'text/html;charset=utf-8');
+    U.download('شاشة-قواعد-التصحيح.html', Rules.doc(cfg, Rules.snapshot(App.state)), 'text/html;charset=utf-8');
     UI.toast('تم تنزيل ملف العرض — افتحه على حاسوب الشاشة', 'ok');
   },
 
@@ -151,7 +294,8 @@ document.addEventListener('contextmenu',function(ev){ev.preventDefault()});
 Views.rules = el => {
   const st = App.state, cfg = st.rulesShow;
   const shown = cfg.rules.filter(r => r.show).length;
-  const n = Rules.slides(cfg).length, secs = n * cfg.seconds;
+  const allSlides = Rules.slides(cfg, Rules.snapshot(st)), secs = allSlides.reduce((a, x) => a + x.sec, 0);
+  const nStats = cfg.stats.filter(x => x.show).length;
   const sw = (path, on, label) => `<label class="rs-sw"><input type="checkbox" data-path="rulesShow.${path}" data-label="${label}" ${on ? 'checked' : ''}><span></span><b>${label}</b></label>`;
   const tone = (path, v) => `<select class="rs-tone" data-path="${path}" data-label="لون العبارة">${Rules.TONES.map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 
@@ -161,7 +305,7 @@ Views.rules = el => {
     <div class="rs-side">
       <h2>📺 شاشة قواعد التصحيح</h2>
       <p class="muted">تُعرض العبارات المختارة واحدة تلو الأخرى بحركة هادئة، وتتكرر تلقائياً. لمس الشاشة ينقل إلى العبارة التالية فقط.</p>
-      <div class="rs-stats"><span><b>${shown}</b> عبارة ظاهرة</span><span><b>${cfg.seconds}</b> ث لكل عبارة</span><span><b>${secs % 1 ? secs.toFixed(1) : secs}</b> ث للدورة</span></div>
+      <div class="rs-stats"><span><b>${shown}</b> عبارة ظاهرة</span><span><b>${nStats}</b> إحصائية</span><span><b>${secs >= 60 ? Math.floor(secs / 60) + ':' + String(Math.round(secs % 60)).padStart(2, '0') : Math.round(secs)}</b> ${secs >= 60 ? 'دقيقة' : 'ث'} للدورة</span></div>
       <div class="row-btns">
         <button class="btn primary" data-act="play">▶ تشغيل بملء الشاشة</button>
         <button class="btn" data-act="dl">⬇ تنزيل ملف العرض للشاشة</button>
@@ -197,6 +341,32 @@ Views.rules = el => {
     </div>
   </div>
 
+  <div class="card"><h3>الإحصاءات المعروضة (${cfg.stats.length})</h3>
+    <p class="muted">تُحسب تلقائياً من «إنجاز المواد» و«جداول الامتحانات» وتتحدّث على الشاشة بعد كل حفظ. لا تظهر فيها أي أسماء.</p>
+    <div class="rs-sopt">
+      <label class="field"><span>مدة كل إحصائية (بالثواني)</span><div class="rs-secs">${[5, 8, 10, 15].map(x => `<button class="btn sm ${Number(cfg.statSeconds) === x ? 'primary' : ''}" data-act="ssecs" data-s="${x}">${x} ث</button>`).join('')}
+        <input type="number" min="2" max="120" step="1" data-type="number" data-path="rulesShow.statSeconds" data-label="مدة كل إحصائية" value="${val(cfg.statSeconds)}"></div></label>
+      <label class="field"><span>مكانها في العرض</span><select data-path="rulesShow.statsPos" data-label="مكان الإحصاءات">
+        <option value="after" ${cfg.statsPos !== 'before' ? 'selected' : ''}>بعد القواعد</option><option value="before" ${cfg.statsPos === 'before' ? 'selected' : ''}>قبل القواعد</option></select></label>
+    </div>
+    <div class="rs-list">${cfg.stats.map((x, i) => { const T = Rules.STAT_TYPES[x.type]; const P = `rulesShow.stats#${x.id}`; return `<div class="rs-item t-${U.esc(x.tone)} ${x.show ? '' : 'off'}">
+      <div class="rs-ord"><button class="icon-btn" data-act="sup" data-id="${x.id}" ${i ? '' : 'disabled'} title="أعلى">▲</button><b>${i + 1}</b>
+        <button class="icon-btn" data-act="sdown" data-id="${x.id}" ${i < cfg.stats.length - 1 ? '' : 'disabled'} title="أسفل">▼</button></div>
+      <button class="rs-icb" data-act="sicon" data-id="${x.id}" title="تغيير الأيقونة">${U.esc(x.icon)}</button>
+      <div class="rs-txt"><div class="rs-th"><input class="rs-ttl" data-path="${P}.title" data-label="عنوان الإحصائية" value="${val(x.title)}" placeholder="العنوان"><span class="rs-type">${T[0]}</span></div>
+        ${x.type === 'custom' ? `<div class="rs-cu"><input data-path="${P}.value" data-label="الرقم" value="${val(x.value)}" placeholder="الرقم"><input data-path="${P}.label" data-label="وصف الرقم" value="${val(x.label)}" placeholder="الوصف"></div>`
+        : x.type === 'message' ? `<textarea rows="2" data-path="${P}.text" data-label="نص الرسالة" placeholder="نص الرسالة">${val(x.text)}</textarea>`
+        : x.type === 'board' ? `<label class="rs-sw"><input type="checkbox" data-path="${P}.openOnly" data-label="غير المكتملة فقط" ${x.openOnly ? 'checked' : ''}><span></span><b>المواد غير المكتملة فقط</b></label>`
+        : x.type === 'next' ? `<label class="rs-inl">عدد الأيام <select data-type="number" data-path="${P}.days" data-label="عدد الأيام">${[1, 2, 3, 4, 5].map(d => `<option ${Number(x.days) === d ? 'selected' : ''}>${d}</option>`).join('')}</select></label>`
+        : `<small class="muted">${T[3]}</small>`}</div>
+      <div class="rs-ctl">
+        <label class="rs-sw" title="إظهار في الشاشة"><input type="checkbox" data-path="${P}.show" data-label="إظهار الإحصائية" ${x.show ? 'checked' : ''}><span></span><b>${x.show ? 'تظهر' : 'مخفية'}</b></label>
+        ${tone(`${P}.tone`, x.tone)}
+        <button class="icon-btn rs-del" data-act="sdel" data-id="${x.id}" title="حذف">🗑</button></div>
+    </div>`; }).join('') || emptyState('لا توجد إحصاءات — أضف واحدة.')}</div>
+    <div class="row-btns"><button class="btn primary" data-act="sadd">＋ إضافة إحصائية</button></div>
+  </div>
+
   <div class="card"><h3>العبارات المعروضة (${cfg.rules.length})</h3>
     <p class="muted">أطفئ مفتاح العبارة لإخفائها من الشاشة دون حذفها. اضغط الأيقونة لتغييرها، واستخدم الأسهم لتغيير الترتيب.</p>
     <div class="rs-list">${cfg.rules.map((r, i) => `<div class="rs-item t-${U.esc(r.tone)} ${r.show ? '' : 'off'}">
@@ -215,7 +385,7 @@ Views.rules = el => {
       <button class="btn" data-act="reset">↺ استعادة العبارات المقترحة</button></div>
   </div>`;
 
-  el.querySelector('.rs-prev iframe').srcdoc = Rules.doc(cfg);
+  el.querySelector('.rs-prev iframe').srcdoc = Rules.doc(cfg, Rules.snapshot(st));
   bindPaths(el);
   const R = (st, id) => st.rulesShow.rules.find(r => r.id === id);
   const move = (id, d) => App.mutate('تغيير ترتيب العبارات', st => {
@@ -223,7 +393,34 @@ Views.rules = el => {
     if (i < 0 || j < 0 || j >= a.length) return false;
     [a[i], a[j]] = [a[j], a[i]];
   });
+  const X = (st, id) => st.rulesShow.stats.find(x => x.id === id);
+  const smove = (id, d) => App.mutate('تغيير ترتيب الإحصاءات', st => {
+    const a = st.rulesShow.stats, i = a.findIndex(x => x.id === id), j = i + d;
+    if (i < 0 || j < 0 || j >= a.length) return false;
+    [a[i], a[j]] = [a[j], a[i]];
+  });
   onAct(el, Object.assign({}, Rules.link.acts, {
+    ssecs: d => App.mutate('مدة كل إحصائية', st => { if (st.rulesShow.statSeconds === Number(d.s)) return false; st.rulesShow.statSeconds = Number(d.s); }),
+    sup: d => smove(d.id, -1),
+    sdown: d => smove(d.id, 1),
+    sicon: async d => {
+      const cur = X(App.state, d.id).icon, v = await Rules.pickIcon(cur);
+      if (v && v !== cur) App.mutate('تغيير أيقونة الإحصائية', st => { X(st, d.id).icon = v; });
+    },
+    sdel: async d => {
+      const x = X(App.state, d.id);
+      if (!(await UI.confirm(`حذف الإحصائية «${x.title}»؟ (لإخفائها مؤقتاً أطفئ مفتاحها بدل الحذف)`, 'حذف إحصائية', 'حذف', true))) return;
+      App.mutate('حذف إحصائية', st => { st.rulesShow.stats = st.rulesShow.stats.filter(z => z.id !== d.id); });
+    },
+    sadd: async () => {
+      const type = await UI.modal({ title: 'إضافة إحصائية', icon: '📊', wide: true,
+        body: `<div class="rs-types">${Object.entries(Rules.STAT_TYPES).map(([k, T]) => `<button type="button" data-t="${k}" class="t-${T[2]}"><i>${T[1]}</i><b>${T[0]}</b><small>${T[3]}</small></button>`).join('')}</div>`,
+        buttons: [{ id: null, label: 'إلغاء' }],
+        onOpen: (w, close) => w.querySelector('.rs-types').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) close(b.dataset.t); }),
+      });
+      if (!type) return;
+      App.mutate('إضافة إحصائية: ' + Rules.STAT_TYPES[type][0], st => { st.rulesShow.stats.push(Rules.newStat(type)); });
+    },
     play: () => Rules.play(App.state.rulesShow),
     dl: () => Rules.download(App.state.rulesShow),
     secs: d => App.mutate('مدة كل عبارة', st => { if (st.rulesShow.seconds === Number(d.s)) return false; st.rulesShow.seconds = Number(d.s); }),
@@ -265,13 +462,15 @@ const Display = {
   show(cfg) {
     let fr = document.getElementById('dsp');
     if (!fr) { document.body.innerHTML = '<iframe id="dsp" title="شاشة قواعد التصحيح"></iframe>'; fr = document.getElementById('dsp'); }
-    fr.srcdoc = Rules.doc(Rules.normalize(cfg));
+    Display.day = U.today();
+    const c = Rules.normalize(cfg);
+    fr.srcdoc = Rules.doc(c, cfg.snap || null);
   },
   async tick(server, key) {
     try {
       const res = await Display.fetch(server, key);
       if (res && res.ok) {
-        if (res.rev !== Display.rev) { Display.rev = res.rev; Display.show(res.rules); LS.set('display_cache', { key, rev: res.rev, rules: res.rules }); }
+        if (res.rev !== Display.rev || Display.day !== U.today()) { Display.rev = res.rev; Display.show(res.rules); LS.set('display_cache', { key, rev: res.rev, rules: res.rules }); }
       } else if (res && res.display === false) {
         Display.rev = null; LS.del('display_cache');
         Display.msg((res.error || 'رابط العرض غير صالح') + ' — اطلب رابطاً جديداً من رئيس الكنترول.');

@@ -174,6 +174,7 @@ const Sync = {
   /** حفظ وإنهاء التعديل (يفتح القفل) */
   async save(reason) {
     if (!Sync.editing) return;
+    if (typeof Rules !== 'undefined' && App.state.rulesShow) { try { App.state.rulesShow.snap = Rules.snapshot(App.state); } catch (e) { /* */ } }
     const data = {
       state: App.state, baseRev: Sync.rev, changes: Sync.changes.slice(), events: Sync.events.slice(),
     };
