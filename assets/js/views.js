@@ -284,7 +284,7 @@ Views.committees = el => {
     ${list.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>رقم</th><th>اللجنة</th><th>الصف التابعة له</th><th>القاعة/المقر</th><th>عدد الطلاب</th><th>أرقام الجلوس</th><th>عدد المراقبين</th><th></th></tr></thead><tbody>
     ${list.map(c => `<tr class="cm-g${Math.max(0, C.grades.findIndex(g => C.sameGrade(g, c.grade))) % 4}">
       <td><input type="number" min="1" class="w-num" data-type="number" data-path="committees#${c.id}.num" data-label="رقم اللجنة" value="${val(c.num)}"></td>
-      <td><b>${U.committeeName(c.num)}</b></td>
+      <td><b>${U.committeeName(c.num)}</b>${c.only && c.only.length ? `<small class="com-only-l" title="أُضيفت من صفحة التوزيع لامتحان بعينه">📌 لامتحان ${c.only.map(k => U.dateLabel(k.split('|')[0])).join('، ')} فقط</small>` : ''}${(n => n ? `<small class="com-off-l">محذوفة من ${n} ${n === 1 ? 'امتحان' : 'امتحانات'}</small>` : '')(Object.values(st.slotOff || {}).filter(a => a.includes(c.id)).length)}</td>
       <td><input list="grades-dl" data-path="committees#${c.id}.grade" data-label="صف اللجنة" value="${val(c.grade)}">
         ${(n => n ? `<small class="link-ok">🔗 مرتبطة بـ ${examsWord(n)}</small>` : `<small class="link-no" title="لا توجد امتحانات بهذا الصف في جداول الامتحانات">لا امتحانات لهذا الصف</small>`)(examCount(c.grade))}</td>
       <td><input data-path="committees#${c.id}.hall" data-label="مقر اللجنة" value="${val(c.hall)}"></td>

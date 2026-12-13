@@ -54,6 +54,54 @@ const Schedule = {
     Schedule.bind(el);
   },
 
+  /** حذف لجنة من امتحان فترة واحدة فقط، مع التصرف في مراقبيها */
+  async committeeOff(cid, date, period) {
+    const st = App.state, C = App.ctx(), c = C.committeeById[cid], k = C.slotKey(date, period);
+    const ex = C.examOf(c, date, period) || {};
+    const mains = Model.mains(st, date, period, cid);
+    const where = `امتحان ${ex.subject || ''} — ${U.dateLabel(date)} (${C.periodName(period)})`;
+    const added = Array.isArray(c.only) && c.only.length;
+    let mode = 'drop';
+    if (mains.length) {
+      mode = await UI.choose('إخراج لجنة من امتحان', `حذف ${U.committeeName(c.num)} (${c.grade}) من ${where} فقط؟ ${added ? 'هذه لجنة مضافة لهذا الامتحان فستُحذف نهائياً.' : 'تبقى اللجنة في بقية الامتحانات كما هي.'} ماذا تريد بمراقبيها (${mains.length})؟`, [
+        { id: 'reserve', label: 'نقلهم إلى الاحتياط', cls: 'primary' }, { id: 'drop', label: 'إزالة تكليفهم', cls: 'danger' }]);
+      if (!mode) return;
+    } else if (!(await UI.confirm(`حذف ${U.committeeName(c.num)} (${c.grade}) من ${where} فقط؟ ${added ? 'هذه لجنة مضافة لهذا الامتحان فستُحذف نهائياً.' : 'تبقى اللجنة في بقية الامتحانات، ويمكن إعادتها من زر «↺» أسفل اللجان.'}`, 'إخراج لجنة من امتحان', 'حذف من هذا الامتحان', true))) return;
+    const ok = await App.mutate(`حذف ${U.committeeName(c.num)} من ${where}`, st => {
+      const ids = new Set(mains.map(a => a.id));
+      if (mode === 'reserve') st.assignments.forEach(a => { if (ids.has(a.id)) Object.assign(a, { role: 'reserve', committeeId: null, absent: false, activated: false, replacing: null, pinned: true, conflicts: [] }); });
+      else st.assignments = st.assignments.filter(a => !ids.has(a.id));
+      st.assignments.forEach(a => { if (a.replacing && ids.has(a.replacing)) { a.activated = false; a.replacing = null; } });
+      if (added) {
+        const cc = st.committees.find(x => x.id === cid);
+        cc.only = cc.only.filter(x => x !== k);
+        if (!cc.only.length) { st.committees = st.committees.filter(x => x.id !== cid); st.assignments = st.assignments.filter(a => a.committeeId !== cid); }
+      } else st.slotOff[k] = Array.from(new Set((st.slotOff[k] || []).concat(cid)));
+    });
+    if (ok) UI.toast(`حُذفت ${U.committeeName(c.num)} من هذا الامتحان فقط${mode === 'reserve' && mains.length ? ' — ونُقل مراقبوها إلى الاحتياط' : ''}`, 'ok');
+  },
+
+  /** إضافة لجنة لامتحان فترة واحدة فقط (لا تظهر في بقية الامتحانات) */
+  async committeeAdd(date, period) {
+    const st = App.state, C = App.ctx(), k = C.slotKey(date, period);
+    const grades = C.grades.filter(g => st.exams.some(x => x.date === date && Number(x.period) === period && C.sameGrade(x.grade, g)));
+    if (!grades.length) return UI.alert('لا يوجد امتحان في هذه الفترة.');
+    const num = (st.committees.length ? Math.max(...st.committees.map(c => Number(c.num) || 0)) : 0) + 1;
+    const r = await UI.form(`إضافة لجنة لامتحان ${U.dateLabel(date)} (${C.periodName(period)})`, [
+      { name: 'grade', label: 'الصف', type: 'select', options: grades.map(g => ({ value: g, label: g })), value: grades[0], required: true },
+      { name: 'num', label: 'رقم اللجنة', type: 'number', value: num, required: true },
+      { name: 'hall', label: 'القاعة/المقر' },
+      { name: 'students', label: 'عدد الطلاب', type: 'number' },
+      { name: 'observers', label: 'عدد المراقبين', type: 'select', value: '', options: [{ value: '', label: 'حسب الإعداد الافتراضي' }, { value: 1, label: 'مراقب واحد' }, { value: 2, label: 'مراقبان' }, { value: 3, label: '3 مراقبين' }] },
+    ], 'إضافة');
+    if (!r) return;
+    if (st.committees.some(c => Number(c.num) === Number(r.num))) return UI.alert(`يوجد لجنة برقم ${r.num} — اختر رقماً آخر.`);
+    const ok = await App.mutate(`إضافة ${U.committeeName(r.num)} لامتحان ${U.dateLabel(date)} (${C.periodName(period)}) فقط`, st => {
+      st.committees.push({ id: U.uid(), num: Number(r.num), grade: r.grade, hall: r.hall, students: Number(r.students) || 0, observers: Number(r.observers) || null, only: [k] });
+    });
+    if (ok) UI.toast('أُضيفت اللجنة لهذا الامتحان فقط — وزّع لها مراقبين بالسحب أو بـ «إعادة توزيع الأيام المتبقية»', 'ok');
+  },
+
   slotHtml(sl, locked, credits) {
     const st = App.state, C = App.ctx();
     const times = st.exams.filter(x => x.date === sl.date && Number(x.period) === sl.period && x.start && x.end);
@@ -76,7 +124,9 @@ const Schedule = {
         const short = mains.length < need;
         const conflict = mains.some(a => a.conflicts && a.conflicts.length);
         return `<div class="com-card cm-g${Math.max(0, C.grades.findIndex(g => C.sameGrade(g, c.grade))) % 4} ${short ? 'short' : ''} ${conflict ? 'has-conflict' : ''}" ${zoneAttrs('main', c.id)}>
-          <div class="com-head"><b>${U.committeeName(c.num)}</b><span>${U.esc(c.hall || '')}</span></div>
+          <div class="com-head"><b>${U.committeeName(c.num)}</b>${c.hall ? `<span>${U.esc(c.hall)}</span>` : ''}
+            ${c.only && c.only.length ? '<em class="com-only" title="لجنة مضافة لهذا الامتحان فقط">مضافة</em>' : ''}
+            ${locked ? '' : `<button class="com-del" data-act="comOff" data-cid="${c.id}" data-date="${sl.date}" data-period="${sl.period}" title="حذف اللجنة من هذا الامتحان فقط">🗑</button>`}</div>
           <div class="com-sub">${U.esc(c.grade)} — ${U.esc(ex.subject)}${c.students ? ' · ' + c.students + ' طالباً' : ''}</div>
           <div class="chips">
             ${mains.map(a => Schedule.chipHtml(a, locked, reserves)).join('')}
@@ -86,6 +136,9 @@ const Schedule = {
         </div>`;
       }).join('')}
       </div>
+      ${locked ? '' : (() => { const off = C.offCommittees(sl.date, sl.period); return `<div class="com-tools">
+        ${off.length ? `<div class="com-off"><span>🗑 محذوفة من هذا الامتحان:</span>${off.map(c => `<button class="btn sm" data-act="comOn" data-cid="${c.id}" data-date="${sl.date}" data-period="${sl.period}" title="إعادة اللجنة إلى هذا الامتحان">↺ ${U.committeeName(c.num)} <small>${U.esc(c.grade)}</small></button>`).join('')}</div>` : ''}
+        <button class="btn sm com-add" data-act="comAdd" data-date="${sl.date}" data-period="${sl.period}">＋ إضافة لجنة لهذا الامتحان</button></div>`; })()}
       <div class="reserve-zone" ${zoneAttrs('reserve')}>
         <div class="zone-title">المراقبون الاحتياط (${reserves.length})</div>
         <div class="chips">${reserves.map(a => Schedule.chipHtml(a, locked)).join('') || '<span class="muted">لا يوجد</span>'}</div>
@@ -133,6 +186,15 @@ const Schedule = {
     const st = App.state;
     onAct(el, {
       day: d => { Schedule.date = d.d; App.render(); },
+      comOff: d => Schedule.committeeOff(d.cid, d.date, Number(d.period)),
+      comOn: d => {
+        const C = App.ctx(), c = C.committeeById[d.cid], k = C.slotKey(d.date, d.period);
+        App.mutate(`إعادة ${U.committeeName(c.num)} إلى امتحان ${U.dateLabel(d.date)} (${C.periodName(Number(d.period))})`, st => {
+          st.slotOff[k] = (st.slotOff[k] || []).filter(id => id !== d.cid);
+          if (!st.slotOff[k].length) delete st.slotOff[k];
+        }).then(ok => ok && UI.toast('أُعيدت اللجنة — وزّع لها مراقبين أو استخدم «إعادة توزيع الأيام المتبقية»', 'ok'));
+      },
+      comAdd: d => Schedule.committeeAdd(d.date, Number(d.period)),
       generate: () => Schedule.generate(),
       redistribute: () => Schedule.redistribute(),
       printSig: () => Print.signatureSheet(Schedule.date),

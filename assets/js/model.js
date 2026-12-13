@@ -35,6 +35,7 @@ const Model = {
       exams: [],        // {id, grade, date, period, subject, correctionDays, correctionEndedOn}
       assignments: [],  // {id, date, period, committeeId, role:'main'|'reserve', staffId, pinned, conflicts[], absent, activated, replacing}
       days: {},         // date -> {locked, lockedAt, lockedBy}
+      slotOff: {},      // 'date|period' -> [committeeId] لجان محذوفة من امتحان تلك الفترة فقط
       progress: {},     // 'subject||grade' -> {correction, audit, record}  القيم: none|progress|done
       meta: {},
     };
@@ -50,7 +51,7 @@ const Model = {
     out.rulesShow = typeof Rules !== 'undefined' ? Rules.normalize(st.rulesShow) : (st.rulesShow || {});
     out.security = Object.assign({ pinHash: '', pinSalt: '' }, st.security || {});
     ['committees', 'staff', 'exemptions', 'exams', 'assignments'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
-    ['days', 'progress', 'meta'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
+    ['days', 'progress', 'meta', 'slotOff'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
     out.staff.forEach(p => { p.subjects = U.splitList(p.subjects); p.grades = U.splitList(p.grades); });
     out.assignments.forEach(a => { a.period = Number(a.period); if (!a.conflicts) a.conflicts = []; });
     // ترحيل: الوقت كان عاماً لكل فترة في الإعدادات، وصار لكل امتحان على حدة
@@ -94,7 +95,17 @@ const Model = {
     C.slotsOn = d => C.slots.filter(x => x.date === d);
     C.examFor = (grade, date, period) => C.examKey[U.matchKey(grade) + '|' + date + '|' + period];
     /** امتحان لجنة بعينها: إن كان للصف أكثر من مادة في الفترة فلكل مادة لجانها (x.committees) */
-    C.examOf = (c, date, period) => {
+    /** هل اللجنة مستبعدة من فترة بعينها؟ (حُذفت من ذلك الامتحان، أو أُضيفت لامتحان آخر فقط) */
+    C.slotKey = (date, period) => date + '|' + Number(period);
+    C.isOff = (c, date, period) => {
+      const k = C.slotKey(date, period);
+      if (((st.slotOff || {})[k] || []).includes(c.id)) return true;
+      return Array.isArray(c.only) && c.only.length > 0 && !c.only.includes(k);
+    };
+    C.examOf = (c, date, period) => (C.isOff(c, date, period) ? undefined : C.rawExamOf(c, date, period));
+    /** اللجان المحذوفة من فترة (لها امتحان لكنها مستبعدة) */
+    C.offCommittees = (date, period) => C.committeesSorted.filter(c => C.rawExamOf(c, date, period) && ((st.slotOff || {})[C.slotKey(date, period)] || []).includes(c.id));
+    C.rawExamOf = (c, date, period) => {
       const list = C.examsAt[U.matchKey(c.grade) + '|' + date + '|' + period];
       if (!list) return undefined;
       if (list.length === 1) return list[0];
