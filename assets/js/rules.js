@@ -236,8 +236,8 @@ var S=[].slice.call(document.querySelectorAll('.slide')),D=[].slice.call(documen
 DU.forEach(function(d){ST.push(cyc);cyc+=d});
 function at(tt){var k=0;while(k<N-1&&tt>=ST[k+1])k++;return k}
 function ease(x){x=Math.max(0,Math.min(1,x));return 1-Math.pow(1-x,3)}
-function frame(now){
- if(!N)return;var t=Math.max(0,(now-t0)/1000+off);
+function frame(){
+ var now=performance.now();if(!N)return;var t=Math.max(0,(now-t0)/1000+off);
  var tt=t%cyc,k=at(tt),SEG=DU[k],lt=tt-ST[k],inn=ease(lt/.4),out=1-ease((lt-(SEG-.3))/.3),ie=ease(lt/.5);
  for(var i=0;i<N;i++){var el=S[i];if(i!==k){el.style.opacity=0;continue}
   el.style.opacity=Math.min(inn,out);el.style.transform='translateY('+((1-inn)*4-(1-out)*3)+'vh) scale('+(.96+.04*inn)+')';
