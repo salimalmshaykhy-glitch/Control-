@@ -96,13 +96,14 @@ const Screens = {
     }).join('');
     return `<label class="scr-pick"><span>${icon('screens')} شاشات اللجان</span>
       <select data-scr-date="${date}"><option value="">اختر لجنة لعرض شاشتها…</option>${groups}
-        <optgroup label="أخرى"><option value="ppt">⬇ تصدير شاشات هذا اليوم (PowerPoint)</option></optgroup></select></label>`;
+        <optgroup label="أخرى"><option value="ppt">⬇ تصدير شاشات هذا اليوم (PowerPoint)</option><option value="live">🖥 تنزيل الشاشة التفاعلية لهذا اليوم (HTML)</option></optgroup></select></label>`;
   },
   bindPicker(root) {
     U.$$('select[data-scr-date]', root).forEach(sel => sel.addEventListener('change', () => {
       const v = sel.value, date = sel.dataset.scrDate;
       sel.value = '';
       if (v === 'ppt') return Screens.export([date], `شاشات-اللجان-${date}.pptx`);
+      if (v === 'live') return Screens.exportLive([date], `شاشة-اللجان-التفاعلية-${date}.html`);
       if (v !== '') Screens.present(Screens.slides([date]), Number(v));
     }));
   },
@@ -225,7 +226,15 @@ Views.screens = el => {
       <div class="row-btns">
         <button class="btn primary" data-act="expDay" ${daySlides.length ? '' : 'disabled'}>⬇ تصدير شاشات اليوم المختار (PowerPoint)</button>
         <button class="btn" data-act="expAll" ${all.length ? '' : 'disabled'}>⬇ تصدير كل الأيام في ملف واحد</button>
+        <button class="btn scr-live-btn" data-act="liveDay" ${daySlides.length ? '' : 'disabled'}>🖥 تنزيل شاشة تفاعلية لليوم المختار (HTML)</button>
       </div>
+      <details class="help-box"><summary>🖥 ما الشاشة التفاعلية؟</summary><div class="help-body">
+        <p>ملف واحد لليوم تفتحه بمتصفح Chrome على شاشة كل قاعة، ويُختار رقم اللجنة مرة واحدة فيتذكّرها الجهاز. تعرض بيانات اللجنة كما في الشرائح، ومعها <b>الساعة بتوقيت مسقط</b> و<b>الوقت المتبقي</b>:</p>
+        <ul><li>الأرباع تُكتب بالكلمات: ساعتان ونصف، ساعتان وربع، ساعة وثلاثة أرباع، نصف ساعة، ربع ساعة…</li>
+        <li>وما عداها بالأرقام: ٢:٢٩ ، أو «٢٩ دقيقة» عند أقل من ساعة.</li>
+        <li>قبل البدء: «يبدأ الامتحان بعد…»، وفي آخر ١٥ دقيقة يصفرّ، وآخر ٥ دقائق يحمرّ، ثم «انتهى وقت الامتحان».</li>
+        <li>إن كان للجنة امتحان في الفترتين تنتقل الشاشة تلقائياً للفترة الثانية بعد انتهاء الأولى.</li></ul>
+        <p class="muted">يعمل دون إنترنت ودون تسجيل دخول، ولا يحتوي إلا بيانات الشاشات. اضغط مرتين لملء الشاشة.</p></div></details>
       ${dates.length ? `<div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>اليوم</th><th>الشرائح</th><th>الحالة</th><th></th></tr></thead><tbody>
         ${dates.map(d => { const ds = all.filter(s => s.date === d); const n = ds.filter(s => s.issues.length).length; return `<tr class="${d === Screens.date ? 'sel-row' : ''}">
           <td>${U.dateLabel(d)}</td><td>${ds.length}</td><td>${n ? `<span class="badge bad">${n} ناقصة</span>` : '<span class="badge ok">جاهز</span>'}</td>
@@ -243,5 +252,120 @@ Views.screens = el => {
     pick: d => { Screens.date = d.d; App.render(); },
     expDay: () => Screens.export([Screens.date], `شاشات-اللجان-${Screens.date}.pptx`),
     expAll: () => Screens.export(dates, 'شاشات-اللجان-كل-الأيام.pptx'),
+    liveDay: () => Screens.exportLive([Screens.date], `شاشة-اللجان-التفاعلية-${Screens.date}.html`),
   });
+};
+
+/* ======================= شاشة اللجنة التفاعلية (HTML) ======================= */
+/* ملف مستقل لكل يوم: يختار المشرف لجنته مرة واحدة، فتعرض الشاشة بياناتها مع ساعة بتوقيت مسقط والوقت المتبقي بالكلمات */
+Screens.liveDoc = function (dates) {
+  const st = App.state;
+  const list = Screens.slides(dates).map(s => {
+    const x = App.ctx().examOf(s.committee, s.date, s.period) || {};
+    return { cid: s.committee.id, num: s.committee.num, date: s.date, period: s.period, start: x.start || '', end: x.end || '',
+      head1: s.head1, head2: s.head2, subject: s.subject || '—', when: s.when, committeeName: s.committeeName, seats: s.seats, students: s.students,
+      grade: s.committee.grade, periodName: App.ctx().periodName(s.period), dateText: U.dayName(s.date) + ' ' + Screens.dateText(s.date) };
+  });
+  const D = JSON.stringify({ list, font: st.screens.font || 'Arial' }).replace(/</g, '\\u003c');
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شاشة اللجنة</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0b0d12;overflow:hidden}
+body{font-family:var(--f),Tajawal,Tahoma,Arial,sans-serif;color:#fff;font-weight:700;display:grid;place-items:center;--u:min(1vw,1.7778vh)}
+.stage{width:calc(var(--u)*100);height:calc(var(--u)*56.25);background:#1f2229;position:relative;display:grid;grid-template-rows:auto auto auto 1fr;gap:calc(var(--u)*1.6);padding:calc(var(--u)*2.4)}
+.bx{border:calc(var(--u)*.3) solid #d9dde3;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.35;padding:calc(var(--u)*.6) calc(var(--u)*1.2)}
+.h1{font-size:calc(var(--u)*2.9)}.h2{font-size:calc(var(--u)*2.5)}
+.subj{color:#f6c744;font-size:calc(var(--u)*5.2);font-weight:800;padding:calc(var(--u)*.8)}
+.row{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:calc(var(--u)*1.6)}.row .bx{font-size:calc(var(--u)*2.7);min-height:calc(var(--u)*6.4)}
+.when{font-size:calc(var(--u)*2.3);color:#dfe3ea;white-space:pre-line}
+.live{display:grid;grid-template-columns:1fr 1.5fr;gap:calc(var(--u)*1.6);min-height:0}
+.live .bx{gap:calc(var(--u)*.6)}
+.lbl{font-size:calc(var(--u)*1.9);color:#aab2c0;font-weight:700}
+.clock{font-size:calc(var(--u)*6.4);font-weight:800;line-height:1;display:flex;align-items:baseline;gap:.25em}.clock span{direction:ltr;unicode-bidi:isolate}.clock small{font-size:.45em;color:#cfd5df}.clock em{font-style:normal;font-size:.42em;color:#cfd5df}
+.tz{font-size:calc(var(--u)*1.5);color:#8d96a6}
+.rem{font-size:calc(var(--u)*6);font-weight:800;line-height:1.15;color:#7ee2a8}
+.rem.hm{direction:ltr;unicode-bidi:isolate;font-size:calc(var(--u)*7.4)}.cap{font-size:calc(var(--u)*1.5);color:#8d96a6}
+.bar{width:88%;height:calc(var(--u)*1.1);border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:calc(var(--u)*.4);display:flex;justify-content:flex-start}.bar i{display:block;height:100%;width:0;background:#7ee2a8;border-radius:99px;transition:width 1s linear}
+.warn .rem{color:#f6c744}.warn .bar i{background:#f6c744}
+.crit .rem{color:#ff6b6b;animation:pl 1.2s infinite}.crit .bar i{background:#ff6b6b}.crit{border-color:#ff6b6b!important}
+.done .rem{color:#ff6b6b}
+@keyframes pl{50%{opacity:.55}}
+.chg{position:fixed;top:10px;left:10px;opacity:0;transition:opacity .3s;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer;z-index:5}
+body.mv .chg{opacity:.8}
+.pick{position:fixed;inset:0;background:#0b0d12;overflow:auto;padding:4vh 4vw;display:none}.pick.on{display:block}
+.pick h1{font-size:30px;margin-bottom:6px}.pick p{color:#aab2c0;margin-bottom:22px;font-weight:500;font-size:17px}
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.pg button{font:inherit;text-align:right;background:#1f2229;color:#fff;border:2px solid #3a3f4b;border-radius:16px;padding:16px 18px;cursor:pointer;display:grid;gap:4px}
+.pg button:hover,.pg button:focus{border-color:#f6c744;outline:0}.pg b{font-size:22px}.pg span{color:#f6c744;font-size:17px}.pg small{color:#aab2c0;font-weight:500;font-size:14px}
+</style></head><body>
+<div class="stage" id="stage"></div>
+<button class="chg" id="chg">⇦ تغيير اللجنة</button>
+<div class="pick" id="pick"><h1>شاشة اللجنة</h1><p>اختر لجنة هذه القاعة مرة واحدة — سيتذكرها الجهاز، وتتبدّل الفترة تلقائياً حسب الوقت. (لتغييرها لاحقاً حرّك الفأرة واضغط «تغيير اللجنة»)</p><div class="pg" id="pg"></div></div>
+<script>
+(function(){
+var D=${D},L=D.list;document.body.style.setProperty('--f',"'"+D.font+"'");
+var AR='٠١٢٣٤٥٦٧٨٩';function ar(v){return String(v).replace(/\\d/g,function(d){return AR[d]})}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var q=new URLSearchParams(location.search),FAKE=q.get('t'),T0=Date.now();
+var fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Muscat',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function now(){var o={};fmt.formatToParts(new Date()).forEach(function(p){o[p.type]=p.value});
+ var d=o.year+'-'+o.month+'-'+o.day,s=(+o.hour)*3600+(+o.minute)*60+(+o.second);
+ if(FAKE){var f=FAKE.split(':');d=L.length?L[0].date:d;s=(+f[0])*3600+(+f[1])*60+(+(f[2]||0))+Math.floor((Date.now()-T0)/1000);} /* ‎?t=08:01‎ لتجربة الشاشة على وقت افتراضي */
+ return{d:d,s:s}}
+function mins(t){var p=String(t||'').split(':');return p.length<2?null:(+p[0])*60+(+p[1])}
+/* الوقت المتبقي: الأرباع بالكلمات، وما عداها بالأرقام */
+function words(m){
+ var h=Math.floor(m/60),r=m%60,H=['','ساعة','ساعتان','ثلاث ساعات','أربع ساعات','خمس ساعات'];
+ if(r%15===0&&h<=5){
+  if(!h)return r===15?'ربع ساعة':r===30?'نصف ساعة':'ثلاثة أرباع الساعة';
+  return H[h]+(r===15?' وربع':r===30?' ونصف':r===45?' وثلاثة أرباع':'');}
+ if(!h)return{t:ar(r)+' '+(r===1?'دقيقة واحدة':r===2?'دقيقتان':r<=10?'دقائق':'دقيقة')};
+ return{t:ar(h)+':'+ar(('0'+r).slice(-2)),hm:1};
+}
+var KEY='ctl_scr_committee',cur=null;
+try{cur=localStorage.getItem(KEY)}catch(e){}
+function mine(){return L.filter(function(s){return s.cid===cur})}
+function pickSlide(n){var a=mine();if(!a.length)return null;
+ for(var i=0;i<a.length;i++){var e=mins(a[i].end);if(e==null||n.s<e*60)return a[i]}return a[a.length-1]}
+function showPick(){var seen={},h='';L.forEach(function(s){if(seen[s.cid])return;seen[s.cid]=1;var all=L.filter(function(x){return x.cid===s.cid});
+ h+='<button data-c="'+esc(s.cid)+'"><b>'+esc(s.committeeName)+'</b><span>'+all.map(function(x){return esc(x.subject)}).join(' · ')+'</span><small>'+esc(s.grade)+' — '+all.map(function(x){return esc(x.periodName)}).join(' و')+'</small></button>'});
+ document.getElementById('pg').innerHTML=h||'<p>لا توجد لجان في هذا الملف</p>';document.getElementById('pick').className='pick on'}
+document.getElementById('pg').onclick=function(e){var b=e.target.closest('[data-c]');if(!b)return;cur=b.getAttribute('data-c');try{localStorage.setItem(KEY,cur)}catch(x){}
+ document.getElementById('pick').className='pick';shown=null;tick();if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})};
+document.getElementById('chg').onclick=showPick;
+var mvT;document.addEventListener('mousemove',function(){document.body.classList.add('mv');clearTimeout(mvT);mvT=setTimeout(function(){document.body.classList.remove('mv')},2500)});
+document.addEventListener('dblclick',function(){if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})});
+var shown=null;
+function frame(s){document.getElementById('stage').innerHTML=
+ '<div class="bx"><div class="h1">'+esc(s.head1)+'</div><div class="h2">'+esc(s.head2)+'</div></div>'+
+ '<div class="bx subj">'+esc(s.subject)+'</div>'+
+ '<div class="row"><div class="bx">'+esc(s.committeeName)+'</div><div class="bx">'+esc(s.seats)+'</div><div class="bx">'+esc(s.students)+'</div></div>'+
+ '<div class="live"><div class="bx"><div class="lbl">الساعة الآن</div><div class="clock" id="clk"></div><div class="tz">بتوقيت مسقط</div><div class="when">'+esc(s.when)+'</div></div>'+
+ '<div class="bx" id="rbox"><div class="lbl" id="rl"></div><div class="rem" id="rem"></div><div class="cap" id="cap"></div><div class="bar"><i id="bar"></i></div></div></div>'}
+function tick(){
+ if(!cur||!mine().length){showPick();return}
+ var n=now(),s=pickSlide(n);if(s!==shown){shown=s;frame(s)}
+ var h=Math.floor(n.s/3600),m=Math.floor(n.s/60)%60,sec=n.s%60,h12=h%12||12;
+ document.getElementById('clk').innerHTML='<span dir="ltr">'+ar(h12+':'+('0'+m).slice(-2))+'<small>'+ar(':'+('0'+sec).slice(-2))+'</small></span> <em>'+(h<12?'ص':'م')+'</em>';
+ var a=mins(s.start),b=mins(s.end),box=document.getElementById('rbox'),rl=document.getElementById('rl'),rem=document.getElementById('rem'),cap=document.getElementById('cap'),bar=document.getElementById('bar');
+ var cls='bx',lbl='',txt='',hm=0,c='',pct=0;
+ function put(m){var w=words(m);if(typeof w==='string'){txt=w}else{txt=w.t;hm=w.hm;c=w.hm?'ساعة : دقيقة':''}}
+ if(a==null||b==null){lbl='الوقت المتبقي';txt='—';c='وقت الامتحان غير محدد'}
+ else if(n.d<s.date){lbl='موعد الامتحان';txt=esc(s.dateText);c='من الساعة '+ar(s.start)}
+ else if(n.d>s.date||n.s>=b*60){lbl='الوقت المتبقي';txt='انتهى وقت الامتحان';cls+=' done';pct=100}
+ else if(n.s<a*60){lbl='يبدأ الامتحان بعد';put(Math.ceil((a*60-n.s)/60))}
+ else{var left=Math.ceil((b*60-n.s)/60);lbl='الوقت المتبقي';put(left);pct=(n.s-a*60)/((b-a)*60)*100;if(left<=5)cls+=' crit';else if(left<=15)cls+=' warn'}
+ box.className=cls;rl.textContent=lbl;rem.innerHTML=txt;rem.className='rem'+(hm?' hm':'');cap.textContent=c;bar.style.width=pct+'%';
+}
+tick();setInterval(tick,1000);
+document.addEventListener('contextmenu',function(e){e.preventDefault()});
+})();
+</script></body></html>`;
+};
+Screens.exportLive = function (dates, fileName) {
+  const n = Screens.slides(dates).length;
+  if (!n) return UI.alert('لا توجد لجان نشطة في هذا اليوم.');
+  U.download(fileName, Screens.liveDoc(dates), 'text/html;charset=utf-8');
+  UI.toast('تم تنزيل الشاشة التفاعلية — افتحها بمتصفح Chrome في كل قاعة واختر اللجنة', 'ok');
 };
