@@ -541,7 +541,9 @@ Rules.link = {
       <p class="small">إصدار السكربت الذي يصل إليه الموقع الآن: <span class="rs-ver">${val(L.ver || 'غير معروف')}</span> — المطلوب <span class="rs-ver">1.2.0</span> أو أحدث.
       إذا لصقت السكربت ولا يزال الرقم قديماً فالنشر لم يُحدَّث: «نشر ← إدارة عمليات النشر ← ✏️ تعديل ← الإصدار: إصدار جديد ← نشر» (وليس «نشر جديد»).</p>
       <p class="small">رابط الخادم في هذا الجهاز ينتهي بـ: <code dir="ltr">…${val(String(Api.url || '').replace(/\/exec.*$/, '').slice(-10))}/exec</code> — يجب أن يطابق رابط النشر في Apps Script.</p>
-      <button class="btn sm" data-act="lnkRetry">🔄 إعادة الفحص</button></div>`;
+      <div class="row-btns"><button class="btn sm" data-act="lnkRetry">🔄 إعادة الفحص</button>
+        <a class="btn sm" target="_blank" rel="noopener" href="${val(Api.url)}">🔎 فتح رابط الخادم الذي يستخدمه الموقع</a></div>
+      <input dir="ltr" readonly value="${val(Api.url)}" onclick="this.select()" title="رابط الخادم المحفوظ في هذا الجهاز"></div>`;
     if (L.err) return `<div class="rs-link warn"><b>🔗 رابط العرض المباشر</b><p>تعذّر الاتصال بالخادم.</p><button class="btn sm" data-act="lnkRetry">إعادة المحاولة</button></div>`;
     if (!L.key) return `<div class="rs-link"><b>🔗 رابط العرض المباشر</b><p>رابط تفتحه على حاسوب الشاشة فيعرض العبارات فقط، ويتحدّث تلقائياً كل دقيقة بعد أي تعديل هنا.</p>
       <button class="btn primary sm" data-act="lnkNew">إنشاء رابط العرض</button></div>`;
