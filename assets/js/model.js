@@ -41,6 +41,17 @@ const Model = {
     };
   },
 
+  /** صفوف المعلم لمادة معيّنة: المربوطة بها إن وُجد ربط، وإلا صفوفه كلها (فارغة = كل الصفوف) */
+  gradesFor(p, subject) {
+    const k = Object.keys(p.links || {}).find(x => U.matchKey(x) === U.matchKey(subject));
+    return k ? p.links[k] : (p.grades || []);
+  },
+  /** هل يدرّس المعلم هذه المادة لهذا الصف؟ */
+  teaches(p, subject, grade) {
+    if (!p || !(p.subjects || []).some(x => U.matchKey(x) === U.matchKey(subject))) return false;
+    const g = Model.gradesFor(p, subject);
+    return !g.length || g.some(x => U.matchKey(x) === U.matchKey(grade));
+  },
   normalize(st) {
     const d = Model.defaults();
     st = st && typeof st === 'object' ? st : {};
@@ -52,7 +63,16 @@ const Model = {
     out.security = Object.assign({ pinHash: '', pinSalt: '' }, st.security || {});
     ['committees', 'staff', 'exemptions', 'exams', 'assignments'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     ['days', 'progress', 'meta', 'slotOff'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
-    out.staff.forEach(p => { p.subjects = U.splitList(p.subjects); p.grades = U.splitList(p.grades); });
+    out.staff.forEach(p => {
+      p.subjects = U.splitList(p.subjects); p.grades = U.splitList(p.grades);
+      // ربط كل مادة بصفوفها (لمن يدرّس مواد مختلفة لصفوف مختلفة)؛ مادة بلا ربط = صفوف المعلم كلها
+      const L = {};
+      if (p.links && typeof p.links === 'object') Object.keys(p.links).forEach(k => {
+        const g = U.splitList(p.links[k]);
+        if (g.length && p.subjects.some(x => U.matchKey(x) === U.matchKey(k))) L[k] = g;
+      });
+      p.links = L;
+    });
     out.assignments.forEach(a => { a.period = Number(a.period); if (!a.conflicts) a.conflicts = []; });
     // ترحيل: الوقت كان عاماً لكل فترة في الإعدادات، وصار لكل امتحان على حدة
     const oldTimes = {};
@@ -129,10 +149,8 @@ const Model = {
     st.staff.forEach(p => {
       const m = {};
       if (p.role === 'teacher') {
-        const subs = p.subjects.map(U.matchKey), grs = p.grades.map(U.matchKey);
         st.exams.forEach(x => {
-          if (!U.isDate(x.date) || !subs.includes(U.matchKey(x.subject))) return;
-          if (grs.length && !grs.includes(U.matchKey(x.grade))) return;
+          if (!U.isDate(x.date) || !Model.teaches(p, x.subject, x.grade)) return;
           let d = x.date, left = Number(x.correctionDays) || 0, guard = 0;
           while (left > 0 && guard++ < 200) {
             if (!U.isWeekend(d)) {
@@ -165,8 +183,7 @@ const Model = {
     });
     C.teachesSubject = (p, subject) => p && p.role === 'teacher' && p.subjects.some(x => U.matchKey(x) === U.matchKey(subject));
     /** معلمو مادة في صف (للتصحيح): الصفوف الفارغة = كل الصفوف */
-    C.teachersOf = (subject, grade) => st.staff.filter(p => C.teachesSubject(p, subject) &&
-      (!p.grades.length || p.grades.some(g => U.matchKey(g) === U.matchKey(grade))));
+    C.teachersOf = (subject, grade) => st.staff.filter(p => p.role === 'teacher' && Model.teaches(p, subject, grade));
     return C;
   },
 

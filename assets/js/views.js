@@ -377,7 +377,8 @@ Views.staff = el => {
       <td><select data-path="staff#${p.id}.role" data-label="الصفة"><option value="teacher" ${p.role === 'teacher' ? 'selected' : ''}>معلم</option><option value="admin" ${p.role === 'admin' ? 'selected' : ''}>إداري</option></select></td>
       ${p.role === 'admin' ? '<td class="muted">—</td><td class="muted">—</td>' : `
       <td><button class="pick-cell ${p.subjects.some(s => um.has(s)) ? 'bad' : ''}" data-act="pick" data-id="${p.id}" title="اضغط لاختيار المواد">
-        ${p.subjects.length ? p.subjects.map(s => `<span class="mini-chip ${um.has(s) ? 'odd' : ''}">${U.esc(s)}</span>`).join('') : '<span class="pick-empty">+ اختر المواد</span>'}</button></td>
+        ${p.subjects.length ? p.subjects.map(s => { const lg = Model.gradesFor(p, s) !== p.grades ? Model.gradesFor(p, s) : null;
+          return `<span class="mini-chip ${um.has(s) ? 'odd' : ''} ${lg ? 'linked' : ''}" ${lg ? `title="${val(s)} للصف: ${val(lg.join('، '))}"` : ''}>${U.esc(s)}${lg ? ` <small>← ${U.esc(lg.join('، '))}</small>` : ''}</span>`; }).join('') : '<span class="pick-empty">+ اختر المواد</span>'}</button></td>
       <td><button class="pick-cell" data-act="pick" data-id="${p.id}" title="اضغط لاختيار الصفوف">
         ${p.grades.length ? p.grades.map(g => `<span class="mini-chip">${U.esc(g)}</span>`).join('') : '<span class="pick-empty">كل الصفوف</span>'}</button></td>`}
       <td><input type="number" min="0" class="w-num" placeholder="تلقائي" data-type="number" data-path="staff#${p.id}.maxLoad" data-label="الحد الأقصى لنصاب ${val(p.name)}" value="${val(p.maxLoad)}"></td>
@@ -407,16 +408,16 @@ Views.staff = el => {
         sg = pick;
       }
       App.mutate('إضافة ' + r.name, st => {
-        st.staff.push({ id: U.uid(), name: r.name, role: r.role, subjects: sg.subjects, grades: sg.grades, maxLoad: r.maxLoad === '' ? null : Number(r.maxLoad), exemptAll: false });
+        st.staff.push({ id: U.uid(), name: r.name, role: r.role, subjects: sg.subjects, grades: sg.grades, links: sg.links || {}, maxLoad: r.maxLoad === '' ? null : Number(r.maxLoad), exemptAll: false });
       });
     },
     pick: async d => {
       const p = C.staffById[d.id];
-      const r = await pickSubjectsGrades('مواد وصفوف ' + p.name, { subjects: p.subjects, grades: p.grades });
+      const r = await pickSubjectsGrades('مواد وصفوف ' + p.name, { subjects: p.subjects, grades: p.grades, links: p.links });
       if (!r) return;
       App.mutate(`مواد وصفوف ${p.name}: ${r.subjects.join('، ') || '—'} / ${r.grades.join('، ') || 'كل الصفوف'}`, st => {
         const x = st.staff.find(y => y.id === d.id);
-        x.subjects = r.subjects; x.grades = r.grades;
+        x.subjects = r.subjects; x.grades = r.grades; x.links = r.links || {};
       });
     },
     tpl: () => Excel.writeSheet('نموذج-الكادر.xlsx', 'الكادر', [['الاسم', 'الصفة', 'المواد', 'الصفوف'], ['أحمد محمد', 'معلم', 'رياضيات', 'العاشر، الحادي عشر'], ['سالم علي', 'إداري', '', '']]),
@@ -598,15 +599,70 @@ function pickSubjectsGrades(title, cur) {
     <div class="pick-sec"><div class="pick-head"><b>الصفوف التي يدرّسها</b><small class="muted">إذا لم تختر شيئاً = كل الصفوف</small></div>
       ${L.grades.length || extraG.length ? `<div class="pick-grid">${chips('g', L.grades, cur.grades, extraG)}</div>` : '<p class="muted small">لا توجد صفوف بعد.</p>'}
     </div>
+    <div class="pick-sec pick-link-sec"><div class="pick-head"><b>🔗 ربط كل مادة بصفوفها</b><small class="muted">لمن يدرّس مادة لصف ومادة أخرى لصف آخر</small></div>
+      <div class="pick-links"></div>
+    </div>
     ${extraS.length || extraG.length ? '<p class="muted small">⚠ = مكتوبة سابقاً ولا تطابق جداول الامتحانات؛ ألغِ اختيارها واختر الصحيحة.</p>' : ''}`;
+  // حالة الربط: مادة ← صفوف مختارة (مادة غير موجودة هنا = كل صفوف المعلم)
+  const links = {};
+  Object.keys(cur.links || {}).forEach(k => { links[U.matchKey(k)] = (cur.links[k] || []).map(U.matchKey); });
+  const readSel = w => {
+    const got = n => U.$$(`input[name=${n}]:checked`, w).map(i => i.value);
+    const other = U.splitList(w.querySelector('[name=sOther]').value);
+    return { subjects: Array.from(new Set(got('s').concat(other))), grades: got('g') };
+  };
+  const drawLinks = w => {
+    const box = w.querySelector('.pick-links'), sec = w.querySelector('.pick-link-sec');
+    const sel = readSel(w);
+    const cols = sel.grades.length ? sel.grades : L.grades;
+    if (sel.subjects.length < 2 || cols.length < 2) {
+      sec.classList.add('dim');
+      box.innerHTML = '<p class="muted small">يظهر هنا جدول الربط عند اختيار مادتين أو أكثر وأكثر من صف. بدون ربط: كل مادة تُعدّ لكل الصفوف المختارة.</p>';
+      return;
+    }
+    sec.classList.remove('dim');
+    box.innerHTML = `<div class="tbl-wrap"><table class="tbl pick-link-tbl"><thead><tr><th>المادة</th>${cols.map(g => `<th class="c">${U.esc(g)}</th>`).join('')}</tr></thead><tbody>
+      ${sel.subjects.map(sub => { const k = U.matchKey(sub), l = links[k];
+        return `<tr><td><b>${U.esc(sub)}</b></td>${cols.map(g => `<td class="c"><input type="checkbox" data-ls="${val(sub)}" value="${val(g)}" ${!l || l.includes(U.matchKey(g)) ? 'checked' : ''}></td>`).join('')}</tr>`; }).join('')}
+      </tbody></table></div>
+      <p class="muted small">أزل علامة ✓ عن الصف الذي لا يدرّس فيه المعلم تلك المادة. مثال: الرياضيات ✓ العاشر فقط، والفيزياء ✓ الحادي عشر فقط.</p>`;
+  };
   return UI.modal({
     title, body, wide: true,
+    onOpen: w => {
+      drawLinks(w);
+      w.addEventListener('change', e => {
+        const t = e.target;
+        if (t.dataset && t.dataset.ls) {
+          const k = U.matchKey(t.dataset.ls);
+          links[k] = U.$$(`input[data-ls]`, w).filter(i => U.matchKey(i.dataset.ls) === k && i.checked).map(i => U.matchKey(i.value));
+          return;
+        }
+        drawLinks(w);
+      });
+      w.querySelector('[name=sOther]').addEventListener('change', () => drawLinks(w));
+    },
     buttons: [{ id: null, label: 'إلغاء' }, {
       id: 'ok', label: 'حفظ الاختيار', cls: 'primary',
+      validate: w => {
+        const bad = readSel(w).subjects.filter(sub => { const k = U.matchKey(sub);
+          const boxes = U.$$('input[data-ls]', w).filter(i => U.matchKey(i.dataset.ls) === k);
+          return boxes.length && !boxes.some(i => i.checked); });
+        if (bad.length) { UI.toast('اختر صفاً واحداً على الأقل لمادة: ' + bad.join('، '), 'warn'); return false; }
+        return true;
+      },
       collect: w => {
-        const got = n => U.$$(`input[name=${n}]:checked`, w).map(i => i.value);
-        const other = U.splitList(w.querySelector('[name=sOther]').value);
-        return { subjects: Array.from(new Set(got('s').concat(other))), grades: got('g') };
+        const r = readSel(w), out = {};
+        const cols = U.$$('.pick-link-tbl thead th.c', w).length;
+        r.subjects.forEach(sub => {
+          const k = U.matchKey(sub);
+          const boxes = U.$$('input[data-ls]', w).filter(i => U.matchKey(i.dataset.ls) === k);
+          if (!boxes.length) return;
+          const on = boxes.filter(i => i.checked).map(i => i.value);
+          if (on.length && on.length < cols) out[sub] = on;
+        });
+        r.links = out;
+        return r;
       },
     }],
   });
