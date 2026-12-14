@@ -64,11 +64,20 @@ const App = {
   inviteLink() {
     return location.origin + location.pathname + '?server=' + encodeURIComponent(Api.url);
   },
+  /** يستخرج رابط الخادم من نص ملصوق: يتجاهل المسافات والعلامات الخفية وما بعد /exec، ويقبل معرّف النشر وحده */
+  normServer(raw) {
+    let t = String(raw || '').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\s"'<>«»]/g, '');
+    try { if (/%2F|%3A/i.test(t)) t = decodeURIComponent(t); } catch (e) { /* */ }
+    const m = t.match(/https:\/\/script\.google(?:usercontent)?\.com\/[^?#&]*?\/exec/);
+    if (m) return m[0];
+    const id = t.match(/AKfyc[\w-]{20,}/);
+    return id ? 'https://script.google.com/macros/s/' + id[0] + '/exec' : '';
+  },
   async acceptInvite(raw) {
-    const url = String(raw || '').trim();
+    const url = App.normServer(raw);
     // إزالة الرابط من شريط العنوان حتى لا يبقى ظاهراً
     history.replaceState(null, '', location.pathname + location.hash);
-    if (!App.INVITE_RE.test(url)) { await UI.alert('رابط الدعوة غير صحيح أو ناقص. اطلب من رئيس الكنترول إرساله مرة أخرى.', 'رابط الدعوة'); return; }
+    if (!App.INVITE_RE.test(url)) { await UI.modal({ title: 'رابط الدعوة', body: `<p>رابط الدعوة غير صحيح أو ناقص: يجب أن يكون بعد «?server=» رابط تطبيق الويب من Apps Script، يبدأ بـ https://script.google.com/ وينتهي بـ /exec.<br><small dir="ltr" style="word-break:break-all">وصل: ${U.esc(String(raw || '').slice(0, 160)) || '(فارغ)'}</small></p>` }); return; }
     const cur = LS.get('api_url', '');
     if (cur === url) return; // متصل بالخادم نفسه أصلاً
     if (cur && cur !== 'demo' && LS.get('token', '')) {
@@ -132,7 +141,7 @@ const App = {
       <button class="btn ghost block" id="a-demo">تجربة بدون خادم (وضع تجريبي على هذا الجهاز فقط)</button>
       <p class="err" id="a-err"></p>`);
     el.querySelector('#a-go').onclick = async () => {
-      const url = el.querySelector('#a-url').value.trim();
+      const url = App.normServer(el.querySelector('#a-url').value);
       if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { el.querySelector('#a-err').textContent = 'الرابط غير صحيح'; return; }
       LS.set('api_url', url);
       App.boot();
