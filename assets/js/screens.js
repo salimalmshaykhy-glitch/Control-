@@ -234,6 +234,7 @@ Views.screens = el => {
         <ul><li>بالكلمات: ساعتان ونصف، ساعتان وثلث، ساعتان وربع، ساعتان، ساعتان إلا ربع، ساعة ونصف، ساعة وثلث، ساعة وربع، ساعة، ساعة إلا ربع، نصف ساعة، ثلث ساعة، ربع ساعة، عشر دقائق.</li>
         <li>وما عداها بالأرقام متبوعة بكلمة دقيقة: «٢:٢٢ دقيقة» أو «١٤ دقيقة» أو «٧ دقائق».</li>
         <li>من ربع ساعة حتى الصفر يُكتب باللون الأحمر، ثم «انتهى الوقت».</li></ul>
+        <p><b>⏱ إذا كانت ساعة جهاز متقدّمة أو متأخرة:</b> حرّك الفأرة واضغط «تغيير اللجنة أو التاريخ»، وفي أسفل الصفحة «ضبط ساعة الشاشة» اضغط «+ دقيقة» أو «− دقيقة» (أو اكتب الوقت الصحيح واضغط «اعتماد»)، ثم اختر اللجنة. يُحفظ الضبط في ذلك الجهاز فقط. ويمكن الضبط من الرابط أيضاً بإضافة <code dir="ltr">?fix=+2</code> (تقديم دقيقتين) أو <code dir="ltr">?fix=-1:30</code> (تأخير دقيقة ونصف) في آخر رابط الملف بشريط العنوان.</p>
         <p class="muted">يعمل دون إنترنت ودون تسجيل دخول. بعد أي تعديل في الجداول أو اللجان نزّله من جديد واستبدل القديم. اضغط مرتين لملء الشاشة.</p></div></details>
       ${dates.length ? `<div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>اليوم</th><th>الشرائح</th><th>الحالة</th><th></th></tr></thead><tbody>
         ${dates.map(d => { const ds = all.filter(s => s.date === d); const n = ds.filter(s => s.issues.length).length; return `<tr class="${d === Screens.date ? 'sel-row' : ''}">
@@ -298,11 +299,24 @@ body.mv .chg{opacity:.85}
 .pg button{text-align:right;padding:14px 16px;display:grid;gap:3px}
 .pg button:hover,.pg button:focus,.dts button:hover{border-color:#f6c744;outline:0}.pg b{font-size:20px}.pg span{color:#f6c744;font-size:16px}.pg small{color:#aab2c0;font-weight:400;font-size:13px}
 .none{color:#aab2c0;font-weight:400}
+.pick h2 .opt{font-size:13px;color:#aab2c0;font-weight:400}
+.ofs{background:#151820;border:1px solid #2c313c;border-radius:14px;padding:14px 16px;display:grid;gap:10px;max-width:760px}
+.ofs-now{font-size:16px}.ofs-now b{color:#f6c744;font-size:22px;direction:ltr;unicode-bidi:isolate}#ofsTxt{color:#8fd19e;font-size:14px;font-weight:400}
+.ofs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px}
+.ofs button{font:inherit;font-size:15px;background:#1f2229;color:#fff;border:2px solid #3a3f4b;border-radius:12px;padding:8px 14px;cursor:pointer}
+.ofs button:hover{border-color:#f6c744}.ofs button.rst{border-color:#5a3a3a}
+.ofs input{font:inherit;font-size:16px;background:#0b0d12;color:#fff;border:2px solid #3a3f4b;border-radius:10px;padding:6px 10px;direction:ltr}
+.ofs-hint{font-size:13px!important;margin:0!important}.ofs-hint code{unicode-bidi:isolate;background:#0b0d12;color:#f6c744;padding:1px 6px;border-radius:6px}
 </style></head><body>
 <div class="slide" id="slide"></div>
 <button class="chg" id="chg">⇦ تغيير اللجنة أو التاريخ</button>
 <div class="pick" id="pick"><h1>شاشة اللجنة</h1><p>اختر التاريخ ثم لجنة هذه القاعة. يتذكّر الجهاز اللجنة، ويتبدّل اليوم والفترة تلقائياً. (لتغييرها لاحقاً حرّك الفأرة واضغط «تغيير اللجنة أو التاريخ»)</p>
-<h2>١) التاريخ</h2><div class="dts" id="dts"></div><h2>٢) اللجنة</h2><div class="pg" id="pg"></div></div>
+<h2>١) التاريخ</h2><div class="dts" id="dts"></div><h2>٢) اللجنة</h2><div class="pg" id="pg"></div>
+<h2>٣) ضبط ساعة الشاشة <small class="opt">(فقط إذا كانت ساعة هذا الجهاز متقدّمة أو متأخرة)</small></h2>
+<div class="ofs"><div class="ofs-now">الساعة على الشاشة الآن: <b id="ofsClk"></b> <span id="ofsTxt"></span></div>
+<div class="ofs-row"><button data-o="-60">− دقيقة</button><button data-o="-10">− ١٠ ثوانٍ</button><button data-o="10">+ ١٠ ثوانٍ</button><button data-o="60">+ دقيقة</button><button data-o="0" class="rst">إلغاء الضبط</button></div>
+<div class="ofs-row">أو اكتب الوقت الصحيح الآن: <input id="ofsIn" type="time" step="1"> <button id="ofsSet">اعتماد</button></div>
+<p class="ofs-hint">يُحفظ الضبط في هذا الجهاز فقط. ويمكن ضبطه من الرابط أيضاً بإضافة <code dir="ltr">?fix=+2</code> في آخر رابط الملف لتقديم دقيقتين، أو <code dir="ltr">?fix=-1:30</code> لتأخير دقيقة ونصف.</p></div></div>
 <script>
 (function(){
 var D=${D},L=D.list,B=D.B,Z=D.Z;
@@ -311,8 +325,13 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function pc(v,t){return(v/t*100).toFixed(2)+'%'}function fs(pt){return'font-size:'+(pt/720*100).toFixed(2)+'cqw'}
 function box(b,inner,cls,id){return'<div class="box '+(cls||'')+'"'+(id?' id="'+id+'"':'')+' style="left:'+pc(b.x,10)+';top:'+pc(b.y,5.625)+';width:'+pc(b.w,10)+';height:'+pc(b.h,5.625)+'">'+inner+'</div>'}
 var q=new URLSearchParams(location.search),FAKE=q.get('t'),FD=q.get('d'),T0=Date.now();
+/* تقديم/تأخير ساعة الشاشة (بالثواني) لأجهزة ساعتها غير مضبوطة: من الرابط ‎?fix=+2‎ أو ‎?fix=-1:30‎ أو من شاشة الاختيار */
+var KO='ctl_scr_offset',OFS=0;try{OFS=+localStorage.getItem(KO)||0}catch(e){}
+(function(){var f=q.get('fix');if(f==null)return;f=f.replace(/^ /,'+').trim();var m=/^([+-]?)(\\d+)(?::(\\d{1,2}))?$/.exec(f);if(!m)return;
+ OFS=(m[1]==='-'?-1:1)*((+m[2])*60+(+(m[3]||0)));try{localStorage.setItem(KO,OFS)}catch(e){}})();
+function setOfs(v){OFS=Math.max(-43200,Math.min(43200,Math.round(v)));try{localStorage.setItem(KO,OFS)}catch(e){}ofsShow();if(shown)tick()}
 var fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Muscat',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-function now(){var o={};fmt.formatToParts(new Date()).forEach(function(p){o[p.type]=p.value});
+function now(){var o={};fmt.formatToParts(new Date(Date.now()+OFS*1000)).forEach(function(p){o[p.type]=p.value});
  var d=o.year+'-'+o.month+'-'+o.day,s=(+o.hour)*3600+(+o.minute)*60+(+o.second);
  if(FAKE){var f=FAKE.split(':');s=(+f[0])*3600+(+f[1])*60+(+(f[2]||0))+Math.floor((Date.now()-T0)/1000)}  /* ‎?t=08:01&d=2026-12-16‎ للتجربة */
  if(FD)d=FD;return{d:d,s:s}}
@@ -340,12 +359,20 @@ function showPick(){var n=now();selD=selD||(dates.indexOf(n.d)>=0?n.d:(dates.fil
  document.getElementById('dts').innerHTML=dates.map(function(d){var p=d.split('-');return'<button data-d="'+d+'" class="'+(d===selD?'on':'')+'">'+esc(L.filter(function(s){return s.date===d})[0].dayText.split(' ')[0])+' '+ar(p[2]+'/'+p[1])+(d===n.d?'<small>اليوم</small>':'')+'</button>'}).join('')||'<span class="none">لا توجد أيام</span>';
  var seen={},h='';L.filter(function(s){return s.date===selD}).forEach(function(s){if(seen[s.cid])return;seen[s.cid]=1;var all=L.filter(function(x){return x.cid===s.cid&&x.date===selD});
   h+='<button data-c="'+esc(s.cid)+'"><b>'+esc(s.committeeName)+'</b><span>'+all.map(function(x){return esc(x.subject)}).join(' · ')+'</span><small>'+esc(s.grade)+' — '+all.map(function(x){return esc(x.periodName)}).join(' و')+'</small></button>'});
- document.getElementById('pg').innerHTML=h||'<span class="none">لا توجد لجان في هذا اليوم</span>';document.getElementById('pick').className='pick on'}
+ document.getElementById('pg').innerHTML=h||'<span class="none">لا توجد لجان في هذا اليوم</span>';document.getElementById('pick').className='pick on';ofsShow()}
 document.getElementById('dts').onclick=function(e){var b=e.target.closest('[data-d]');if(b){selD=b.getAttribute('data-d');showPick()}};
 document.getElementById('pg').onclick=function(e){var b=e.target.closest('[data-c]');if(!b)return;cur=b.getAttribute('data-c');var n=now();pinD=selD===n.d?null:selD;
  try{localStorage.setItem(KC,cur);if(pinD)sessionStorage.setItem(KD,pinD);else sessionStorage.removeItem(KD)}catch(x){}
  document.getElementById('pick').className='pick';shown=null;tick();if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})};
 document.getElementById('chg').onclick=function(){selD=null;showPick()};
+function hms(s){s=((s%86400)+86400)%86400;var h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return ar((h%12||12)+':'+('0'+m).slice(-2)+':'+('0'+x).slice(-2))+' '+(h<12?'ص':'م')}
+function ofsShow(){var n=now(),a=Math.abs(OFS),cnt=function(n,one,two,few){return n===1?one:n===2?two:ar(n)+' '+(n<=10?few:one)},mm=Math.floor(a/60),ss=a%60,
+  t=mm?cnt(mm,'دقيقة','دقيقتان','دقائق')+(ss?' و'+cnt(ss,'ثانية','ثانيتان','ثوانٍ'):''):cnt(ss,'ثانية','ثانيتان','ثوانٍ');
+ document.getElementById('ofsClk').textContent=hms(n.s);document.getElementById('ofsTxt').textContent=OFS?('(مضبوطة: '+(OFS>0?'تقديم ':'تأخير ')+t+' عن ساعة الجهاز)'):'(ساعة الجهاز دون ضبط)'}
+document.querySelector('.ofs').onclick=function(e){var b=e.target.closest('[data-o]');if(!b)return;var v=+b.getAttribute('data-o');setOfs(v?OFS+v:0)};
+document.getElementById('ofsSet').onclick=function(){var v=document.getElementById('ofsIn').value;if(!v)return;var p=v.split(':'),want=(+p[0])*3600+(+p[1])*60+(+(p[2]||0));
+ var o0=OFS;OFS=0;var dev=now().s;var d=want-dev;if(d>43200)d-=86400;if(d<-43200)d+=86400;setOfs(d);if(!isFinite(d))setOfs(o0)};
+setInterval(function(){if(document.getElementById('pick').className.indexOf('on')>=0)ofsShow()},1000);
 var mvT;document.addEventListener('mousemove',function(){document.body.classList.add('mv');clearTimeout(mvT);mvT=setTimeout(function(){document.body.classList.remove('mv')},2500)});
 document.addEventListener('dblclick',function(){if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})});
 /* تصغير النص فقط إن لم يتسع في مربعه */
