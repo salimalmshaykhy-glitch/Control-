@@ -6,7 +6,7 @@ const STATUS = [['none', 'لم يبدأ'], ['progress', 'جارٍ'], ['done', '�
 
 /** آخر يوم تصحيح لامتحان */
 function correctionLastDay(x) {
-  let d = x.date, left = Number(x.correctionDays) || 0, last = null, guard = 0;
+  let d = Model.corrStart(x), left = Number(x.correctionDays) || 0, last = null, guard = 0;
   while (left > 0 && guard++ < 200) { if (!U.isWeekend(d)) { last = d; left--; } d = U.addDays(d, 1); }
   return last;
 }

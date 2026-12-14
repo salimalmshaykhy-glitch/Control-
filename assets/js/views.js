@@ -859,7 +859,9 @@ Views.exams = el => {
         <td><select class="w-obs ${Number(x.observers) ? 'obs-ex' : ''}" data-type="number" data-path="exams#${x.id}.observers" data-label="عدد مراقبي امتحان ${val(x.subject)}">
           <option value="" ${!Number(x.observers) ? 'selected' : ''}>حسب اللجنة</option>
           ${[1, 2, 3].map(n => `<option value="${n}" ${Number(x.observers) === n ? 'selected' : ''}>${n === 1 ? 'مراقب واحد' : n === 2 ? 'مراقبان' : '٣ مراقبين'}</option>`).join('')}</select></td>
-        <td><input type="number" min="0" max="30" class="w-num" data-type="number" data-path="exams#${x.id}.correctionDays" data-label="أيام تصحيح ${val(x.subject)}" value="${val(x.correctionDays)}"></td>
+        <td class="corr-cell"><input type="number" min="0" max="30" class="w-num" data-type="number" data-path="exams#${x.id}.correctionDays" data-label="أيام تصحيح ${val(x.subject)}" value="${val(x.correctionDays)}">
+          <select class="w-corr ${Number(x.corrNext) ? 'nx' : ''}" data-type="number" data-path="exams#${x.id}.corrNext" data-label="بداية تصحيح ${val(x.subject)}" title="هل يُحسب يوم الامتحان من أيام التصحيح؟">
+            <option value="0" ${Number(x.corrNext) ? '' : 'selected'}>تشمل يوم الامتحان</option><option value="1" ${Number(x.corrNext) ? 'selected' : ''}>تبدأ بعد الامتحان</option></select></td>
         <td>${w.map(m => `<span class="badge warn">${m}</span>`).join(' ')}
           ${(same => same.length > 1 ? `<div class="split-line">${C.committeesOfExam(x).length ? `<span class="tag split">لجان ${C.committeesOfExam(x).map(c => U.arNum(c.num)).join('، ')}</span>` : ''}
             <button class="btn sm ${w.includes('مكرر في نفس الفترة') ? 'primary' : ''}" data-act="split" data-d="${x.date}" data-p="${x.period}">⇄ ${C.committeesOfExam(x).length ? 'تعديل التوزيع على اللجان' : 'توزيع على لجان مختلفة'}</button></div>` : '')(rows.filter(y => y.date === x.date && y.period === x.period))}</td>

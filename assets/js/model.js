@@ -46,6 +46,8 @@ const Model = {
     const k = Object.keys(p.links || {}).find(x => U.matchKey(x) === U.matchKey(subject));
     return k ? p.links[k] : (p.grades || []);
   },
+  /** أول يوم تصحيح: يوم الامتحان نفسه، أو اليوم التالي إن اختير «يبدأ بعد الامتحان» */
+  corrStart(x) { return Number(x.corrNext) ? U.addDays(x.date, 1) : x.date; },
   /** هل يدرّس المعلم هذه المادة لهذا الصف؟ */
   teaches(p, subject, grade) {
     if (!p || !(p.subjects || []).some(x => U.matchKey(x) === U.matchKey(subject))) return false;
@@ -78,7 +80,7 @@ const Model = {
     const oldTimes = {};
     (out.settings.periods || []).forEach(p => { if (p.start || p.end) oldTimes[Number(p.id)] = { start: p.start || '', end: p.end || '' }; delete p.start; delete p.end; });
     out.exams.forEach(x => {
-      x.period = Number(x.period) || 1; x.correctionDays = Number(x.correctionDays) || 0;
+      x.period = Number(x.period) || 1; x.correctionDays = Number(x.correctionDays) || 0; x.corrNext = Number(x.corrNext) ? 1 : 0;
       const o = oldTimes[x.period];
       if (o && !x.start && !x.end && !x.duration) { x.start = o.start; x.end = o.end; }
     });
@@ -151,7 +153,7 @@ const Model = {
       if (p.role === 'teacher') {
         st.exams.forEach(x => {
           if (!U.isDate(x.date) || !Model.teaches(p, x.subject, x.grade)) return;
-          let d = x.date, left = Number(x.correctionDays) || 0, guard = 0;
+          let d = Model.corrStart(x), left = Number(x.correctionDays) || 0, guard = 0;
           while (left > 0 && guard++ < 200) {
             if (!U.isWeekend(d)) {
               if (x.correctionEndedOn && d > x.correctionEndedOn) break;
