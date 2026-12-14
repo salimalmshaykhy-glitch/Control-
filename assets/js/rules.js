@@ -68,6 +68,7 @@ const Rules = {
     out.seconds = Math.min(60, Math.max(1, Number(out.seconds) || 2));
     out.statSeconds = Math.min(120, Math.max(2, Number(out.statSeconds) || 8));
     if (out.statsPos !== 'before') out.statsPos = 'after';
+    delete out.snap; // كانت لرابط العرض المباشر (أُلغي)
     return out;
   },
 
@@ -334,12 +335,10 @@ Views.rules = el => {
         <button class="btn primary" data-act="play">▶ تشغيل بملء الشاشة</button>
         <button class="btn" data-act="dl">⬇ تنزيل ملف العرض للشاشة</button>
       </div>
-      ${Rules.link.html()}
       <details class="help-box"><summary>💡 كيف أشغّلها على شاشة غرفة التصحيح دون أن يظهر الموقع؟</summary>
-        <ol><li><b>بالرابط المباشر (الأفضل):</b> أنشئ «رابط العرض» وافتحه بمتصفح Chrome على حاسوب الشاشة. لا يحتاج تسجيل دخول، ولا يصل إلا إلى العبارات الظاهرة، ويتحدّث تلقائياً كل دقيقة.</li>
-        <li><b>أو بالملف:</b> اضغط «تنزيل ملف العرض للشاشة» وانقله للحاسوب وافتحه بـ Chrome (يعمل دون إنترنت، لكن يلزم تنزيله من جديد بعد كل تعديل).</li>
-        <li>اضغط مرتين على الشاشة (أو مفتاح F) لملء الشاشة. لمس الشاشة لا يفعل إلا الانتقال للعبارة التالية.</li>
-        <li>إن تسرّب الرابط أو أردت إيقافه: «إلغاء الرابط» أو «رابط جديد» يوقفه فوراً.</li></ol></details>
+        <ol><li>اضغط «تنزيل ملف العرض للشاشة» كل يوم (أو بعد أي تعديل) حتى تظهر الإحصاءات محدّثة.</li>
+        <li>انقل الملف إلى حاسوب الشاشة (فلاش أو بريد) وافتحه بمتصفح Chrome — يعمل دون إنترنت ودون تسجيل دخول.</li>
+        <li>اضغط مرتين على الشاشة (أو مفتاح F) لملء الشاشة. لمس الشاشة لا يفعل إلا الانتقال للعبارة التالية.</li></ol></details>
     </div>
   </div>
 
@@ -423,7 +422,7 @@ Views.rules = el => {
     if (i < 0 || j < 0 || j >= a.length) return false;
     [a[i], a[j]] = [a[j], a[i]];
   });
-  onAct(el, Object.assign({}, Rules.link.acts, {
+  onAct(el, Object.assign({}, {
     ssecs: d => App.mutate('مدة كل إحصائية', st => { if (st.rulesShow.statSeconds === Number(d.s)) return false; st.rulesShow.statSeconds = Number(d.s); }),
     sup: d => smove(d.id, -1),
     sdown: d => smove(d.id, 1),
@@ -469,101 +468,4 @@ Views.rules = el => {
       App.mutate('استعادة العبارات المقترحة', st => { st.rulesShow.rules = Rules.defaults().rules; });
     },
   }));
-};
-
-/* ======================= وضع العرض فقط (رابط شاشة غرفة التصحيح) ======================= */
-/* ‎?display=المفتاح&server=رابط-الخادم‎ — لا تسجيل دخول، ولا يُحمَّل أي جزء من الموقع، ويُجلب من الخادم عبارات الشاشة فقط */
-const Display = {
-  rev: null,
-  async fetch(server, key) {
-    if (server === 'demo') return Mock.handle({ action: 'display', key });
-    const r = await fetch(server, { method: 'POST', body: JSON.stringify({ action: 'display', key }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
-    return r.json();
-  },
-  msg(text) {
-    document.body.innerHTML = `<div class="dsp-msg"><div class="logo-dot">ك</div><p>${U.esc(text)}</p></div>`;
-  },
-  show(cfg) {
-    let fr = document.getElementById('dsp');
-    if (!fr) { document.body.innerHTML = '<iframe id="dsp" title="شاشة قواعد التصحيح"></iframe>'; fr = document.getElementById('dsp'); }
-    Display.day = U.today();
-    const c = Rules.normalize(Object.assign({}, cfg, { papersAdded: true })); // ما يرسله الخادم هو القائمة النهائية
-    fr.srcdoc = Rules.doc(c, cfg.snap || null);
-  },
-  async tick(server, key) {
-    try {
-      const res = await Display.fetch(server, key);
-      if (res && res.ok) {
-        if (res.rev !== Display.rev || Display.day !== U.today()) { Display.rev = res.rev; Display.show(res.rules); LS.set('display_cache', { key, rev: res.rev, rules: res.rules }); }
-      } else if (res && res.display === false) {
-        Display.rev = null; LS.del('display_cache');
-        Display.msg((res.error || 'رابط العرض غير صالح') + ' — اطلب رابطاً جديداً من رئيس الكنترول.');
-      } else if (res && /غير معروف/.test(res.error || '') && Display.rev == null) {
-        Display.msg('الخادم لا يدعم شاشة العرض بعد — يلزم تحديث السكربت ونشر إصدار جديد.');
-      }
-    } catch (e) {
-      if (Display.rev == null) Display.msg('جارٍ الاتصال بالخادم… سيُعاد المحاولة تلقائياً.');
-    }
-  },
-  run(server, key) {
-    document.title = 'شاشة قواعد التصحيح';
-    document.body.className = 'dsp-mode';
-    if (!(server === 'demo' || App.INVITE_RE.test(server)) || !key) return Display.msg('رابط العرض ناقص أو غير صحيح.');
-    const c = LS.get('display_cache', null);
-    if (c && c.key === key) { Display.rev = c.rev; Display.show(c.rules); } // عرض آخر نسخة فوراً حتى دون إنترنت
-    Display.tick(server, key);
-    setInterval(() => Display.tick(server, key), 60000); // تحديث كل دقيقة
-    const wake = () => { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); };
-    wake(); document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
-  },
-};
-
-/** بطاقة رابط العرض في صفحة القواعد */
-Rules.link = {
-  key: undefined, err: '',
-  url(key) { return location.origin + location.pathname + '?display=' + encodeURIComponent(key) + '&server=' + encodeURIComponent(Api.url); },
-  async load(force) {
-    if (Rules.link.key !== undefined && !force) return;
-    try {
-      const r = await Api.call('displayInfo');
-      if (r.ok) { Rules.link.key = r.key || ''; Rules.link.err = ''; }
-      else {
-        Rules.link.key = null; Rules.link.err = /غير معروف/.test(r.error || '') ? 'old' : (r.error || 'تعذّر');
-        if (Rules.link.err === 'old') { try { const v = await Api.call('ping'); Rules.link.ver = (v && v.version) || ''; } catch (e) { Rules.link.ver = ''; } }
-      }
-    } catch (e) { Rules.link.key = null; Rules.link.err = 'net'; }
-    if (App.view === 'rules') App.render();
-  },
-  html() {
-    const L = Rules.link;
-    if (L.key === undefined) { L.load(); return '<div class="rs-link"><b>🔗 رابط العرض المباشر</b><p>جارٍ التحقق…</p></div>'; }
-    if (L.err === 'old') return `<div class="rs-link warn"><b>🔗 رابط العرض المباشر</b><p>يحتاج تحديث سكربت Google ونشر إصدار جديد ليعمل.</p>
-      <p class="small">إصدار السكربت الذي يصل إليه الموقع الآن: <span class="rs-ver">${val(L.ver || 'غير معروف')}</span> — المطلوب <span class="rs-ver">1.2.0</span> أو أحدث.
-      إذا لصقت السكربت ولا يزال الرقم قديماً فالنشر لم يُحدَّث: «نشر ← إدارة عمليات النشر ← ✏️ تعديل ← الإصدار: إصدار جديد ← نشر» (وليس «نشر جديد»).</p>
-      <p class="small">رابط الخادم في هذا الجهاز ينتهي بـ: <code dir="ltr">…${val(String(Api.url || '').replace(/\/exec.*$/, '').slice(-10))}/exec</code> — يجب أن يطابق رابط النشر في Apps Script.</p>
-      <div class="row-btns"><button class="btn sm" data-act="lnkRetry">🔄 إعادة الفحص</button>
-        <a class="btn sm" target="_blank" rel="noopener" href="${val(Api.url)}">🔎 فتح رابط الخادم الذي يستخدمه الموقع</a></div>
-      <input dir="ltr" readonly value="${val(Api.url)}" onclick="this.select()" title="رابط الخادم المحفوظ في هذا الجهاز"></div>`;
-    if (L.err) return `<div class="rs-link warn"><b>🔗 رابط العرض المباشر</b><p>تعذّر الاتصال بالخادم.</p><button class="btn sm" data-act="lnkRetry">إعادة المحاولة</button></div>`;
-    if (!L.key) return `<div class="rs-link"><b>🔗 رابط العرض المباشر</b><p>رابط تفتحه على حاسوب الشاشة فيعرض العبارات فقط، ويتحدّث تلقائياً كل دقيقة بعد أي تعديل هنا.</p>
-      <button class="btn primary sm" data-act="lnkNew">إنشاء رابط العرض</button></div>`;
-    return `<div class="rs-link on"><b>🔗 رابط العرض المباشر <span class="badge ok">مفعّل</span></b>
-      <input dir="ltr" readonly value="${val(L.url(L.key))}" onclick="this.select()">
-      <div class="row-btns"><button class="btn sm primary" data-act="lnkCopy">نسخ الرابط</button><a class="btn sm" target="_blank" rel="noopener" href="${val(L.url(L.key))}">فتح</a>
-        <button class="btn sm" data-act="lnkNew">رابط جديد</button><button class="btn sm danger" data-act="lnkOff">إلغاء الرابط</button></div></div>`;
-  },
-  acts: {
-    lnkRetry: () => Rules.link.load(true),
-    lnkCopy: () => { const u = Rules.link.url(Rules.link.key); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => UI.toast('تم نسخ رابط العرض', 'ok'), () => UI.alert(u, 'رابط العرض')); },
-    lnkNew: async () => {
-      if (Rules.link.key && !(await UI.confirm('سيتوقف الرابط الحالي عن العمل على أي شاشة مفتوح عليها. هل تريد إنشاء رابط جديد؟', 'رابط عرض جديد', 'إنشاء'))) return;
-      try { const r = await Api.call('displayKey'); if (!r.ok) throw new Error(r.error); Rules.link.key = r.key; App.render(); UI.toast('تم إنشاء رابط العرض', 'ok'); }
-      catch (e) { UI.alert('تعذّر إنشاء الرابط: ' + (e.message || 'خطأ في الاتصال')); }
-    },
-    lnkOff: async () => {
-      if (!(await UI.confirm('سيتوقف رابط العرض فوراً على كل الشاشات. هل تريد الإلغاء؟', 'إلغاء رابط العرض', 'إلغاء الرابط', true))) return;
-      try { const r = await Api.call('displayRevoke'); if (!r.ok) throw new Error(r.error); Rules.link.key = ''; App.render(); UI.toast('تم إلغاء رابط العرض', 'ok'); }
-      catch (e) { UI.alert('تعذّر الإلغاء: ' + (e.message || 'خطأ في الاتصال')); }
-    },
-  },
 };

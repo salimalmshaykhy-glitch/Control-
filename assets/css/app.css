@@ -1363,18 +1363,6 @@ input:disabled { background: #f6f7fb; color: #aab; }
   .rs-ord { order: 5; width: auto; }
 }
 .rs-side .help-box summary { padding: 2px 0; color: #fff; }
-.rs-link { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); border-radius: 14px; padding: 10px 12px; display: grid; gap: 8px; }
-.rs-link b { display: flex; align-items: center; gap: 8px; }
-.rs-link p { margin: 0; font-size: 14px; color: #c9d6f5; }
-.rs-link.on { border-color: rgba(34,197,94,.5); background: rgba(34,197,94,.12); }
-.rs-link.warn { border-color: rgba(245,158,11,.5); background: rgba(245,158,11,.12); }
-.rs-link input { width: 100%; font-size: 12px; background: rgba(0,0,0,.25); color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; padding: 6px 8px; }
-.rs-link .row-btns { margin: 0; }
-.rs-link .btn.sm:not(.primary):not(.danger) { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.2); }
-body.dsp-mode { margin: 0; background: #0a1230; overflow: hidden; }
-body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
-.dsp-msg { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #0a1230; color: #dbe4fb; font-size: 24px; text-align: center; padding: 30px; }
-.dsp-msg .logo-dot { width: 72px; height: 72px; font-size: 36px; }
 .rs-sopt { display: grid; grid-template-columns: 1fr 220px; gap: 12px; align-items: end; margin-bottom: 6px; }
 .rs-th { display: flex; gap: 8px; align-items: center; }
 .rs-th .rs-ttl { flex: 1; min-width: 0; }
@@ -1418,4 +1406,3 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 .corr-cell .w-num { width: 64px; }
 .w-corr { font-size: 12px; padding: 4px 6px; margin-inline-start: 4px; width: auto; max-width: 140px; border-radius: 8px; }
 .w-corr.nx { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; font-weight: 700; }
-.rs-ver { display: inline-block; direction: ltr; font-weight: 800; background: rgba(255,255,255,.12); padding: 0 6px; border-radius: 6px; }
