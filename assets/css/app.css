@@ -1418,3 +1418,4 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 .corr-cell .w-num { width: 64px; }
 .w-corr { font-size: 12px; padding: 4px 6px; margin-inline-start: 4px; width: auto; max-width: 140px; border-radius: 8px; }
 .w-corr.nx { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; font-weight: 700; }
+.rs-ver { display: inline-block; direction: ltr; font-weight: 800; background: rgba(255,255,255,.12); padding: 0 6px; border-radius: 6px; }

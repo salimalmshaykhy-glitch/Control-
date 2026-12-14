@@ -527,14 +527,21 @@ Rules.link = {
     try {
       const r = await Api.call('displayInfo');
       if (r.ok) { Rules.link.key = r.key || ''; Rules.link.err = ''; }
-      else { Rules.link.key = null; Rules.link.err = /غير معروف/.test(r.error || '') ? 'old' : (r.error || 'تعذّر'); }
+      else {
+        Rules.link.key = null; Rules.link.err = /غير معروف/.test(r.error || '') ? 'old' : (r.error || 'تعذّر');
+        if (Rules.link.err === 'old') { try { const v = await Api.call('ping'); Rules.link.ver = (v && v.version) || ''; } catch (e) { Rules.link.ver = ''; } }
+      }
     } catch (e) { Rules.link.key = null; Rules.link.err = 'net'; }
     if (App.view === 'rules') App.render();
   },
   html() {
     const L = Rules.link;
     if (L.key === undefined) { L.load(); return '<div class="rs-link"><b>🔗 رابط العرض المباشر</b><p>جارٍ التحقق…</p></div>'; }
-    if (L.err === 'old') return `<div class="rs-link warn"><b>🔗 رابط العرض المباشر</b><p>يحتاج تحديث سكربت Google ونشر إصدار جديد ليعمل.</p></div>`;
+    if (L.err === 'old') return `<div class="rs-link warn"><b>🔗 رابط العرض المباشر</b><p>يحتاج تحديث سكربت Google ونشر إصدار جديد ليعمل.</p>
+      <p class="small">إصدار السكربت الذي يصل إليه الموقع الآن: <span class="rs-ver">${val(L.ver || 'غير معروف')}</span> — المطلوب <span class="rs-ver">1.2.0</span> أو أحدث.
+      إذا لصقت السكربت ولا يزال الرقم قديماً فالنشر لم يُحدَّث: «نشر ← إدارة عمليات النشر ← ✏️ تعديل ← الإصدار: إصدار جديد ← نشر» (وليس «نشر جديد»).</p>
+      <p class="small">رابط الخادم في هذا الجهاز ينتهي بـ: <code dir="ltr">…${val(String(Api.url || '').replace(/\/exec.*$/, '').slice(-10))}/exec</code> — يجب أن يطابق رابط النشر في Apps Script.</p>
+      <button class="btn sm" data-act="lnkRetry">🔄 إعادة الفحص</button></div>`;
     if (L.err) return `<div class="rs-link warn"><b>🔗 رابط العرض المباشر</b><p>تعذّر الاتصال بالخادم.</p><button class="btn sm" data-act="lnkRetry">إعادة المحاولة</button></div>`;
     if (!L.key) return `<div class="rs-link"><b>🔗 رابط العرض المباشر</b><p>رابط تفتحه على حاسوب الشاشة فيعرض العبارات فقط، ويتحدّث تلقائياً كل دقيقة بعد أي تعديل هنا.</p>
       <button class="btn primary sm" data-act="lnkNew">إنشاء رابط العرض</button></div>`;
