@@ -50,7 +50,7 @@ const App = {
   /* ---------------- الإقلاع ---------------- */
   async init() {
     const qs = new URLSearchParams(location.search);
-    if (qs.get('screen') === 'rules') return RulesScreen.run(qs.get('server') || '');
+    if (qs.get('screen') === 'rules') return RulesScreen.run(qs.get('server') || '', qs.get('k') || '');
     if (qs.has('demo')) LS.set('api_url', 'demo');
     if (qs.has('reset-server')) { LS.del('api_url'); }
     if (qs.has('server')) await App.acceptInvite(qs.get('server'));

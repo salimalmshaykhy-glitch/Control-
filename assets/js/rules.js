@@ -513,7 +513,7 @@ const RulesScreen = {
     const cache = LS.get(RulesScreen.K.cache, null);
     try {
       const res = await RulesScreen.call('getState', { rev: RulesScreen.rev == null ? -1 : RulesScreen.rev });
-      if (res && res.auth === false) { LS.del(RulesScreen.K.token); return RulesScreen.login('انتهت الجلسة (ربما سُجّل الخروج من كل الأجهزة). سجّل الدخول مرة أخرى.'); }
+      if (res && res.auth === false) { LS.del(RulesScreen.K.token); LS.del(RulesScreen.K.cache); return RulesScreen.login('توقف هذا الرابط لأن الجهاز الذي نُسخ منه سجّل الخروج. انسخ الرابط من جديد من صفحة «شاشة قواعد التصحيح» في الموقع وافتحه هنا.'); }
       if (res && res.ok) {
         if (res.state) { LS.set(RulesScreen.K.cache, { rev: res.rev, state: res.state }); RulesScreen.rev = res.rev; RulesScreen.show(res.state); }
         else if (RulesScreen.day !== U.today() && cache) RulesScreen.show(cache.state); // يوم جديد: تُعاد الإحصاءات والمواعيد
@@ -522,12 +522,18 @@ const RulesScreen = {
       if (RulesScreen.rev == null && !cache) RulesScreen.msg('<p>جارٍ الاتصال بالخادم… سيُعاد المحاولة تلقائياً كل دقيقة.</p>');
     }
   },
-  run(server) {
+  run(server, k) {
     document.title = 'شاشة قواعد التصحيح';
     document.body.className = 'dsp-mode';
     RulesScreen.server = server === 'demo' ? 'demo' : App.normServer(server);
     if (!(RulesScreen.server === 'demo' || App.INVITE_RE.test(RulesScreen.server))) return RulesScreen.msg('<p>رابط الشاشة ناقص أو غير صحيح — انسخه من جديد من صفحة «شاشة قواعد التصحيح» في الموقع.</p>');
     if (LS.get('scr_server', '') !== RulesScreen.server) { LS.del(RulesScreen.K.token); LS.del(RulesScreen.K.cache); LS.set('scr_server', RulesScreen.server); }
+    // الرابط يحمل مفتاح الدخول: تفتح الشاشة مباشرة دون بريد أو كلمة مرور، ثم يُخفى المفتاح من شريط العنوان
+    if (k) {
+      if (LS.get(RulesScreen.K.token, '') !== k) { LS.set(RulesScreen.K.token, k); LS.del(RulesScreen.K.cache); }
+      RulesScreen.fromLink = true;
+      history.replaceState(null, '', location.pathname + '?screen=rules&server=' + (RulesScreen.server === 'demo' ? 'demo' : encodeURIComponent(RulesScreen.server)));
+    }
     const c = LS.get(RulesScreen.K.cache, null);
     if (c && LS.get(RulesScreen.K.token, '')) { RulesScreen.rev = c.rev; RulesScreen.show(c.state); } // آخر نسخة فوراً حتى دون إنترنت
     RulesScreen.tick();
@@ -537,11 +543,12 @@ const RulesScreen = {
     const wake = () => { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); };
     wake(); document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   },
-  url() { return location.origin + location.pathname + '?screen=rules&server=' + (Api.url === 'demo' ? 'demo' : encodeURIComponent(Api.url)); },
+  url() { return location.origin + location.pathname + '?screen=rules&server=' + (Api.url === 'demo' ? 'demo' : encodeURIComponent(Api.url)) + '&k=' + encodeURIComponent(Api.token || ''); },
   card() {
     const u = RulesScreen.url();
     return `<div class="rs-link on"><b>🔗 رابط شاشة غرفة التصحيح</b>
-      <p>افتحه بمتصفح Chrome على حاسوب الشاشة، وسجّل الدخول مرة واحدة فقط. بعدها تُعرض الشاشة وحدها (دون الموقع) وتتحدّث تلقائياً كل دقيقة بعد أي حفظ هنا، ولا تحتاج تنزيل ملف كل يوم.</p>
+      <p>انسخه وافتحه على حاسوب الشاشة بأي متصفح، فتظهر الشاشة <strong>مباشرة دون بريد ولا كلمة مرور</strong>، وتتحدّث تلقائياً كل دقيقة بعد أي حفظ هنا.</p>
+      <p class="small">⚠ لا ترسله لغير حاسوب الشاشة. وإذا سجّلت الخروج من هذا الجهاز يتوقف الرابط، فانسخه من جديد.</p>
       <input dir="ltr" readonly value="${U.esc(u)}" onclick="this.select()">
       <div class="row-btns"><button class="btn sm primary" data-act="scrCopy">نسخ الرابط</button><a class="btn sm" target="_blank" rel="noopener" href="${U.esc(u)}">فتح</a></div></div>`;
   },
