@@ -184,7 +184,7 @@ const Rules = {
     const e = U.esc, list = Rules.slides(cfg, data), total = list.filter(s => s.kind === 'rule').length;
     const slides = list.map(s => s.kind === 'stat' ? `<div class="slide t-${e(s.tone)} k-stat" data-n="0" data-s="${s.sec}">
       <div class="sh"><div class="ic">${e(s.icon || '')}</div><h3>${e(s.title || '')}</h3>${s.sub ? `<span class="pg">${e(s.sub)}</span>` : ''}</div>
-      <div class="sb">${Rules.statBody(s.x, data, s.page)}</div></div>` : `<div class="slide t-${e(s.tone)} k-${s.kind}" data-n="${s.n || 0}" data-s="${s.sec}">
+      <div class="sb"><div class="sbi">${Rules.statBody(s.x, data, s.page)}</div></div></div>` : `<div class="slide t-${e(s.tone)} k-${s.kind}" data-n="${s.n || 0}" data-s="${s.sec}">
       <div class="ic">${e(s.icon || '')}</div>
       ${s.kind === 'rule' && cfg.showNum ? `<div class="num">القاعدة ${s.n} من ${s.of}</div>` : ''}
       <h2>${e(s.title || '')}</h2>${cfg.showText && s.text ? `<p>${e(s.text)}</p>` : ''}</div>`).join('');
@@ -220,6 +220,7 @@ body{position:relative;font-family:Tajawal,Tahoma,Arial,sans-serif;color:#e8eefc
 .sh{display:flex;align-items:center;gap:1em}.sh .ic{font-size:2.6em;margin:0;border-radius:.42em}.sh h3{font-size:3.2em;font-weight:800}
 .pg{font-size:1.4em;font-weight:800;color:var(--c3);background:rgba(255,255,255,.08);border-radius:99px;padding:.2em .8em;direction:ltr}
 .sb{width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.sbi{width:100%;display:flex;justify-content:center;transform-origin:center center}
 .s-none{font-size:3em;color:#9fb2e0;font-weight:700}
 .rings{display:grid;grid-template-columns:repeat(4,1fr);gap:3em;width:100%}
 .ring{position:relative;display:grid;justify-items:center;gap:.3em}.ring svg{width:15em;height:15em;transform:rotate(-90deg)}
@@ -283,6 +284,10 @@ function frame(){
  bg.style.transform='translate('+Math.sin(t/4)*3+'%,'+Math.cos(t/5)*3+'%)';
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
+/* تصغير محتوى الإحصائية تلقائياً حتى لا يتداخل مع العنوان أو الشريط السفلي */
+function fitStats(){[].forEach.call(document.querySelectorAll('.sb'),function(sb){var i=sb.firstElementChild;if(!i)return;i.style.transform='';
+ var r=Math.min(1,(sb.clientHeight-4)/Math.max(1,i.scrollHeight),sb.clientWidth/Math.max(1,i.scrollWidth));if(r<1)i.style.transform='scale('+r.toFixed(3)+')'})}
+fitStats();window.addEventListener('resize',fitStats);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitStats);setTimeout(fitStats,1500);
 /* اللمس أو النقر: الانتقال للعبارة التالية فقط */
 document.addEventListener('click',function(){if(!N)return;var t=Math.max(0,(performance.now()-t0)/1000+off),tt=t%cyc,k=at(tt);off+=ST[k]+DU[k]-tt});
 document.addEventListener('dblclick',function(){if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})});
