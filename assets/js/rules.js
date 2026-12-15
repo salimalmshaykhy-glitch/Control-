@@ -450,7 +450,7 @@ Views.rules = el => {
         <div class="row-btns"><label class="btn">رفع شعار للشاشة<input type="file" accept="image/*" id="rs-logo-in" hidden></label>
           ${st.header && st.header.logo ? '<button class="btn ghost" data-act="logoHdr">استخدام شعار الترويسة</button>' : ''}
           ${cfg.logo ? '<button class="btn ghost" style="color:#b91c1c" data-act="logoDel">🗑 حذف الشعار</button>' : ''}</div>
-        <p class="muted small">${cfg.logoSlide ? 'يظهر الشعار كاملاً في منتصف الشاشة في أول شريحة' : 'يظهر الشعار كبيراً في عبارتي البداية والختام'}، وصغيراً في الشريط العلوي${cfg.watermark ? '، وخفيفاً جداً في خلفية كل الشرائح' : ''}. الصورة تظهر كاملة دون قص.</p>
+        <p class="muted small">${cfg.logoSlide ? 'يظهر الشعار كاملاً في منتصف الشاشة في أول شريحة' : 'يظهر الشعار كبيراً في عبارتي البداية والختام'}، وصغيراً في الشريط العلوي${cfg.watermark ? '، وخفيفاً جداً في خلفية كل الشرائح' : ''}. الصورة تظهر كاملة دون قص. ويُطبَّق هذا كله أيضاً على «شاشة العرض» الخاصة بالكنترول.</p>
         <div class="rs-themes">
           <button class="rs-theme dk ${cfg.theme !== 'light' ? 'on' : ''}" data-act="theme" data-v="dark"><i></i>داكن أزرق</button>
           <button class="rs-theme lt ${cfg.theme === 'light' ? 'on' : ''}" data-act="theme" data-v="light"><i></i>فاتح عنابي (يناسب شعار المعهد)</button>

@@ -391,14 +391,17 @@ const Slideshow = {
     const done = C.examDates.filter(d => d < today || (st.days[d] && st.days[d].locked)).length;
     const total = C.examDates.length;
     const active = C.slotsOn(today).reduce((n, sl) => n + C.activeCommittees(sl.date, sl.period).length, 0);
-    return [
-      `<h2>نسبة التصحيح</h2>${UI.ring(S.correction, 320, null, 'var(--c1)', U.pct(S.cnt.correction.progress, S.n))}<p>${S.items.filter(i => i.stages.correction === 'done').length} من ${S.n} مادة</p>`,
-      `<h2>نسبة التدقيق</h2>${UI.ring(S.audit, 320, null, 'var(--c2)', U.pct(S.cnt.audit.progress, S.n))}<p>${S.items.filter(i => i.stages.audit === 'done').length} من ${S.n} مادة</p>`,
-      `<h2>نسبة الرصد</h2>${UI.ring(S.record, 320, null, 'var(--c3)', U.pct(S.cnt.record.progress, S.n))}<p>${S.items.filter(i => i.stages.record === 'done').length} من ${S.n} مادة</p>`,
+    // الشعار والمظهر والمراحل الظاهرة: نفس إعدادات «شاشة قواعد التصحيح»
+    const R = st.rulesShow || {};
+    const logo = R.logo || '';
+    return [].concat(logo && R.logoSlide !== false ? [`<img class="ss-logo" src="${logo}" alt="">`] : [], [
+      `<h2>نسبة التصحيح</h2>${UI.ring(S.correction, 320, null, 'var(--c1)', U.pct(S.cnt.correction.progress, S.n))}<p>${S.items.filter(i => i.stages.correction === 'done').length} من ${S.n} مادة</p>`],
+      R.showAudit === false ? [] : [`<h2>نسبة التدقيق</h2>${UI.ring(S.audit, 320, null, 'var(--c2)', U.pct(S.cnt.audit.progress, S.n))}<p>${S.items.filter(i => i.stages.audit === 'done').length} من ${S.n} مادة</p>`],
+      R.showRecord === false ? [] : [`<h2>نسبة الرصد</h2>${UI.ring(S.record, 320, null, 'var(--c3)', U.pct(S.cnt.record.progress, S.n))}<p>${S.items.filter(i => i.stages.record === 'done').length} من ${S.n} مادة</p>`], [
       `<h2>تقدم أيام الامتحانات</h2>${UI.ring(U.pct(done, total), 260, done + '/' + total, 'var(--c4)')}
         <div class="day-dots">${C.examDates.map(d => `<span class="${d < today || (st.days[d] && st.days[d].locked) ? 'done' : d === today ? 'today' : ''}"><i></i><small>${U.dateShort(d)}</small></span>`).join('')}</div>`,
       `<h2>اللجان النشطة اليوم</h2><div class="big-num">${active}</div><p>${U.dateLabel(today)}</p>`,
-    ];
+    ]);
   },
 
   show() {
@@ -409,17 +412,21 @@ const Slideshow = {
     Slideshow.idx = 0;
     Slideshow.draw();
     clearInterval(Slideshow.timer);
-    Slideshow.timer = setInterval(() => { Slideshow.idx = (Slideshow.idx + 1) % 5; Slideshow.draw(); }, Slideshow.SLIDE_MS);
+    Slideshow.timer = setInterval(() => { Slideshow.idx = (Slideshow.idx + 1) % Slideshow.slides().length; Slideshow.draw(); }, Slideshow.SLIDE_MS);
     if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
   },
   draw() {
     const el = U.$('#slideshow');
     const s = Slideshow.slides();
-    const now = new Date();
-    el.innerHTML = `<div class="ss-top"><span>${U.esc(App.state.header.title || 'نظام الكنترول')}</span><span dir="ltr">${U.pad(now.getHours())}:${U.pad(now.getMinutes())}</span></div>
-      <div class="ss-slide">${s[Slideshow.idx]}</div>
+    if (Slideshow.idx >= s.length) Slideshow.idx = 0;
+    const now = new Date(), R = App.state.rulesShow || {}, logo = R.logo || '';
+    const isLogo = /class="ss-logo"/.test(s[Slideshow.idx]);
+    el.className = 'slideshow' + (R.theme === 'light' ? ' lt' : '');
+    el.innerHTML = (logo && R.watermark !== false && !isLogo ? `<div class="ss-wm"><img src="${logo}" alt=""></div>` : '') +
+      `<div class="ss-top"><span class="ss-title">${logo ? `<img src="${logo}" alt="">` : ''}${U.esc(App.state.header.title || 'نظام الكنترول')}</span><span dir="ltr">${U.pad(now.getHours())}:${U.pad(now.getMinutes())}</span></div>
+      <div class="ss-slide ${isLogo ? 'ss-logo-s' : ''}">${s[Slideshow.idx]}</div>
       <div class="ss-dots">${s.map((_, i) => `<i class="${i === Slideshow.idx ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="ss-hint">حرّك الفأرة أو المس الشاشة للعودة</div>`;
+      <div class="ss-hint">حرّك الفأرة أو المس الشاشة للعودة</div><div class="ss-copy">${U.esc(COPYRIGHT)}</div>`;
   },
   hide() {
     clearInterval(Slideshow.timer);

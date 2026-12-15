@@ -1446,3 +1446,28 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 .rs-theme.dk i { background: linear-gradient(135deg, #0a1230, #2443b8); }
 .rs-theme.lt i { background: linear-gradient(135deg, #fbf6f0 40%, #9e1b32 40%); border: 1px solid #ead9cf; }
 .rs-theme.on { border-color: #2443b8; background: #eef2ff; }
+/* شاشة العرض: الشعار والمظهر الفاتح العنابي */
+.ss-title { display: inline-flex; align-items: center; gap: 12px; }
+.ss-title img { height: 54px; width: auto; background: #fff; border-radius: 10px; padding: 3px; }
+.ss-wm { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.ss-wm img { height: 74%; opacity: .05; }
+.ss-slide { position: relative; }
+.ss-logo-s { display: flex; align-items: center; justify-content: center; }
+.ss-logo { display: block; height: 70vh; width: auto; max-width: 82vw; object-fit: contain; }
+.slideshow:not(.lt) .ss-logo { background: #fbf6f0; border-radius: 24px; padding: 22px; }
+.ss-copy { position: absolute; bottom: 4px; font-size: 13px; opacity: .55; }
+.ss-hint { bottom: 22px; }
+.slideshow.lt { background: radial-gradient(60% 65% at 85% 0%, rgba(158,27,50,.13) 0, transparent 60%), radial-gradient(48% 55% at 5% 100%, rgba(176,137,72,.16) 0, transparent 55%), #fbf6f0; color: #3a0d14; }
+.slideshow.lt .ss-wm img { opacity: .07; }
+.slideshow.lt .ring-bg { stroke: rgba(122,20,39,.1); }
+.slideshow.lt .ring-txt { fill: #3a0d14; }
+.slideshow.lt { --c1: #9e1b32; --c2: #b08948; --c3: #1d6b42; --c4: #7a1427; }
+.slideshow.lt .ss-slide h2 { color: #7a1427; }
+.slideshow.lt .ss-slide p, .slideshow.lt .day-dots small { color: #6b4a4f; opacity: 1; }
+.slideshow.lt .day-dots i { border-color: rgba(122,20,39,.35); }
+.slideshow.lt .day-dots .done i { background: #1d6b42; border-color: #1d6b42; }
+.slideshow.lt .day-dots .today i { border-color: #b08948; box-shadow: 0 0 0 4px rgba(176,137,72,.3); }
+.slideshow.lt .ss-dots i { background: rgba(122,20,39,.2); }
+.slideshow.lt .ss-dots i.on { background: #9e1b32; }
+.slideshow.lt .ss-title img { border: 1px solid #ead9cf; }
+.slideshow.lt .big-num { color: #7a1427; }
