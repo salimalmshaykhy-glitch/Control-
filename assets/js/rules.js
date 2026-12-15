@@ -12,7 +12,7 @@ const Rules = {
     return {
       seconds: 2,
       header: 'غرفة التصحيح',
-      logo: '', theme: 'dark', watermark: true,
+      logo: '', theme: 'dark', watermark: true, logoSlide: true,
       intro: true, introIcon: '📜', introTitle: 'قواعد واشتراطات التصحيح', introText: 'يُرجى الالتزام التام بالقواعد التالية قبل البدء وأثناء التصحيح',
       outro: true, outroIcon: '✅', outroTitle: 'شكراً لالتزامكم', outroText: 'دقتكم في التصحيح تصنع عدالة النتائج · رئيس الكنترول',
       showNum: true, showCounter: true, showBar: true, showHeader: true, showText: true,
@@ -71,7 +71,7 @@ const Rules = {
     if (out.statsPos !== 'before') out.statsPos = 'after';
     if (out.theme !== 'light') out.theme = 'dark';
     if (typeof out.logo !== 'string' || !/^data:image\//.test(out.logo)) out.logo = '';
-    out.watermark = out.watermark !== false;
+    out.watermark = out.watermark !== false; out.logoSlide = out.logoSlide !== false;
     out.showAudit = out.showAudit !== false; out.showRecord = out.showRecord !== false;
     delete out.snap; // كانت لرابط العرض المباشر (أُلغي)
     return out;
@@ -200,6 +200,7 @@ const Rules = {
       } else stats.push(base);
     });
     const out = [];
+    if (cfg.logo && cfg.logoSlide) out.push({ kind: 'logo', sec: Math.max(4, cfg.seconds) });
     if (cfg.intro) out.push({ kind: 'intro', icon: cfg.introIcon, tone: 'amb', title: cfg.introTitle, text: cfg.introText, sec: cfg.seconds });
     if (cfg.statsPos === 'before') out.push(...stats, ...rules); else out.push(...rules, ...stats);
     if (cfg.outro) out.push({ kind: 'outro', icon: cfg.outroIcon, tone: 'grn', title: cfg.outroTitle, text: cfg.outroText, sec: cfg.seconds });
@@ -213,7 +214,7 @@ const Rules = {
     const slides = list.map(s => s.kind === 'stat' ? `<div class="slide t-${e(s.tone)} k-stat" data-n="0" data-s="${s.sec}">
       <div class="sh"><div class="ic">${e(s.icon || '')}</div><h3>${e(s.title || '')}</h3>${s.sub ? `<span class="pg">${e(s.sub)}</span>` : ''}</div>
       <div class="sb"><div class="sbi">${Rules.statBody(s.x, data, s.page)}</div></div></div>` : `<div class="slide t-${e(s.tone)} k-${s.kind}" data-n="${s.n || 0}" data-s="${s.sec}">
-      ${cfg.logo && (s.kind === 'intro' || s.kind === 'outro') ? `<img class="big-logo" src="${cfg.logo}" alt="">` : `<div class="ic">${e(s.icon || '')}</div>`}
+      ${s.kind === 'logo' ? `<img class="full-logo" src="${cfg.logo}" alt="">` : cfg.logo && !cfg.logoSlide && (s.kind === 'intro' || s.kind === 'outro') ? `<img class="big-logo" src="${cfg.logo}" alt="">` : `<div class="ic">${e(s.icon || '')}</div>`}
       ${s.kind === 'rule' && cfg.showNum ? `<div class="num">القاعدة ${s.n} من ${s.of}</div>` : ''}
       <h2>${e(s.title || '')}</h2>${cfg.showText && s.text ? `<p>${e(s.text)}</p>` : ''}</div>`).join('');
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -286,8 +287,13 @@ body{position:relative;font-family:Tajawal,Tahoma,Arial,sans-serif;color:#e8eefc
 .cu{display:grid;justify-items:center;gap:.3em}.cu b{font-size:12em;line-height:1;font-weight:800;background:var(--c1);-webkit-background-clip:text;background-clip:text;color:transparent}.cu span{font-size:3em;font-weight:700}
 .ms{font-size:4em;font-weight:800;line-height:1.5;max-width:22em;white-space:pre-line}
 /* الشعار */
-.logo.img{background:#fff;padding:.3em;box-shadow:0 .3em 1em rgba(0,0,0,.25)}.logo.img img{width:100%;height:100%;object-fit:contain}
-.big-logo{height:24em;max-width:40em;object-fit:contain;margin-bottom:1em}
+.logo.img{background:#fff;padding:.3em;box-shadow:0 .3em 1em rgba(0,0,0,.25);width:auto;height:4.4em;min-width:3.6em}.logo.img img{height:3.8em;width:auto;max-width:6em;object-fit:contain;display:block}
+/* شريحة الشعار: الصورة كاملة في منتصف الشاشة دون قص */
+.k-logo{inset:0!important;justify-content:center}
+.full-logo{display:block;height:78vh;width:auto;max-width:82vw;object-fit:contain}
+body.has-top .full-logo{height:70vh;margin-top:4vh}
+.big-logo{height:min(24em,44vh);max-width:40em;object-fit:contain;margin-bottom:1em}
+body:not(.lt) .full-logo{background:#fbf6f0;border-radius:1.4em;padding:1.4em;box-shadow:0 .5em 1.5em rgba(0,0,0,.35)}
 body:not(.lt) .big-logo{background:#fbf6f0;border-radius:1.4em;padding:1.2em;box-shadow:0 .5em 1.5em rgba(0,0,0,.35)}
 .k-intro h2,.k-outro h2{margin-bottom:.15em}
 body:not(.lt) .logo.img img,body:not(.lt) #wm img{filter:none}
@@ -317,7 +323,7 @@ body.lt .nd h4{color:#9e1b32}body.lt .dn-n b,body.lt .pp-big b{color:#1d6b42}
 body.lt .chips span{background:#e7f5ec;border-color:#b7e0c6;color:#1d4d33}
 body.lt .pp-big em{background:#f3e3e6;color:#7a1427}body.lt .pp-b{background:rgba(122,20,39,.1)}
 body.lt .sc.full{border-color:#9bd3b0;background:#effaf3}
-</style></head><body class="${cfg.theme === 'light' ? 'lt' : ''}">
+</style></head><body class="${cfg.theme === 'light' ? 'lt' : ''} ${cfg.showHeader ? 'has-top' : ''}">
 <div id="bgw"><div id="bg"></div></div>
 ${cfg.logo && cfg.watermark ? `<div id="wm"><img src="${cfg.logo}" alt=""></div>` : ''}
 ${cfg.showHeader ? `<div class="top">${cfg.logo ? `<div class="logo img"><img src="${cfg.logo}" alt=""></div>` : '<div class="logo"><b>ك</b></div>'}<div><h1>${e(cfg.header || '')}</h1><p>${e(cfg.introTitle || '')}</p></div><div class="sp"></div>${cfg.showCounter ? '<div class="cnt" id="cnt"></div>' : ''}</div>` : ''}
@@ -338,6 +344,7 @@ function frame(){
  for(var i=0;i<N;i++){var el=S[i];if(i!==k){el.style.opacity=0;continue}
   el.style.opacity=Math.min(inn,out);el.style.transform='translateY('+((1-inn)*4-(1-out)*3)+'vh) scale('+(.96+.04*inn)+')';
   var ic=el.querySelector('.ic');if(ic)ic.style.transform='scale('+(.6+.4*ie)+') rotate('+((1-ie)*-12)+'deg)'}
+ var wm=document.getElementById('wm');if(wm)wm.style.opacity=S[k].className.indexOf('k-logo')>=0?0:1;
  var n=+S[k].getAttribute('data-n'),last=S[k].className.indexOf('k-outro')>=0;
  for(var j=0;j<D.length;j++)D[j].className=(j===n-1)?'on':((n&&j<n-1)||last?'done':'');
  if(cnt)cnt.textContent=n?n+' / '+T:'${e(cfg.introIcon || '📜')}';
@@ -443,12 +450,12 @@ Views.rules = el => {
         <div class="row-btns"><label class="btn">رفع شعار للشاشة<input type="file" accept="image/*" id="rs-logo-in" hidden></label>
           ${st.header && st.header.logo ? '<button class="btn ghost" data-act="logoHdr">استخدام شعار الترويسة</button>' : ''}
           ${cfg.logo ? '<button class="btn ghost" style="color:#b91c1c" data-act="logoDel">🗑 حذف الشعار</button>' : ''}</div>
-        <p class="muted small">يظهر الشعار كبيراً في عبارتي البداية والختام، وصغيراً في الشريط العلوي${cfg.watermark ? '، وخفيفاً جداً في خلفية كل الشرائح' : ''}.</p>
+        <p class="muted small">${cfg.logoSlide ? 'يظهر الشعار كاملاً في منتصف الشاشة في أول شريحة' : 'يظهر الشعار كبيراً في عبارتي البداية والختام'}، وصغيراً في الشريط العلوي${cfg.watermark ? '، وخفيفاً جداً في خلفية كل الشرائح' : ''}. الصورة تظهر كاملة دون قص.</p>
         <div class="rs-themes">
           <button class="rs-theme dk ${cfg.theme !== 'light' ? 'on' : ''}" data-act="theme" data-v="dark"><i></i>داكن أزرق</button>
           <button class="rs-theme lt ${cfg.theme === 'light' ? 'on' : ''}" data-act="theme" data-v="light"><i></i>فاتح عنابي (يناسب شعار المعهد)</button>
         </div>
-        <div class="rs-sws">${sw('watermark', cfg.watermark, 'الشعار خفيفاً في خلفية الشرائح')}</div>
+        <div class="rs-sws">${sw('logoSlide', cfg.logoSlide, 'شريحة للشعار وحده كاملاً في منتصف الشاشة (أول العرض)')}${sw('watermark', cfg.watermark, 'الشعار خفيفاً في خلفية الشرائح')}</div>
       </div>
     </div>
   </div>
