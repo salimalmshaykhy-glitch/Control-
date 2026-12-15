@@ -12,6 +12,7 @@ const Rules = {
     return {
       seconds: 2,
       header: 'غرفة التصحيح',
+      logo: '', theme: 'dark', watermark: true,
       intro: true, introIcon: '📜', introTitle: 'قواعد واشتراطات التصحيح', introText: 'يُرجى الالتزام التام بالقواعد التالية قبل البدء وأثناء التصحيح',
       outro: true, outroIcon: '✅', outroTitle: 'شكراً لالتزامكم', outroText: 'دقتكم في التصحيح تصنع عدالة النتائج · رئيس الكنترول',
       showNum: true, showCounter: true, showBar: true, showHeader: true, showText: true,
@@ -68,6 +69,9 @@ const Rules = {
     out.seconds = Math.min(60, Math.max(1, Number(out.seconds) || 2));
     out.statSeconds = Math.min(120, Math.max(2, Number(out.statSeconds) || 8));
     if (out.statsPos !== 'before') out.statsPos = 'after';
+    if (out.theme !== 'light') out.theme = 'dark';
+    if (typeof out.logo !== 'string' || !/^data:image\//.test(out.logo)) out.logo = '';
+    out.watermark = out.watermark !== false;
     out.showAudit = out.showAudit !== false; out.showRecord = out.showRecord !== false;
     delete out.snap; // كانت لرابط العرض المباشر (أُلغي)
     return out;
@@ -156,6 +160,30 @@ const Rules = {
     return '';
   },
 
+  /** يجعل الخلفية البيضاء للشعار شفافة ليظهر على أي لون، ويقصّ الهوامش الفارغة */
+  clearWhite(src) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+        let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+        for (let i = 0; i < p.length; i += 4) {
+          const m = Math.min(p[i], p[i + 1], p[i + 2]);
+          if (m > 235) p[i + 3] = 0; else if (m > 200) p[i + 3] = Math.round(p[i + 3] * (235 - m) / 35); // حواف ناعمة
+          if (p[i + 3] > 20) { const k = i / 4, x = k % c.width, y = (k / c.width) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        g.putImageData(d, 0, 0);
+        if (x1 < 0) return resolve(src);
+        const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+        o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+        resolve(o.toDataURL('image/png'));
+      };
+      img.onerror = () => resolve(src);
+      img.src = src;
+    });
+  },
   /** الشرائح الظاهرة فعلاً بالترتيب */
   slides(cfg, data) {
     const shown = cfg.rules.filter(r => r.show && String(r.title || r.text || '').trim());
@@ -185,7 +213,7 @@ const Rules = {
     const slides = list.map(s => s.kind === 'stat' ? `<div class="slide t-${e(s.tone)} k-stat" data-n="0" data-s="${s.sec}">
       <div class="sh"><div class="ic">${e(s.icon || '')}</div><h3>${e(s.title || '')}</h3>${s.sub ? `<span class="pg">${e(s.sub)}</span>` : ''}</div>
       <div class="sb"><div class="sbi">${Rules.statBody(s.x, data, s.page)}</div></div></div>` : `<div class="slide t-${e(s.tone)} k-${s.kind}" data-n="${s.n || 0}" data-s="${s.sec}">
-      <div class="ic">${e(s.icon || '')}</div>
+      ${cfg.logo && (s.kind === 'intro' || s.kind === 'outro') ? `<img class="big-logo" src="${cfg.logo}" alt="">` : `<div class="ic">${e(s.icon || '')}</div>`}
       ${s.kind === 'rule' && cfg.showNum ? `<div class="num">القاعدة ${s.n} من ${s.of}</div>` : ''}
       <h2>${e(s.title || '')}</h2>${cfg.showText && s.text ? `<p>${e(s.text)}</p>` : ''}</div>`).join('');
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -257,9 +285,42 @@ body{position:relative;font-family:Tajawal,Tahoma,Arial,sans-serif;color:#e8eefc
 .pp-n{font-size:1.4em;color:#8ea0c9}
 .cu{display:grid;justify-items:center;gap:.3em}.cu b{font-size:12em;line-height:1;font-weight:800;background:var(--c1);-webkit-background-clip:text;background-clip:text;color:transparent}.cu span{font-size:3em;font-weight:700}
 .ms{font-size:4em;font-weight:800;line-height:1.5;max-width:22em;white-space:pre-line}
-</style></head><body>
+/* الشعار */
+.logo.img{background:#fff;padding:.3em;box-shadow:0 .3em 1em rgba(0,0,0,.25)}.logo.img img{width:100%;height:100%;object-fit:contain}
+.big-logo{height:24em;max-width:40em;object-fit:contain;margin-bottom:1em}
+body:not(.lt) .big-logo{background:#fbf6f0;border-radius:1.4em;padding:1.2em;box-shadow:0 .5em 1.5em rgba(0,0,0,.35)}
+.k-intro h2,.k-outro h2{margin-bottom:.15em}
+body:not(.lt) .logo.img img,body:not(.lt) #wm img{filter:none}
+#wm{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}#wm img{height:72%;opacity:.05}
+/* الثيم العنابي الفاتح (يناسب شعار المعهد) */
+body.lt{background:#fbf6f0;color:#3a0d14}
+body.lt #bg{background:radial-gradient(60% 65% at 85% 0%,rgba(158,27,50,.13) 0,transparent 60%),radial-gradient(48% 55% at 5% 100%,rgba(176,137,72,.16) 0,transparent 55%)}
+body.lt #wm img{opacity:.07}
+body.lt .top p,body.lt .slide p,body.lt .s-none,body.lt .ring span,body.lt .empty{color:#6b4a4f}
+body.lt .logo{background:linear-gradient(135deg,#9e1b32,#6b0f1f);color:#fff}body.lt .logo.img{background:#fff;border:1px solid #ead9cf}
+body.lt .cnt{background:#fff;border-color:#ead9cf;color:#7a1427}
+body.lt .num{color:#9e1b32}
+body.lt .t-blue,body.lt .t-vio,body.lt .t-red{--c1:linear-gradient(135deg,#a8243b,#6b0f1f);--c2:rgba(158,27,50,.35);--c3:#9e1b32}
+body.lt .t-amb{--c1:linear-gradient(135deg,#c9a25a,#8a6a2c);--c2:rgba(176,137,72,.4);--c3:#8a6a2c}
+body.lt .t-grn{--c1:linear-gradient(135deg,#2f8f5b,#1d6b42);--c2:rgba(47,143,91,.35);--c3:#1d6b42}
+body.lt .bar{background:rgba(122,20,39,.12)}body.lt .bar i{background:linear-gradient(90deg,#9e1b32,#c9a25a)}
+body.lt .dots span{background:rgba(122,20,39,.18)}body.lt .dots span.on{background:#9e1b32}body.lt .dots span.done{background:rgba(158,27,50,.45)}
+body.lt .copy{color:rgba(90,40,48,.6)}
+body.lt .pg{background:#fff;color:#9e1b32}
+body.lt .ring .rb{stroke:rgba(122,20,39,.1)}
+body.lt .sc,body.lt .dr,body.lt .nd,body.lt .ne{background:#fff;border:1px solid #ead9cf;box-shadow:0 .3em 1em rgba(122,20,39,.06)}
+body.lt .ne{background:#fbf3ec}
+body.lt .sc-h span,body.lt .dr span,body.lt .ne span,body.lt .chips small,body.lt .pp-r em,body.lt .pp-n,body.lt .dn-n span{color:#7d6065}
+body.lt .stg i{background:#f4ece6;color:#8b6f74}body.lt .stg i.done{background:#dcf2e4;color:#1d6b42}body.lt .stg i.progress{background:#f8ead0;color:#8a5a12}
+body.lt .due.ok{background:#f3e3e6;color:#7a1427}body.lt .due.warn{background:#f8ead0;color:#8a5a12}body.lt .due.late{background:#f9d6d6;color:#9b1c1c}
+body.lt .nd h4{color:#9e1b32}body.lt .dn-n b,body.lt .pp-big b{color:#1d6b42}
+body.lt .chips span{background:#e7f5ec;border-color:#b7e0c6;color:#1d4d33}
+body.lt .pp-big em{background:#f3e3e6;color:#7a1427}body.lt .pp-b{background:rgba(122,20,39,.1)}
+body.lt .sc.full{border-color:#9bd3b0;background:#effaf3}
+</style></head><body class="${cfg.theme === 'light' ? 'lt' : ''}">
 <div id="bgw"><div id="bg"></div></div>
-${cfg.showHeader ? `<div class="top"><div class="logo"><b>ك</b></div><div><h1>${e(cfg.header || '')}</h1><p>${e(cfg.introTitle || '')}</p></div><div class="sp"></div>${cfg.showCounter ? '<div class="cnt" id="cnt"></div>' : ''}</div>` : ''}
+${cfg.logo && cfg.watermark ? `<div id="wm"><img src="${cfg.logo}" alt=""></div>` : ''}
+${cfg.showHeader ? `<div class="top">${cfg.logo ? `<div class="logo img"><img src="${cfg.logo}" alt=""></div>` : '<div class="logo"><b>ك</b></div>'}<div><h1>${e(cfg.header || '')}</h1><p>${e(cfg.introTitle || '')}</p></div><div class="sp"></div>${cfg.showCounter ? '<div class="cnt" id="cnt"></div>' : ''}</div>` : ''}
 ${slides || '<div class="empty">لا توجد عبارات مختارة للعرض</div>'}
 ${cfg.showBar ? `<div class="foot"><div class="dots" id="dots">${'<span></span>'.repeat(total)}</div><div class="bar"><i id="bar"></i></div></div>` : ''}
 <div class="copy">${e(COPYRIGHT)}</div>
@@ -375,6 +436,23 @@ Views.rules = el => {
     </div>
   </div>
 
+  <div class="card"><h3>الشعار والمظهر</h3>
+    <div class="rs-look">
+      <div class="rs-logo">${cfg.logo ? `<img src="${cfg.logo}" alt="الشعار">` : '<span class="muted">لا يوجد شعار</span>'}</div>
+      <div class="rs-look-b">
+        <div class="row-btns"><label class="btn">رفع شعار للشاشة<input type="file" accept="image/*" id="rs-logo-in" hidden></label>
+          ${st.header && st.header.logo ? '<button class="btn ghost" data-act="logoHdr">استخدام شعار الترويسة</button>' : ''}
+          ${cfg.logo ? '<button class="btn ghost" style="color:#b91c1c" data-act="logoDel">🗑 حذف الشعار</button>' : ''}</div>
+        <p class="muted small">يظهر الشعار كبيراً في عبارتي البداية والختام، وصغيراً في الشريط العلوي${cfg.watermark ? '، وخفيفاً جداً في خلفية كل الشرائح' : ''}.</p>
+        <div class="rs-themes">
+          <button class="rs-theme dk ${cfg.theme !== 'light' ? 'on' : ''}" data-act="theme" data-v="dark"><i></i>داكن أزرق</button>
+          <button class="rs-theme lt ${cfg.theme === 'light' ? 'on' : ''}" data-act="theme" data-v="light"><i></i>فاتح عنابي (يناسب شعار المعهد)</button>
+        </div>
+        <div class="rs-sws">${sw('watermark', cfg.watermark, 'الشعار خفيفاً في خلفية الشرائح')}</div>
+      </div>
+    </div>
+  </div>
+
   <div class="card"><h3>الإحصاءات المعروضة (${cfg.stats.length})</h3>
     <p class="muted">تُحسب تلقائياً من «إنجاز المواد» و«جداول الامتحانات» وتتحدّث على الشاشة بعد كل حفظ. لا تظهر فيها أي أسماء.</p>
     <div class="rs-sopt">
@@ -438,7 +516,13 @@ Views.rules = el => {
     if (i < 0 || j < 0 || j >= a.length) return false;
     [a[i], a[j]] = [a[j], a[i]];
   });
+  const lin = U.$('#rs-logo-in', el);
+  if (lin) lin.onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const data = await Rules.clearWhite(await resizeImage(f, 700)); App.mutate('شعار شاشة قواعد التصحيح', st => { st.rulesShow.logo = data; }); };
   onAct(el, Object.assign({}, RulesScreen.acts, {
+    logoHdr: async () => { const data = await Rules.clearWhite(App.state.header.logo); App.mutate('شعار شاشة قواعد التصحيح', st => { st.rulesShow.logo = data; }); },
+    logoDel: () => App.mutate('حذف شعار شاشة القواعد', st => { st.rulesShow.logo = ''; }),
+    theme: d => App.mutate('مظهر شاشة قواعد التصحيح', st => { if (st.rulesShow.theme === d.v) return false; st.rulesShow.theme = d.v; }),
     ssecs: d => App.mutate('مدة كل إحصائية', st => { if (st.rulesShow.statSeconds === Number(d.s)) return false; st.rulesShow.statSeconds = Number(d.s); }),
     sup: d => smove(d.id, -1),
     sdown: d => smove(d.id, 1),

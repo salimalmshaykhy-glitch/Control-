@@ -1435,3 +1435,14 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 .dsp-copy { font-size: 13px; color: #8ea0c9; }
 .p-copy { display: block; text-align: center; font-size: 8.5pt; margin-top: 8mm; }
 @media print { .site-copy { display: none; } }
+/* شعار ومظهر شاشة القواعد */
+.rs-look { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.rs-logo { width: 130px; height: 160px; border: 1px dashed #d5dbe6; border-radius: 14px; display: grid; place-items: center; background: #fff; padding: 8px; }
+.rs-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.rs-look-b { flex: 1; min-width: 240px; display: grid; gap: 10px; }
+.rs-themes { display: flex; flex-wrap: wrap; gap: 10px; }
+.rs-theme { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; border: 2px solid #d5dbe6; background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.rs-theme i { width: 22px; height: 22px; border-radius: 6px; display: inline-block; }
+.rs-theme.dk i { background: linear-gradient(135deg, #0a1230, #2443b8); }
+.rs-theme.lt i { background: linear-gradient(135deg, #fbf6f0 40%, #9e1b32 40%); border: 1px solid #ead9cf; }
+.rs-theme.on { border-color: #2443b8; background: #eef2ff; }
