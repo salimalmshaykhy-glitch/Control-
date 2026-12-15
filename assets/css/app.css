@@ -1424,3 +1424,8 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 .dsp-form input { font: inherit; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; }
 .dsp-form .btn { font-size: 17px; padding: 12px; justify-content: center; text-align: center; }
 .dsp-err { color: #fca5a5; font-size: 15px; min-height: 1.4em; margin: 0; }
+.rs-stages { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 14px; padding: 10px 12px; border: 1px dashed var(--line, #dfe4ec); border-radius: 12px; }
+.rs-stage { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; border: 1px solid #d5dbe6; background: #f6f7fa; color: #6b7280; font-weight: 700; cursor: pointer; }
+.rs-stage.on { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.rs-stage input { width: 16px; height: 16px; accent-color: #16a34a; }
+.rs-stages small.muted { flex-basis: 100%; }

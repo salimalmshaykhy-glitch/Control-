@@ -15,7 +15,7 @@ const Rules = {
       intro: true, introIcon: '📜', introTitle: 'قواعد واشتراطات التصحيح', introText: 'يُرجى الالتزام التام بالقواعد التالية قبل البدء وأثناء التصحيح',
       outro: true, outroIcon: '✅', outroTitle: 'شكراً لالتزامكم', outroText: 'دقتكم في التصحيح تصنع عدالة النتائج · رئيس الكنترول',
       showNum: true, showCounter: true, showBar: true, showHeader: true, showText: true,
-      statSeconds: 8, statsPos: 'after',
+      statSeconds: 8, statsPos: 'after', showAudit: true, showRecord: true,
       stats: ['overall', 'papers', 'board', 'deadlines', 'next', 'done'].map(t => Rules.newStat(t)),
       rules: [
         r('📘', 'blue', 'نموذج الإجابة المعتمد', 'الالتزام التام بنموذج الإجابة وتوزيع الدرجات المعتمد، دون اجتهاد شخصي.'),
@@ -34,11 +34,11 @@ const Rules = {
 
   /** أنواع الإحصاءات: [الاسم، الأيقونة، اللون، الوصف] */
   STAT_TYPES: {
-    overall: ['نسبة الإنجاز', '📊', 'blue', 'نسب التصحيح والتدقيق والرصد لكل المواد'],
-    board: ['لوحة متابعة المواد', '📋', 'vio', 'بطاقة لكل مادة بمراحلها الثلاث وموعدها'],
+    overall: ['نسبة الإنجاز', '📊', 'blue', 'نسبة ما انتهى من كل مرحلة (التصحيح، ومعه التدقيق والرصد إن اخترتهما)'],
+    board: ['لوحة متابعة المواد', '📋', 'vio', 'بطاقة لكل مادة فيها حالة كل مرحلة وموعد انتهاء التصحيح'],
     deadlines: ['مواعيد انتهاء التصحيح', '⏰', 'amb', 'المواد التي لم ينتهِ تصحيحها مرتبة حسب الموعد'],
     next: ['الامتحانات القادمة', '📅', 'blue', 'مواد الأيام القادمة وفتراتها'],
-    done: ['المواد المكتملة', '🏆', 'grn', 'المواد التي أنهت التصحيح والتدقيق والرصد'],
+    done: ['المواد المكتملة', '🏆', 'grn', 'المواد التي انتهت كل مراحلها الظاهرة، وعددها'],
     papers: ['عدد الأوراق المصححة', '📄', 'grn', 'يُحسب تلقائياً: عدد طلاب صف كل مادة انتهى تصحيحها'],
     custom: ['رقم مخصص', '🔢', 'grn', 'رقم كبير وعنوان تكتبه بنفسك (مثل عدد الأوراق المصححة)'],
     message: ['رسالة / تنبيه', '📢', 'red', 'نص تكتبه يظهر بخط كبير (تعميم، تذكير، تهنئة)'],
@@ -68,6 +68,7 @@ const Rules = {
     out.seconds = Math.min(60, Math.max(1, Number(out.seconds) || 2));
     out.statSeconds = Math.min(120, Math.max(2, Number(out.statSeconds) || 8));
     if (out.statsPos !== 'before') out.statsPos = 'after';
+    out.showAudit = out.showAudit !== false; out.showRecord = out.showRecord !== false;
     delete out.snap; // كانت لرابط العرض المباشر (أُلغي)
     return out;
   },
@@ -102,21 +103,25 @@ const Rules = {
   },
   statBody(x, data, page) {
     const e = U.esc, items = (data && data.items) || [];
-    const full = it => it.c === 'done' && it.a === 'done' && it.r === 'done';
+    // المراحل الظاهرة: التصحيح دائماً، والتدقيق والرصد حسب الاختيار
+    const SA = x._a !== false, SR = x._r !== false;
+    const STG = [['c', 'التصحيح', '#4f7cff']].concat(SA ? [['a', 'التدقيق', '#14b8a6']] : [], SR ? [['r', 'الرصد', '#f59e0b']] : []);
+    const full = it => STG.every(([k]) => it[k] === 'done');
     const none = msg => `<div class="s-none">${msg}</div>`;
     if (x.type === 'overall') {
       if (!items.length) return none('لا توجد مواد بعد');
       const ring = (lbl, n, color) => { const p = Math.round(n / items.length * 100), C = 339.3;
         return `<div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="rb"/><circle cx="60" cy="60" r="54" class="rf" style="stroke:${color};stroke-dasharray:${(C * p / 100).toFixed(1)} ${C}"/></svg>
           <b>${p}%</b><small>${lbl}</small><span>${n} من ${items.length}</span></div>`; };
-      return `<div class="rings">${ring('التصحيح', items.filter(i => i.c === 'done').length, '#4f7cff')}${ring('التدقيق', items.filter(i => i.a === 'done').length, '#14b8a6')}
-        ${ring('الرصد', items.filter(i => i.r === 'done').length, '#f59e0b')}${ring('مكتملة بالكامل', items.filter(full).length, '#22c55e')}</div>`;
+      const rs = STG.map(([k, l, col]) => ring(l, items.filter(i => i[k] === 'done').length, col));
+      if (STG.length > 1) rs.push(ring('مكتملة بالكامل', items.filter(full).length, '#22c55e'));
+      return `<div class="rings" style="grid-template-columns:repeat(${rs.length},1fr)">${rs.join('')}</div>`;
     }
     if (x.type === 'board') {
       const list = page || [];
       if (!list.length) return none(x.openOnly ? '✓ كل المواد مكتملة' : 'لا توجد مواد بعد');
       return `<div class="bd">${list.map(it => `<div class="sc ${full(it) ? 'full' : ''}"><div class="sc-h"><b>${e(it.s)}</b><span>${e(it.g)}</span></div>
-        <div class="stg">${[['c', 'التصحيح'], ['a', 'التدقيق'], ['r', 'الرصد']].map(([k, l]) => `<i class="${it[k]}">${l}<small>${Rules.ST_L[it[k]]}</small></i>`).join('')}</div>
+        <div class="stg" style="grid-template-columns:repeat(${STG.length},1fr)">${STG.map(([k, l]) => `<i class="${it[k]}">${l}<small>${Rules.ST_L[it[k]]}</small></i>`).join('')}</div>
         ${it.c !== 'done' ? Rules.dueTag(it.d) : (full(it) ? '<em class="due ok">مكتملة ✓</em>' : '')}</div>`).join('')}</div>`;
     }
     if (x.type === 'deadlines') {
@@ -143,7 +148,7 @@ const Rules = {
       const fmt = v => Number(v).toLocaleString('en-US'), c = sum('c'), pc = v => Math.round(v / tot * 100);
       const bar = (lbl, v, col) => `<div class="pp-r"><span>${lbl}</span><div class="pp-b"><i style="width:${pc(v)}%;background:${col}"></i></div><b>${fmt(v)}</b><em>${pc(v)}%</em></div>`;
       return `<div class="pp"><div class="pp-big"><b>${fmt(c)}</b><span>ورقة مصححة من ${fmt(tot)}</span><em>${pc(c)}%</em></div>
-        <div class="pp-rows">${bar('التصحيح', c, '#4f7cff')}${bar('التدقيق', sum('a'), '#14b8a6')}${bar('الرصد', sum('r'), '#f59e0b')}</div>
+        <div class="pp-rows">${STG.map(([k, l, col]) => bar(l, sum(k), col)).join('')}</div>
         <small class="pp-n">يُحتسب عدد أوراق المادة كاملاً عند وضع مرحلتها «منتهٍ»</small></div>`;
     }
     if (x.type === 'custom') return `<div class="cu"><b>${e(x.value || '0')}</b><span>${e(x.label || '')}</span></div>`;
@@ -157,9 +162,11 @@ const Rules = {
     const rules = shown.map((r, i) => ({ kind: 'rule', icon: r.icon, tone: r.tone, title: r.title, text: r.text, n: i + 1, of: shown.length, sec: cfg.seconds }));
     const stats = [];
     (cfg.stats || []).filter(x => x.show).forEach(x => {
-      const base = { kind: 'stat', icon: x.icon, tone: x.tone, title: x.title, x, sec: cfg.statSeconds };
+      const xs = Object.assign({}, x, { _a: cfg.showAudit !== false, _r: cfg.showRecord !== false });
+      const base = { kind: 'stat', icon: x.icon, tone: x.tone, title: x.title, x: xs, sec: cfg.statSeconds };
       if (x.type === 'board') {
-        const all = ((data && data.items) || []).filter(it => !x.openOnly || !(it.c === 'done' && it.a === 'done' && it.r === 'done'));
+        const fin = it => it.c === 'done' && (!xs._a || it.a === 'done') && (!xs._r || it.r === 'done');
+        const all = ((data && data.items) || []).filter(it => !x.openOnly || !fin(it));
         const pages = Math.max(1, Math.ceil(all.length / 9));
         for (let i = 0; i < pages && i < 8; i++) stats.push(Object.assign({}, base, { page: all.slice(i * 9, i * 9 + 9), sub: pages > 1 ? `${i + 1} / ${pages}` : '' }));
       } else stats.push(base);
@@ -369,6 +376,11 @@ Views.rules = el => {
       <label class="field"><span>مكانها في العرض</span><select data-path="rulesShow.statsPos" data-label="مكان الإحصاءات">
         <option value="after" ${cfg.statsPos !== 'before' ? 'selected' : ''}>بعد القواعد</option><option value="before" ${cfg.statsPos === 'before' ? 'selected' : ''}>قبل القواعد</option></select></label>
     </div>
+    <div class="rs-stages"><b>المراحل التي تظهر في الإحصاءات:</b>
+      <span class="rs-stage on">✓ التصحيح <small>(دائماً)</small></span>
+      <label class="rs-stage ${cfg.showAudit ? 'on' : ''}"><input type="checkbox" data-path="rulesShow.showAudit" data-label="إظهار التدقيق في الإحصاءات" ${cfg.showAudit ? 'checked' : ''}> التدقيق</label>
+      <label class="rs-stage ${cfg.showRecord ? 'on' : ''}"><input type="checkbox" data-path="rulesShow.showRecord" data-label="إظهار الرصد في الإحصاءات" ${cfg.showRecord ? 'checked' : ''}> الرصد</label>
+      <small class="muted">إذا ألغيت مرحلة تختفي من «نسبة الإنجاز» و«عدد الأوراق» و«لوحة المتابعة»، وتُعدّ المادة مكتملة بانتهاء المراحل الظاهرة فقط.</small></div>
     <div class="rs-list">${cfg.stats.map((x, i) => { const T = Rules.STAT_TYPES[x.type]; const P = `rulesShow.stats#${x.id}`; return `<div class="rs-item t-${U.esc(x.tone)} ${x.show ? '' : 'off'}">
       <div class="rs-ord"><button class="icon-btn" data-act="sup" data-id="${x.id}" ${i ? '' : 'disabled'} title="أعلى">▲</button><b>${i + 1}</b>
         <button class="icon-btn" data-act="sdown" data-id="${x.id}" ${i < cfg.stats.length - 1 ? '' : 'disabled'} title="أسفل">▼</button></div>
