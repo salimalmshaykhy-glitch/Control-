@@ -207,7 +207,7 @@ const Print = {
   go(html, page) {
     const root = U.$('#print-root');
     const size = typeof page === 'string' ? page : page ? 'A4 landscape' : '';
-    root.innerHTML = (size ? `<style>@page{size:${size}${/^A3/.test(size) ? ';margin:9mm' : ''}}</style>` : '') + `<div class="p-page">${html}</div>`;
+    root.innerHTML = (size ? `<style>@page{size:${size}${/^A3/.test(size) ? ';margin:9mm' : ''}}</style>` : '') + `<div class="p-page">${html}<div class="p-copy">${U.esc(COPYRIGHT)}</div></div>`;
     const imgs = U.$$('img', root);
     Promise.all(imgs.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => {
       setTimeout(() => { try { window.print(); } catch (e) { UI.toast("الطباعة غير متاحة هنا", "warn"); } }, 50);
@@ -354,8 +354,10 @@ const Excel = {
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(aoa);
       ws['!cols'] = aoa[0].map((_, i) => ({ wch: Math.min(40, Math.max(10, ...aoa.map(r => String(r[i] == null ? '' : r[i]).length + 2))) }));
+      XLSX.utils.sheet_add_aoa(ws, [[], [COPYRIGHT]], { origin: -1 }); // سطر الحقوق في آخر الورقة
       XLSX.utils.book_append_sheet(wb, ws, sheetName);
       wb.Workbook = { Views: [{ RTL: true }] };
+      wb.Props = { Title: sheetName, Author: 'سليم المشايخي', Company: COPYRIGHT };
       XLSX.writeFile(wb, filename);
     } catch (e) {
       Reporter.error('Excel.writeSheet', e);

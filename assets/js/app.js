@@ -128,7 +128,7 @@ const App = {
     const el = U.$('#auth');
     el.hidden = false;
     el.innerHTML = `<div class="auth-card"><div class="auth-brand"><div class="logo-dot">ك</div><div><h1>نظام الكنترول</h1>
-      <p>إدارة مراقبة الامتحانات والتصحيح والرصد</p></div></div>${html}<p class="ver">الإصدار ${APP_VERSION}</p></div>`;
+      <p>إدارة مراقبة الامتحانات والتصحيح والرصد</p></div></div>${html}<p class="ver">الإصدار ${APP_VERSION}<br>${U.esc(COPYRIGHT)}</p></div>`;
     return el;
   },
 

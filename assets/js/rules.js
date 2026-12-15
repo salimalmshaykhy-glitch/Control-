@@ -211,6 +211,7 @@ body{position:relative;font-family:Tajawal,Tahoma,Arial,sans-serif;color:#e8eefc
 .t-amb{--c1:linear-gradient(135deg,#f59e0b,#b45309);--c2:rgba(245,158,11,.5);--c3:#fcd34d}
 .t-vio{--c1:linear-gradient(135deg,#a855f7,#6d28d9);--c2:rgba(168,85,247,.5);--c3:#d8b4fe}
 .foot{position:absolute;bottom:0;inset-inline:0;padding:0 3.1em 2.4em}
+.copy{position:absolute;bottom:.7em;inset-inline:0;text-align:center;font-size:1em;color:rgba(200,212,240,.55);pointer-events:none;z-index:5}
 .bar{height:.62em;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}.bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#4f7cff,#22c55e)}
 .dots{display:flex;gap:.5em;justify-content:center;margin-bottom:.95em}.dots span{width:1.8em;height:.42em;border-radius:99px;background:rgba(255,255,255,.18)}
 .dots span.on{background:#fff}.dots span.done{background:rgba(255,255,255,.5)}
@@ -260,6 +261,7 @@ body{position:relative;font-family:Tajawal,Tahoma,Arial,sans-serif;color:#e8eefc
 ${cfg.showHeader ? `<div class="top"><div class="logo"><b>ك</b></div><div><h1>${e(cfg.header || '')}</h1><p>${e(cfg.introTitle || '')}</p></div><div class="sp"></div>${cfg.showCounter ? '<div class="cnt" id="cnt"></div>' : ''}</div>` : ''}
 ${slides || '<div class="empty">لا توجد عبارات مختارة للعرض</div>'}
 ${cfg.showBar ? `<div class="foot"><div class="dots" id="dots">${'<span></span>'.repeat(total)}</div><div class="bar"><i id="bar"></i></div></div>` : ''}
+<div class="copy">${e(COPYRIGHT)}</div>
 <script>
 (function(){
 var S=[].slice.call(document.querySelectorAll('.slide')),D=[].slice.call(document.querySelectorAll('#dots span')),
@@ -501,7 +503,7 @@ const RulesScreen = {
     RulesScreen.msg(`<h2>شاشة قواعد التصحيح</h2><p class="dsp-sub">سجّل الدخول مرة واحدة على هذا الحاسوب ببريد الكنترول وكلمة مروره، وبعدها تفتح الشاشة مباشرة في كل مرة.</p>
       <form class="dsp-form" onsubmit="return false"><input id="s-email" type="email" dir="ltr" placeholder="إيميل الكنترول" autocomplete="username">
       <input id="s-pw" type="password" dir="ltr" placeholder="كلمة المرور" autocomplete="current-password">
-      <button class="btn primary" id="s-go">دخول وعرض الشاشة</button><p class="dsp-err">${U.esc(err || '')}</p></form>`);
+      <button class="btn primary" id="s-go">دخول وعرض الشاشة</button><p class="dsp-err">${U.esc(err || '')}</p></form><small class="dsp-copy">${U.esc(COPYRIGHT)}</small>`);
     const go = async () => {
       const e = document.querySelector('.dsp-err'); e.textContent = 'جارٍ الدخول…';
       try {

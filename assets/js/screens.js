@@ -172,6 +172,7 @@ const Screens = {
       pptx.layout = 'LAYOUT_16x9';
       pptx.rtlMode = true;
       pptx.title = 'شاشات اللجان';
+      pptx.author = 'سليم المشايخي'; pptx.company = COPYRIGHT;
       const K = Screens.COLORS, B = Screens.BOX, Z = Screens.SIZE, font = st.screens.font || 'Arial';
       slides.forEach(s => {
         const sl = pptx.addSlide();
@@ -188,6 +189,7 @@ const Screens = {
         box(s.committeeName, B.committee, { fontSize: Z.committee });
         box(s.seats, B.seats, { fontSize: Z.seats });
         box(s.students, B.students, { fontSize: Z.students });
+        sl.addText(COPYRIGHT, { x: 0.3, y: 5.3, w: 9.4, h: 0.26, fontSize: 8, color: '9AA3B2', fontFace: font, align: 'center', valign: 'middle', rtlMode: true, lang: 'ar-OM' });
       });
       const blob = await pptx.write({ outputType: 'blob' });
       U.download(fileName, blob, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
@@ -275,7 +277,7 @@ Screens.liveDoc = function (dates) {
       grade: s.committee.grade, periodName: C.periodName(s.period), dayText: U.dayName(s.date) + ' ' + Screens.dateText(s.date) };
   });
   const B = Object.assign({}, Screens.BOX, Screens.LIVE_BOX);
-  const D = JSON.stringify({ list, font: st.screens.font || 'Arial', B, Z: Object.assign({ time: 22, clock: 13 }, Screens.SIZE) }).replace(/</g, '\\u003c');
+  const D = JSON.stringify({ list, copy: COPYRIGHT, font: st.screens.font || 'Arial', B, Z: Object.assign({ time: 22, clock: 13 }, Screens.SIZE) }).replace(/</g, '\\u003c');
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>شاشة اللجنة</title>
 <style>
@@ -299,6 +301,7 @@ body.mv .chg{opacity:.85}
 .pg button{text-align:right;padding:14px 16px;display:grid;gap:3px}
 .pg button:hover,.pg button:focus,.dts button:hover{border-color:#f6c744;outline:0}.pg b{font-size:20px}.pg span{color:#f6c744;font-size:16px}.pg small{color:#aab2c0;font-weight:400;font-size:13px}
 .none{color:#aab2c0;font-weight:400}
+.copy{position:absolute;bottom:.9%;inset-inline:0;text-align:center;color:#9aa3b2;font-weight:400;font-size:1.05cqw;pointer-events:none}
 .pick h2 .opt{font-size:13px;color:#aab2c0;font-weight:400}
 .ofs{background:#151820;border:1px solid #2c313c;border-radius:14px;padding:14px 16px;display:grid;gap:10px;max-width:760px}
 .ofs-now{font-size:16px}.ofs-now b{color:#f6c744;font-size:22px;direction:ltr;unicode-bidi:isolate}#ofsTxt{color:#8fd19e;font-size:14px;font-weight:400}
@@ -385,7 +388,7 @@ function frame(s){document.getElementById('slide').innerHTML=
  box(B.committee,'<div style="'+fs(Z.committee)+'">'+esc(s.committeeName)+'</div>')+
  box(B.seats,'<div style="'+fs(Z.seats)+'">'+esc(s.seats)+'</div>')+
  box(B.students,'<div style="'+fs(Z.students)+'">'+esc(s.students)+'</div>')+
- box(B.time,'<div class="rem" id="rem" style="'+fs(Z.time)+'"></div><div class="clk" id="clk" style="'+fs(Z.clock)+'"></div>','time','tbox');
+ box(B.time,'<div class="rem" id="rem" style="'+fs(Z.time)+'"></div><div class="clk" id="clk" style="'+fs(Z.clock)+'"></div>','time','tbox')+'<div class="copy">'+esc(D.copy)+'</div>';
  document.getElementById('slide').style.fontFamily="'"+D.font+"',Tahoma,Arial,sans-serif";setTimeout(fit,50)}
 var last='';
 function tick(){
