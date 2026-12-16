@@ -241,7 +241,8 @@ const Print = {
     slots.forEach((sl, si) => {
       const comms = C.activeCommittees(date, sl.period);
       const xs = st.exams.filter(x => x.date === date && Number(x.period) === Number(sl.period) && x.start && x.end);
-      const time = xs.length ? `<bdi>${n(xs.map(x => x.start).sort()[0])}</bdi> – <bdi>${n(xs.map(x => x.end).sort().pop())}</bdi>` : '';
+      // الزمن: مدة الامتحان بالحروف (ساعتان، ساعتان ونصف…)؛ إن اختلفت المدد في الفترة تُذكر كلها
+      const time = [...new Set(xs.map(x => U.durationText(U.minutesBetween(x.start, x.end))).filter(Boolean))].join(' / ');
       // نطاق أرقام الجلوس لكل صف في هذه الفترة
       const grades = [];
       comms.forEach(c => { if (!grades.includes(c.grade)) grades.push(c.grade); });
