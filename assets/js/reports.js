@@ -236,8 +236,8 @@ const Print = {
     const dateTxt = n(date.split('-').reverse().join('/')) + 'م';
     const slots = C.slotsOn(date);
     if (!slots.length) return UI.toast('لا توجد امتحانات في هذا اليوم', 'warn');
-    const PER = 7, LINES = 14;   // أقصى عدد لجان وأسطر مراقبين في الصفحة الواحدة
-    const build = cap => { let pages = '';
+    const PER = 10, LINES = 26, MIN = 5;   // أقصى عدد لجان وأسطر مراقبين في الصفحة الواحدة
+    const build = (cap, ks) => { let pages = '';
     slots.forEach((sl, si) => {
       const comms = C.activeCommittees(date, sl.period);
       const xs = st.exams.filter(x => x.date === date && Number(x.period) === Number(sl.period) && x.start && x.end);
@@ -255,7 +255,9 @@ const Print = {
       const chunks = [];
       // تقسيم اللجان على صفحات حسب عدد أسطر المراقبين حتى لا تزدحم الصفحة
       // توزيع متوازن: عدد اللجان في صفحات الفترة متقارب (لا صفحة مزدحمة وأخرى شبه فارغة)
-      const lim = Math.max(1, Math.min(PER, cap[si] || PER)), even = Math.ceil(comms.length / Math.max(1, Math.ceil(comms.length / lim)));
+      const lim = Math.max(1, Math.min(PER, cap[si] || PER));
+      let even = Math.ceil(comms.length / Math.max(1, Math.ceil(comms.length / lim)));
+      if (even < MIN && comms.length > lim) even = lim;   // لا تقل الصفحة عن ٥ لجان
       let cur = [], used = 0;
       comms.forEach(c => {
         const k = Math.max(C.required(c, date, sl.period), Model.mains(st, date, sl.period, c.id).length, 2);
@@ -281,7 +283,7 @@ const Print = {
         }).join('');
         const resHtml = pi === chunks.length - 1 ? `<div class="fm-res"><b>المراقبين الاحتياط</b>${Array.from({ length: resN }, (_, i) =>
           `<div class="fm-rl"><div class="fm-f fm-grow"><span class="fm-lb">${n(i + 1)}-</span><span class="fm-v">${res[i] ? Print.name(res[i].staffId) : ''}</span></div>${fld('التوقيع', '', 'fm-sg')}</div>`).join('')}</div>` : '';
-        pages += `<section class="fm-page" data-si="${si}">
+        pages += `<section class="fm-page" data-si="${si}" style="--k:${ks[si]}">
           <div class="fm-band top"></div>
           <div class="fm-head">${side(R, 'r')}<div class="fm-logo">${h.logo ? `<img src="${h.logo}" alt="">` : ''}</div>${side(L, 'l')}</div>
           <h1 class="fm-title">استمارة توزيع لجان المراقبة${chunks.length > 1 ? ` <small>(${n(pi + 1)}/${n(chunks.length)})</small>` : ''}</h1>
@@ -309,18 +311,20 @@ const Print = {
     });
     return pages; };
     // قياس فعلي: إن لم تتسع لجان صفحة ما يُقلَّل عددها في صفحات تلك الفترة ويُعاد البناء
-    const root = U.$('#print-root'), cap = slots.map(() => PER);
+    const root = U.$('#print-root'), cap = slots.map(() => PER), ks = slots.map(() => 0.9);
     root.classList.add('fm-measure');
     let pages = '';
-    for (let tries = 0; tries < 30; tries++) {
-      pages = build(cap);
+    for (let tries = 0; tries < 80; tries++) {
+      pages = build(cap, ks);
       root.innerHTML = `<div class="fm">${pages}</div>`;
       const bad = U.$$('.fm-page', root).find(p => { const tw = p.querySelector('.fm-tw'), t = p.querySelector('.fm-tbl'), b = p.querySelector('.fm-box');
         return t.offsetHeight > tw.clientHeight + 1 || b.scrollHeight > b.clientHeight + 1; });
       if (!bad) break;
       const si = Number(bad.dataset.si), n = bad.querySelectorAll('.fm-tbl tbody tr').length;
-      if (n <= 1) break;
-      cap[si] = n - 1;
+      // أولاً تصغير الخط تدريجياً، ثم (عند الضرورة فقط) تقليل اللجان بحد أدنى ٥ في الصفحة
+      if (ks[si] > 0.62) ks[si] = Math.round((ks[si] - 0.07) * 100) / 100;
+      else if (n > MIN) { cap[si] = n - 1; ks[si] = 0.9; }
+      else break;
     }
     root.classList.remove('fm-measure');
     Print.go(`<style>@page{size:A4 portrait;margin:7mm 8mm}</style><div class="fm">${pages}</div>`);
