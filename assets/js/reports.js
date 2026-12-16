@@ -225,6 +225,8 @@ const Print = {
     const seats = Model.seatRanges(st);
     const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
     const R = lines(h.right), L = lines(h.left);
+    // «سلطنة عُمان» أعلى الترويسة دائماً في الاستمارة (تُضاف إن لم تُكتب في الإعدادات)
+    if (!R.some(x => /سلطنة\s*ع\u064f?مان/.test(x))) R.unshift('سلطنة عُمان');
     const longest = Math.max(1, ...R.concat(L).map(x => x.length));
     const fs = Math.max(8.5, Math.min(13, 300 / longest)).toFixed(1);
     const side = (arr, cls) => `<div class="fm-hs ${cls}" style="font-size:${fs}pt">${arr.map(x => `<div>${U.esc(x)}</div>`).join('')}</div>`;
