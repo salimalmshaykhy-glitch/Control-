@@ -1520,3 +1520,6 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 
 /* الاستمارة: القيم في وسط السطر المنقّط */
 .fm-v, .fm-ln span { text-align: center; }
+/* الاستمارة: البيانات المضافة بالأزرق تمييزاً لها عن نص النموذج الأسود */
+.print-root .fm-v, .print-root .fm-v *, .print-root .fm-ln span, .print-root .fm-ln span *,
+.print-root .fm-tbl td.fm-c, .print-root .fm-tbl td.fm-c * { color: #1746b8; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
