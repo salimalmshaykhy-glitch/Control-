@@ -247,7 +247,7 @@ const Print = {
       const grades = [];
       comms.forEach(c => { if (!grades.includes(c.grade)) grades.push(c.grade); });
       // لكل صف: ساعة بدء امتحانه وساعة انتهائه (٨:٠٠ ← ١٠:٣٠)
-      const hm = t => t ? n(String(t).replace(/^0(\d)/, '$1')) : '';
+      const hm = t => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); if (!m) return ''; const h = Number(m[1]) % 12 || 12; return n(h + ':' + m[2]); };   // نظام ١٢ ساعة
       const ranges = grades.map(g => {
         const gx = xs.filter(x => U.matchKey(x.grade) === U.matchKey(g));
         return { g, from: gx.length ? hm(gx.map(x => x.start).sort()[0]) : '', to: gx.length ? hm(gx.map(x => x.end).sort().pop()) : '' };
