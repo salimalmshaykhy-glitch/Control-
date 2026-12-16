@@ -235,7 +235,7 @@ const Print = {
     const mids = sigs.slice(1, -1);
     const n = v => U.arNum(v);
     const fld = (label, val, cls) => `<div class="fm-f ${cls || ''}"><span class="fm-lb">${label}:</span><span class="fm-v">${val || ''}</span></div>`;
-    const dateTxt = n(date.split('-').reverse().join('/')) + 'م';
+    const dateTxt = n(date.split('-').reverse().map(Number).join(' / ')) + 'م';   // ١٦ / ١٢ / ٢٠٢٦م (اليوم/الشهر/السنة)
     const slots = C.slotsOn(date);
     if (!slots.length) return UI.toast('لا توجد امتحانات في هذا اليوم', 'warn');
     const PER = 10, LINES = 26, MIN = 5;   // أقصى عدد لجان وأسطر مراقبين في الصفحة الواحدة
