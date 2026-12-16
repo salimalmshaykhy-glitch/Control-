@@ -246,9 +246,11 @@ const Print = {
       // نطاق أرقام الجلوس لكل صف في هذه الفترة
       const grades = [];
       comms.forEach(c => { if (!grades.includes(c.grade)) grades.push(c.grade); });
+      // لكل صف: ساعة بدء امتحانه وساعة انتهائه (٨:٠٠ ← ١٠:٣٠)
+      const hm = t => t ? n(String(t).replace(/^0(\d)/, '$1')) : '';
       const ranges = grades.map(g => {
-        const cs = comms.filter(c => c.grade === g && seats[c.id] && seats[c.id].to);
-        return { g, from: cs.length ? Math.min(...cs.map(c => seats[c.id].from)) : '', to: cs.length ? Math.max(...cs.map(c => seats[c.id].to)) : '' };
+        const gx = xs.filter(x => U.matchKey(x.grade) === U.matchKey(g));
+        return { g, from: gx.length ? hm(gx.map(x => x.start).sort()[0]) : '', to: gx.length ? hm(gx.map(x => x.end).sort().pop()) : '' };
       });
       while (ranges.length < 3) ranges.push({ g: '', from: '', to: '' });
       const res = Model.reserves(st, date, sl.period);
@@ -292,7 +294,7 @@ const Print = {
             <div class="fm-info">
               <div class="fm-row">${fld('اليوم', U.dayName(date))}${fld('التاريخ', dateTxt)}</div>
               <div class="fm-row">${fld('الفترة', U.esc(C.periodName(sl.period)))}${fld('الزمن', time)}</div>
-              ${ranges.map(r => `<div class="fm-row three">${fld('من', r.from !== '' ? n(r.from) : '')}${fld('إلى', r.to !== '' ? n(r.to) : '')}${fld('الصف', U.esc(r.g))}</div>`).join('')}
+              ${ranges.map(r => `<div class="fm-row three">${fld('من', `<bdi>${r.from}</bdi>`)}${fld('إلى', `<bdi>${r.to}</bdi>`)}${fld('الصف', U.esc(r.g))}</div>`).join('')}
             </div>
             <div class="fm-tw"><table class="fm-tbl">
               <colgroup><col style="width:11%"><col style="width:26%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:19%"><col style="width:20%"></colgroup>
