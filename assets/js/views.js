@@ -97,7 +97,7 @@ Views.dashboard = el => {
           : `<p class="muted">لا توجد امتحانات اليوم.${nextDay && nextDay !== scrDay ? ' أقرب يوم امتحان: ' + U.dateLabel(nextDay) : ''}</p>`}
         <div class="row-btns">
           ${todaySlots.length ? `<a class="btn primary" href="#schedule" data-act="goDay" data-date="${today}">متابعة اليوم</a>
-          <button class="btn" data-act="printToday">طباعة استمارة التوزيع</button>` : ''}
+          <button class="btn" data-act="printToday">🖨 استمارة توزيع لجان المراقبة</button>` : ''}
         </div>
         ${scrDay ? `<div class="scr-pick-wrap">${scrDay !== today ? `<small class="muted">أقرب يوم امتحان: ${U.dateLabel(scrDay)}</small>` : ''}${Screens.pickerHtml(scrDay)}</div>` : ''}
       </div>
