@@ -1517,3 +1517,6 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 .fm-sig { text-align: center; max-width: 75mm; line-height: 1.6; }
 .fm-sig.l { text-align: center; }
 .fm-ok { font-weight: 700; margin-top: 1mm; }
+
+/* الاستمارة: القيم في وسط السطر المنقّط */
+.fm-v, .fm-ln span { text-align: center; }
