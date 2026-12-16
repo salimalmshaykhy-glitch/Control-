@@ -1472,47 +1472,48 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 .slideshow.lt .ss-title img { border: 1px solid #ead9cf; }
 .slideshow.lt .big-num { color: #7a1427; }
 
-/* ===== استمارة توزيع لجان المراقبة (بنفس تصميم الاستمارة الورقية) ===== */
-@media print {
-  .print-root .fm { --fm-red: #7a2b3a; --fm-grey: #9ea3a8; --fm-ink: #2f3566; }
-  .fm-page { height: 270mm; display: flex; flex-direction: column; overflow: hidden; }
-  .fm-page + .fm-page { break-before: page; page-break-before: always; }
-  .fm-band { flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .fm-band.top { height: 11mm; background: linear-gradient(100deg, #b9bdc1 0 40%, #7a2b3a 40.2% 100%) !important; border-bottom: 1.4pt solid #7a2b3a; box-shadow: 0 2.5pt 0 #fff, 0 3.6pt 0 #9ea3a8; margin-bottom: 4mm; }
-  .fm-band.bot { height: 10mm; margin-top: auto; background: #7a2b3a !important; box-shadow: 0 -2.5pt 0 #fff, 0 -4.6pt 0 #b9bdc1; }
-  .fm-head { flex: none; display: grid; grid-template-columns: 1fr 34mm 1fr; align-items: center; gap: 4mm; padding: 0 4mm; }
-  .print-root .fm-hs, .print-root .fm-hs * { color: #7a2b3a; font-weight: 700; line-height: 1.55; text-align: center; white-space: nowrap; }
-  .print-root .fm-hs div:first-child { font-weight: 800; font-size: 1.12em; }
-  .fm-logo { text-align: center; }
-  .fm-logo img { height: 26mm; max-width: 34mm; object-fit: contain; }
-  .print-root .fm-title { flex: none; align-self: center; margin: 4mm 0 3mm; font-size: 15pt; font-weight: 800; color: #7a2b3a; border-bottom: 1.4pt solid #7a2b3a; padding: 0 6mm 1mm; }
-  .print-root .fm-title small { font-size: 10pt; color: #7a2b3a; }
-  .fm-box { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1.1pt solid #6b6f8a; border-radius: 6mm; padding: 4mm 5mm 3mm; margin: 0 2mm; }
-  .fm-info { flex: none; font-size: 11pt; }
-  .fm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-bottom: 1.6mm; }
-  .fm-row.three { grid-template-columns: 1fr 1fr 1fr; }
-  .fm-f { display: flex; align-items: flex-end; gap: 2mm; min-width: 0; }
-  .fm-lb { font-weight: 800; white-space: nowrap; }
-  .fm-v { flex: 1; min-width: 0; border-bottom: 1pt dotted #444; min-height: 5.5mm; padding: 0 2mm; font-weight: 600; white-space: nowrap; overflow: hidden; }
-  .fm-tw { flex: 1; min-height: 0; margin-top: 3mm; border: 1.6pt solid #2f3566; border-radius: 4mm; overflow: hidden; }
-  .fm-tbl { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
-  .fm-tbl th { background: #7a2b3a !important; font-weight: 800; font-size: 10.5pt; padding: 1.4mm 1mm; border-left: 1pt solid #fff; border-bottom: 1pt solid #fff; text-align: center; line-height: 1.25; }
-  .print-root .fm-tbl th { color: #fff; }
-  .fm-tbl thead tr:last-child th { background: #f3ecee !important; }
-  .print-root .fm-tbl thead tr:last-child th { color: #7a2b3a; }
-  .fm-tbl td { border-left: 1pt solid #2f3566; border-top: 1pt solid #2f3566; padding: 1mm 2mm; vertical-align: middle; font-size: 10.5pt; }
-  .fm-tbl td:last-child, .fm-tbl th:last-child { border-left: 0; }
-  .fm-tbl td.fm-cn { text-align: center; font-weight: 800; font-size: 11.5pt; }
-  .fm-tbl td.fm-c { text-align: center; font-weight: 600; }
-  .fm-tbl td.fm-sub small { display: block; font-size: 8.5pt; font-weight: 500; }
-  .fm-ln { display: flex; align-items: flex-end; gap: 1.5mm; margin: 1.3mm 0; }
-  .fm-ln i { font-style: normal; font-weight: 700; flex: none; }
-  .fm-ln span { flex: 1; border-bottom: 1pt dotted #444; min-height: 5mm; font-weight: 600; white-space: nowrap; overflow: hidden; }
-  .fm-res { flex: none; margin-top: 3mm; font-size: 11pt; }
-  .fm-res > b { display: block; margin: 0 4mm 1mm 0; }
-  .fm-rl { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8mm; margin-bottom: 1.6mm; padding-right: 4mm; }
-  .fm-sigs { flex: none; display: flex; justify-content: space-between; gap: 8mm; padding: 5mm 10mm 3mm; font-weight: 800; font-size: 11.5pt; }
-  .fm-sig { text-align: center; max-width: 75mm; line-height: 1.6; }
-  .fm-sig.l { text-align: center; }
-  .fm-ok { font-weight: 700; margin-top: 1mm; }
-}
+/* ===== استمارة توزيع لجان المراقبة (بنفس تصميم الاستمارة الورقية) =====
+   خارج @media print لتُقاس على الشاشة قبل الطباعة (fm-measure) */
+.print-root.fm-measure { display: block !important; position: fixed; top: 0; left: -10000px; width: 194mm; direction: rtl; font-family: 'Tajawal', 'Traditional Arabic', Tahoma, Arial, sans-serif; font-size: 12pt; }
+.print-root .fm { --fm-red: #7a2b3a; --fm-grey: #9ea3a8; --fm-ink: #2f3566; }
+.fm-page { height: 270mm; display: flex; flex-direction: column; overflow: hidden; }
+.fm-page + .fm-page { break-before: page; page-break-before: always; }
+.fm-band { flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.fm-band.top { height: 11mm; background: linear-gradient(100deg, #b9bdc1 0 40%, #7a2b3a 40.2% 100%) !important; border-bottom: 1.4pt solid #7a2b3a; box-shadow: 0 2.5pt 0 #fff, 0 3.6pt 0 #9ea3a8; margin-bottom: 4mm; }
+.fm-band.bot { height: 10mm; margin-top: auto; background: #7a2b3a !important; box-shadow: 0 -2.5pt 0 #fff, 0 -4.6pt 0 #b9bdc1; }
+.fm-head { flex: none; display: grid; grid-template-columns: 1fr 34mm 1fr; align-items: center; gap: 4mm; padding: 0 4mm; }
+.print-root .fm-hs, .print-root .fm-hs * { color: #7a2b3a; font-weight: 700; line-height: 1.55; text-align: center; white-space: nowrap; }
+.print-root .fm-hs div:first-child { font-weight: 800; font-size: 1.12em; }
+.fm-logo { text-align: center; }
+.fm-logo img { height: 26mm; max-width: 34mm; object-fit: contain; }
+.print-root .fm-title { flex: none; align-self: center; margin: 4mm 0 3mm; font-size: 15pt; font-weight: 800; color: #7a2b3a; border-bottom: 1.4pt solid #7a2b3a; padding: 0 6mm 1mm; }
+.print-root .fm-title small { font-size: 10pt; color: #7a2b3a; }
+.fm-box { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1.1pt solid #6b6f8a; border-radius: 6mm; padding: 4mm 5mm 3mm; margin: 0 2mm; }
+.fm-info { flex: none; font-size: 11pt; }
+.fm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-bottom: 1.6mm; }
+.fm-row.three { grid-template-columns: 1fr 1fr 1fr; }
+.fm-f { display: flex; align-items: flex-end; gap: 2mm; min-width: 0; }
+.fm-lb { font-weight: 800; white-space: nowrap; }
+.fm-v { flex: 1; min-width: 0; border-bottom: 1pt dotted #444; min-height: 5.5mm; padding: 0 2mm; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.fm-tw { flex: 1; min-height: 0; margin-top: 3mm; border: 1.6pt solid #2f3566; border-radius: 4mm; overflow: hidden; }
+.fm-tbl { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
+.fm-tbl th { background: #7a2b3a !important; font-weight: 800; font-size: 10.5pt; white-space: nowrap; padding: 1.4mm 1mm; border-left: 1pt solid #fff; border-bottom: 1pt solid #fff; text-align: center; line-height: 1.25; }
+.print-root .fm-tbl th { color: #fff; }
+.fm-tbl thead tr:last-child th { background: #f3ecee !important; }
+.print-root .fm-tbl thead tr:last-child th { color: #7a2b3a; }
+.fm-tbl td { border-left: 1pt solid #2f3566; border-top: 1pt solid #2f3566; padding: 1mm 2mm; vertical-align: middle; font-size: 10.5pt; }
+.fm-tbl td:last-child, .fm-tbl th:last-child { border-left: 0; }
+.fm-tbl td.fm-cn { text-align: center; font-weight: 800; font-size: 11.5pt; }
+.fm-tbl td.fm-c { text-align: center; font-weight: 600; }
+.fm-tbl td.fm-sub { font-size: 10pt; line-height: 1.3; padding: 1mm; }
+.fm-tbl td.fm-sub small { display: block; font-size: 8pt; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-ln { display: flex; align-items: flex-end; gap: 1.5mm; margin: 1.3mm 0; }
+.fm-ln i { font-style: normal; font-weight: 700; flex: none; }
+.fm-ln span { flex: 1; border-bottom: 1pt dotted #444; min-height: 5mm; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.fm-res { flex: none; margin-top: 3mm; font-size: 11pt; }
+.fm-res > b { display: block; margin: 0 4mm 1mm 0; }
+.fm-rl { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8mm; margin-bottom: 1.6mm; padding-right: 4mm; }
+.fm-sigs { flex: none; display: flex; justify-content: space-between; gap: 8mm; padding: 5mm 10mm 3mm; font-weight: 800; font-size: 11.5pt; }
+.fm-sig { text-align: center; max-width: 75mm; line-height: 1.6; }
+.fm-sig.l { text-align: center; }
+.fm-ok { font-weight: 700; margin-top: 1mm; }
