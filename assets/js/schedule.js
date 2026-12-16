@@ -42,7 +42,7 @@ const Schedule = {
       <div class="toolbar">
         <h3 class="m0">${U.dateLabel(date)} ${locked ? '<span class="badge">🔒 يوم مقفل — سجل نهائي</span>' : ''}</h3>
         <span class="spacer"></span>
-        <button class="btn" data-act="printSig">🖨 كشف التوقيع الصباحي</button>
+        <button class="btn" data-act="printSig">🖨 استمارة توزيع لجان المراقبة</button>
         <button class="btn" data-act="printLoc">🖨 كشف مواقع المعلمين</button>
         ${locked ? '' : '<button class="btn warn" data-act="lockDay">✔ اعتماد وإقفال اليوم</button>'}
       </div>

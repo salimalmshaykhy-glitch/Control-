@@ -105,7 +105,7 @@ Views.reports = el => {
     <div class="card"><h3>الكشوف اليومية</h3>
       <label class="field"><span>اليوم</span><select id="r-date">${dOpts(dates)}</select></label>
       <div class="row-btns">
-        <button class="btn primary" data-act="sig">🖨 كشف التوقيع الصباحي</button>
+        <button class="btn primary" data-act="sig">🖨 استمارة توزيع لجان المراقبة</button>
         <button class="btn" data-act="loc">🖨 كشف مواقع المعلمين</button>
       </div>
       ${lockedDates.length ? `<label class="field"><span>الكشف النهائي ليوم مقفل</span><select id="r-final">${lockedDates.map(d => `<option value="${d}">${U.dateLabel(d)}</option>`).join('')}</select></label>
@@ -219,35 +219,93 @@ const Print = {
     Print.go(Print.header('معاينة الترويسة') + '<p style="text-align:center">— محتوى الكشف —</p>' + Print.footer());
   },
 
+  /** استمارة توزيع لجان المراقبة: صفحة لكل فترة بنفس تصميم الاستمارة الورقية (الشعار والترويسة من الإعدادات) */
   signatureSheet(date) {
-    const st = App.state, C = App.ctx();
-    let body = Print.header('كشف التوقيع الصباحي للمراقبين', date);
-    C.slotsOn(date).forEach(sl => {
-      body += Print.section(U.esc(C.periodName(sl.period)), Print.slotTime(date, sl.period));
-      body += `<table class="p-tbl p-sign"><colgroup><col style="width:5%"><col style="width:17%"><col style="width:21%"><col style="width:33%"><col style="width:24%"></colgroup>
-        <thead><tr><th>م</th><th>اللجنة</th><th>المادة / الصف</th><th>اسم المراقب</th><th>التوقيع</th></tr></thead><tbody>`;
-      C.activeCommittees(date, sl.period).forEach(c => {
-        const ex = C.examOf(c, date, sl.period);
-        const mains = Model.mains(st, date, sl.period, c.id);
-        const rows = Math.max(C.required(c, date, sl.period), mains.length, 1);
-        for (let i = 0; i < rows; i++) {
-          body += `<tr class="${i === 0 ? 'grp' : ''}">${i === 0 ? `<td rowspan="${rows}" class="c">${U.arNum(c.num)}</td>
-            <td rowspan="${rows}" class="c"><b>${U.committeeName(c.num)}</b>${c.hall ? `<small>${U.esc(c.hall)}</small>` : ''}</td>
-            <td rowspan="${rows}" class="c">${U.esc(ex.subject)}<small>${U.esc(c.grade)}</small></td>` : ''}
-            <td>${mains[i] ? Print.name(mains[i].staffId) : '<span class="p-blank"></span>'}</td><td></td></tr>`;
-        }
+    const st = App.state, C = App.ctx(), h = st.header;
+    const seats = Model.seatRanges(st);
+    const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+    const R = lines(h.right), L = lines(h.left);
+    const longest = Math.max(1, ...R.concat(L).map(x => x.length));
+    const fs = Math.max(8.5, Math.min(13, 300 / longest)).toFixed(1);
+    const side = (arr, cls) => `<div class="fm-hs ${cls}" style="font-size:${fs}pt">${arr.map(x => `<div>${U.esc(x)}</div>`).join('')}</div>`;
+    const sigs = (h.signatures || []).filter(Boolean);
+    const sigR = sigs.length > 1 ? sigs[0] : '', sigL = sigs.length ? sigs[sigs.length - 1] : '';
+    const mids = sigs.slice(1, -1);
+    const n = v => U.arNum(v);
+    const fld = (label, val, cls) => `<div class="fm-f ${cls || ''}"><span class="fm-lb">${label}:</span><span class="fm-v">${val || ''}</span></div>`;
+    const dateTxt = n(date.split('-').reverse().join('/')) + 'م';
+    const slots = C.slotsOn(date);
+    if (!slots.length) return UI.toast('لا توجد امتحانات في هذا اليوم', 'warn');
+    const PER = 7, LINES = 14;   // أقصى عدد لجان وأسطر مراقبين في الصفحة الواحدة
+    let pages = '';
+    slots.forEach(sl => {
+      const comms = C.activeCommittees(date, sl.period);
+      const xs = st.exams.filter(x => x.date === date && Number(x.period) === Number(sl.period) && x.start && x.end);
+      const time = xs.length ? `<bdi>${n(xs.map(x => x.start).sort()[0])}</bdi> – <bdi>${n(xs.map(x => x.end).sort().pop())}</bdi>` : '';
+      // نطاق أرقام الجلوس لكل صف في هذه الفترة
+      const grades = [];
+      comms.forEach(c => { if (!grades.includes(c.grade)) grades.push(c.grade); });
+      const ranges = grades.map(g => {
+        const cs = comms.filter(c => c.grade === g && seats[c.id] && seats[c.id].to);
+        return { g, from: cs.length ? Math.min(...cs.map(c => seats[c.id].from)) : '', to: cs.length ? Math.max(...cs.map(c => seats[c.id].to)) : '' };
       });
-      body += '</tbody></table>';
+      while (ranges.length < 3) ranges.push({ g: '', from: '', to: '' });
+      const res = Model.reserves(st, date, sl.period);
+      const resN = Math.max(2, res.length);
+      const chunks = [];
+      // تقسيم اللجان على صفحات حسب عدد أسطر المراقبين حتى لا تزدحم الصفحة
+      let cur = [], used = 0;
+      comms.forEach(c => {
+        const k = Math.max(C.required(c, date, sl.period), Model.mains(st, date, sl.period, c.id).length, 2);
+        if (cur.length && (cur.length >= PER || used + k > LINES)) { chunks.push(cur); cur = []; used = 0; }
+        cur.push(c); used += k;
+      });
+      if (cur.length) chunks.push(cur);
+      if (!chunks.length) chunks.push([]);
+      chunks.forEach((part, pi) => {
+        const rows = part.map(c => {
+          const ex = C.examOf(c, date, sl.period);
+          const mains = Model.mains(st, date, sl.period, c.id);
+          const k = Math.max(C.required(c, date, sl.period), mains.length, 2);
+          const nm = [], sg = [];
+          for (let i = 0; i < k; i++) {
+            nm.push(`<div class="fm-ln"><i>${n(i + 1)}-</i><span>${mains[i] ? Print.name(mains[i].staffId) : ''}</span></div>`);
+            sg.push(`<div class="fm-ln"><i>${n(i + 1)}-</i><span></span></div>`);
+          }
+          const sr = seats[c.id] || {};
+          return `<tr><td class="fm-cn">${U.ordinal(c.num)}</td><td class="fm-nm">${nm.join('')}</td>
+            <td class="fm-c">${c.students ? n(c.students) : ''}</td><td class="fm-c">${sr.to ? n(sr.from) : ''}</td><td class="fm-c">${sr.to ? n(sr.to) : ''}</td>
+            <td class="fm-c fm-sub">${U.esc(ex.subject || '')}${grades.length > 1 ? `<small>${U.esc(c.grade)}</small>` : ''}</td><td class="fm-nm">${sg.join('')}</td></tr>`;
+        }).join('');
+        const resHtml = pi === chunks.length - 1 ? `<div class="fm-res"><b>المراقبين الاحتياط</b>${Array.from({ length: resN }, (_, i) =>
+          `<div class="fm-rl"><div class="fm-f fm-grow"><span class="fm-lb">${n(i + 1)}-</span><span class="fm-v">${res[i] ? Print.name(res[i].staffId) : ''}</span></div>${fld('التوقيع', '', 'fm-sg')}</div>`).join('')}</div>` : '';
+        pages += `<section class="fm-page">
+          <div class="fm-band top"></div>
+          <div class="fm-head">${side(R, 'r')}<div class="fm-logo">${h.logo ? `<img src="${h.logo}" alt="">` : ''}</div>${side(L, 'l')}</div>
+          <h1 class="fm-title">استمارة توزيع لجان المراقبة${chunks.length > 1 ? ` <small>(${n(pi + 1)}/${n(chunks.length)})</small>` : ''}</h1>
+          <div class="fm-box">
+            <div class="fm-info">
+              <div class="fm-row">${fld('اليوم', U.dayName(date))}${fld('التاريخ', dateTxt)}</div>
+              <div class="fm-row">${fld('الفترة', U.esc(C.periodName(sl.period)))}${fld('الزمن', time)}</div>
+              ${ranges.map(r => `<div class="fm-row three">${fld('من', r.from !== '' ? n(r.from) : '')}${fld('إلى', r.to !== '' ? n(r.to) : '')}${fld('الصف', U.esc(r.g))}</div>`).join('')}
+            </div>
+            <div class="fm-tw"><table class="fm-tbl">
+              <colgroup><col style="width:12%"><col style="width:28%"><col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:14%"><col style="width:21%"></colgroup>
+              <thead><tr><th rowspan="2">اللجنة</th><th rowspan="2">اسماء المراقبين</th><th rowspan="2">عدد<br>الطلاب</th><th colspan="2">أرقام الجلوس</th><th rowspan="2">المادة</th><th rowspan="2">التوقيع</th></tr>
+              <tr><th>من</th><th>إلى</th></tr></thead>
+              <tbody>${rows || '<tr><td colspan="7" class="fm-c">—</td></tr>'}</tbody></table></div>
+            ${resHtml}
+          </div>
+          <div class="fm-sigs">
+            <div class="fm-sig r">${U.esc(sigR)}</div>
+            ${mids.map(m => `<div class="fm-sig m">${U.esc(m)}</div>`).join('')}
+            <div class="fm-sig l"><div>${U.esc(sigL)}</div><div class="fm-ok">يعتمد ،،،</div></div>
+          </div>
+          <div class="fm-band bot"></div>
+        </section>`;
+      });
     });
-    const res = [];
-    C.slotsOn(date).forEach(sl => Model.reserves(st, date, sl.period).forEach(a => res.push([a, sl])));
-    if (res.length) {
-      body += Print.section('المراقبون الاحتياط');
-      body += `<table class="p-tbl p-sign"><colgroup><col style="width:5%"><col style="width:43%"><col style="width:28%"><col style="width:24%"></colgroup>
-        <thead><tr><th>م</th><th>الاسم</th><th>الفترة</th><th>التوقيع</th></tr></thead><tbody>${res.map(([a, sl], i) =>
-        `<tr><td class="c">${U.arNum(i + 1)}</td><td>${Print.name(a.staffId)}</td><td class="c">${U.esc(C.periodName(sl.period))}</td><td></td></tr>`).join('')}</tbody></table>`;
-    }
-    Print.go(body + Print.footer());
+    Print.go(`<style>@page{size:A4 portrait;margin:7mm 8mm}</style><div class="fm">${pages}</div>`);
   },
 
   dailyLocations(date) {
