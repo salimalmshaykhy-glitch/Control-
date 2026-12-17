@@ -371,10 +371,23 @@ document.addEventListener('contextmenu',function(ev){ev.preventDefault()});
     ov.className = 'rs-play';
     ov.innerHTML = `<iframe title="عرض قواعد التصحيح"></iframe><button class="rs-x" aria-label="إغلاق">✕ إغلاق (Esc)</button>`;
     ov.querySelector('iframe').srcdoc = Rules.doc(cfg, Rules.snapshot(App.state));
-    const close = () => { document.removeEventListener('keydown', key); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); ov.remove(); };
-    const key = e => { if (e.key === 'Escape') close(); };
+    let closed = false;
+    const close = () => {
+      if (closed) return; closed = true;
+      document.removeEventListener('keydown', key, true);
+      document.removeEventListener('fullscreenchange', fs);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      ov.remove();
+    };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+    // Esc في وضع ملء الشاشة يلتقطه المتصفح نفسه ويخرج من ملء الشاشة: عندها نغلق العرض أيضاً
+    const fs = () => { if (!document.fullscreenElement) close(); };
     ov.querySelector('.rs-x').onclick = close;
-    document.addEventListener('keydown', key);
+    document.addEventListener('keydown', key, true);
+    document.addEventListener('fullscreenchange', fs);
+    // الضغط على Esc والتركيز داخل إطار العرض
+    const fr = ov.querySelector('iframe');
+    fr.addEventListener('load', () => { try { fr.contentDocument.addEventListener('keydown', key, true); } catch (e) {} });
     document.body.appendChild(ov);
     if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {});
   },

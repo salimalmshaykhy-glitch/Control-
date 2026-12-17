@@ -463,6 +463,8 @@ const Slideshow = {
       if (Slideshow.active() && Date.now() - Slideshow.shownAt > 800) Slideshow.hide();
     };
     ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'].forEach(ev => window.addEventListener(ev, reset, { passive: true }));
+    // الخروج من ملء الشاشة (Esc) يغلق شاشة العرض أيضاً
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && Slideshow.active()) Slideshow.hide(); });
     setInterval(() => {
       if (!Slideshow.active() && Date.now() - Slideshow.last >= Slideshow.IDLE_MS && !U.$('.modal-backdrop') && !U.$('.scr-present') && !U.$('#shell').hidden) Slideshow.show();
     }, 5000);
