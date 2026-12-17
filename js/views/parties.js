@@ -6,16 +6,20 @@ import { $, $$, esc, money, openModal, closeModal, toast, confirmBox } from '../
 
 /** نافذة إضافة/تعديل طرف. onSaved(party) */
 export function partyModal(kind, party, onSaved) {
-  const p = party || { kind, name: '', vatNo: '', crNo: '', phone: '', address: '', notes: '' };
+  const p = party || { kind, name: '', nameEn: '', vatNo: '', crNo: '', phone: '', address: '', addressEn: '', notes: '' };
   const m = openModal(`${party ? 'تعديل' : 'إضافة'} ${PARTY_KINDS[p.kind].label}`, `
     <form class="grid" id="party-form">
       <label class="field">الاسم * <input name="name" value="${esc(p.name)}" required></label>
+      <label class="field">الاسم بالإنجليزية (للفاتورة الإنجليزية) <input name="nameEn" value="${esc(p.nameEn || '')}" dir="ltr"></label>
       <div class="grid two">
         <label class="field">الرقم الضريبي <input name="vatNo" value="${esc(p.vatNo)}" class="num-in"></label>
         <label class="field">السجل التجاري <input name="crNo" value="${esc(p.crNo)}" class="num-in"></label>
       </div>
       <label class="field">الهاتف <input name="phone" value="${esc(p.phone)}" inputmode="tel" class="num-in"></label>
-      <label class="field">العنوان <input name="address" value="${esc(p.address)}"></label>
+      <div class="grid two">
+        <label class="field">العنوان <input name="address" value="${esc(p.address)}"></label>
+        <label class="field">العنوان بالإنجليزية <input name="addressEn" value="${esc(p.addressEn || '')}" dir="ltr"></label>
+      </div>
       <label class="field">ملاحظات <input name="notes" value="${esc(p.notes)}"></label>
       <div class="actions"><button class="btn">حفظ</button><button type="button" class="btn ghost" data-close>إلغاء</button></div>
     </form>`);
@@ -28,7 +32,7 @@ export function partyModal(kind, party, onSaved) {
     const dup = store.parties(p.kind).find((x) => x.name === name && x.id !== p.id);
     if (dup) return toast('يوجد طرف بنفس الاسم', 'err');
     const saved = store.saveParty({
-      ...p, name, vatNo: f.vatNo.value.trim(), crNo: f.crNo.value.trim(), phone: f.phone.value.trim(),
+      ...p, name, nameEn: f.nameEn.value.trim(), addressEn: f.addressEn.value.trim(), vatNo: f.vatNo.value.trim(), crNo: f.crNo.value.trim(), phone: f.phone.value.trim(),
       address: f.address.value.trim(), notes: f.notes.value.trim(),
     });
     closeModal();

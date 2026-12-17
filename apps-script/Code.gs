@@ -11,8 +11,8 @@
 
 var SCHEMA = {
   Settings: ['key', 'value'],
-  Items: ['id', 'name', 'size', 'unit', 'sellPrice', 'buyPrice', 'taxStatus', 'openingQty', 'active', 'sort'],
-  Parties: ['id', 'kind', 'name', 'vatNo', 'crNo', 'phone', 'address', 'notes'],
+  Items: ['id', 'name', 'size', 'unit', 'sellPrice', 'buyPrice', 'taxStatus', 'openingQty', 'active', 'sort', 'nameEn'],
+  Parties: ['id', 'kind', 'name', 'vatNo', 'crNo', 'phone', 'address', 'notes', 'nameEn', 'addressEn'],
   Invoices: ['id', 'type', 'number', 'seq', 'date', 'partyId', 'partyName', 'partyVat', 'vatEnabled', 'vatRate', 'priceMode',
     'discountType', 'discountValue', 'gross', 'discount', 'netStandard', 'netZero', 'netExempt', 'netNoVat', 'net', 'vat', 'total',
     'paid', 'balance', 'status', 'notes', 'sourceId', 'convertedTo', 'createdAt', 'updatedAt'],
@@ -123,7 +123,12 @@ function Table_(name) {
   this.name = name;
   var lastCol = Math.max(this.sh.getLastColumn(), 1);
   this.headers = this.sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
-  if (!this.headers[0]) { ensureSheet_(ss, name); this.headers = SCHEMA[name].slice(); }
+  var missing = SCHEMA[name].some(function (h) { return this.headers.indexOf(h) === -1; }, this);
+  if (!this.headers[0] || missing) {
+    // ورقة جديدة أو ينقصها أعمدة أُضيفت في إصدار أحدث
+    ensureSheet_(ss, name);
+    this.headers = this.sh.getRange(1, 1, 1, this.sh.getLastColumn()).getValues()[0].map(String);
+  }
   var last = this.sh.getLastRow();
   this.rows = last > 1 ? this.sh.getRange(2, 1, last - 1, this.headers.length).getValues() : [];
   this.origLen = this.rows.length;

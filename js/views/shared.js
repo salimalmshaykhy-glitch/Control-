@@ -18,7 +18,7 @@ export function invoiceCard(inv) {
 }
 
 /** رأس المنشأة للمستندات المطبوعة */
-export function docHeader() {
+export function docHeader(lang = 'ar') {
   const s = store.settings();
   const arLines = [
     s.addressAr,
@@ -28,16 +28,17 @@ export function docHeader() {
     s.vatNo && `الرقم الضريبي: <span class="num">${esc(s.vatNo)}</span>`,
   ].filter(Boolean);
   const enLines = [
+    s.addressEn,
     [s.poBox && `P.O. Box: ${s.poBox}`, s.postalCode && `P.C.: ${s.postalCode}`].filter(Boolean).join(' — '),
     s.phone && `Tel: ${esc(s.phone)}`,
     s.crNo && `C.R. No: ${esc(s.crNo)}`,
     s.vatNo && `VATIN: ${esc(s.vatNo)}`,
   ].filter(Boolean);
-  return `<div class="d-head">
-    <div class="ar"><h1>${esc(s.nameAr || 'اسم المنشأة')}</h1><div class="lines">${arLines.map((l) => `<div>${l.includes('<span') ? l : esc(l)}</div>`).join('')}</div></div>
-    <div class="d-logo">${s.logo ? `<img src="${s.logo}" alt="">` : ''}</div>
-    <div class="en"><h1>${esc(s.nameEn || '')}</h1><div class="lines">${enLines.map((l) => `<div>${esc(l)}</div>`).join('')}</div></div>
-  </div>`;
+  const ar = `<div class="ar" dir="rtl"><h1>${esc(s.nameAr || 'اسم المنشأة')}</h1><div class="lines">${arLines.map((l) => `<div>${l.includes('<span') ? l : esc(l)}</div>`).join('')}</div></div>`;
+  const en = `<div class="en" dir="ltr"><h1>${esc(s.nameEn || '')}</h1><div class="lines">${enLines.map((l) => `<div>${esc(l)}</div>`).join('')}</div></div>`;
+  const logo = `<div class="d-logo">${s.logo ? `<img src="${s.logo}" alt="">` : ''}</div>`;
+  // في الفاتورة الإنجليزية (ltr) يكون العمود الأول على اليسار، فنضع الإنجليزي أولًا
+  return `<div class="d-head">${lang === 'en' ? en + logo + ar : ar + logo + en}</div>`;
 }
 
 /** نافذة إضافة/تعديل دفعة. onSave(payment) */

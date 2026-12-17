@@ -49,7 +49,10 @@ function company(el) {
       </div>
       <label class="field">اسم المنشأة بالعربية <input name="nameAr" value="${esc(s.nameAr)}"></label>
       <label class="field">اسم المنشأة بالإنجليزية <input name="nameEn" value="${esc(s.nameEn)}" dir="ltr"></label>
-      <label class="field">العنوان <input name="addressAr" value="${esc(s.addressAr)}" placeholder="مثال: صحار، سلطنة عُمان"></label>
+      <div class="grid two">
+        <label class="field">العنوان <input name="addressAr" value="${esc(s.addressAr)}" placeholder="مثال: صحار، سلطنة عُمان"></label>
+        <label class="field">العنوان بالإنجليزية <input name="addressEn" value="${esc(s.addressEn)}" dir="ltr" placeholder="Sohar, Sultanate of Oman"></label>
+      </div>
       <div class="grid two">
         <label class="field">ص.ب <input name="poBox" value="${esc(s.poBox)}" class="num-in"></label>
         <label class="field">الرمز البريدي <input name="postalCode" value="${esc(s.postalCode)}" class="num-in"></label>
@@ -60,7 +63,11 @@ function company(el) {
         <label class="field">الرقم الضريبي <input name="vatNo" value="${esc(s.vatNo)}" class="num-in"></label>
       </div>
       <label class="field">العملة (تظهر في الفاتورة) <input name="currency" value="${esc(s.currency)}"></label>
-      <label class="field">ملاحظة أسفل الفاتورة <input name="footerNote" value="${esc(s.footerNote)}"></label>
+      <div class="grid two">
+        <label class="field">ملاحظة أسفل الفاتورة <input name="footerNote" value="${esc(s.footerNote)}"></label>
+        <label class="field">الملاحظة بالإنجليزية <input name="footerNoteEn" value="${esc(s.footerNoteEn)}" dir="ltr"></label>
+      </div>
+      <label class="field">لغة الفاتورة الافتراضية عند العرض <select name="printLang">${options([['ar', 'العربية'], ['en', 'English']], s.printLang)}</select></label>
       <div class="actions"><button class="btn">حفظ</button></div>
     </form>`;
   $('#logo', el).onchange = async (e) => {
@@ -76,7 +83,7 @@ function company(el) {
     e.preventDefault();
     const f = e.target;
     const patch = { logo };
-    ['nameAr', 'nameEn', 'addressAr', 'poBox', 'postalCode', 'phone', 'crNo', 'vatNo', 'currency', 'footerNote'].forEach((k) => (patch[k] = f[k].value.trim()));
+    ['nameAr', 'nameEn', 'addressAr', 'addressEn', 'poBox', 'postalCode', 'phone', 'crNo', 'vatNo', 'currency', 'footerNote', 'footerNoteEn', 'printLang'].forEach((k) => (patch[k] = f[k].value.trim()));
     store.saveSettings(patch);
     toast('تم حفظ بيانات المنشأة');
   };

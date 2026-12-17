@@ -41,8 +41,8 @@ export const UNITS = ['كرتون', 'حبة'];
 /** أعمدة كل ورقة في Google Sheets (يجب أن تطابق apps-script/Code.gs) */
 export const SCHEMA = {
   Settings: ['key', 'value'],
-  Items: ['id', 'name', 'size', 'unit', 'sellPrice', 'buyPrice', 'taxStatus', 'openingQty', 'active', 'sort'],
-  Parties: ['id', 'kind', 'name', 'vatNo', 'crNo', 'phone', 'address', 'notes'],
+  Items: ['id', 'name', 'size', 'unit', 'sellPrice', 'buyPrice', 'taxStatus', 'openingQty', 'active', 'sort', 'nameEn'],
+  Parties: ['id', 'kind', 'name', 'vatNo', 'crNo', 'phone', 'address', 'notes', 'nameEn', 'addressEn'],
   Invoices: ['id', 'type', 'number', 'seq', 'date', 'partyId', 'partyName', 'partyVat', 'vatEnabled', 'vatRate', 'priceMode',
     'discountType', 'discountValue', 'gross', 'discount', 'netStandard', 'netZero', 'netExempt', 'netNoVat', 'net', 'vat', 'total',
     'paid', 'balance', 'status', 'notes', 'sourceId', 'convertedTo', 'createdAt', 'updatedAt'],
@@ -64,7 +64,10 @@ export const DEFAULT_SETTINGS = {
   crNo: '',
   vatNo: '',
   addressAr: '',
+  addressEn: '',
   footerNote: 'شكرًا لتعاملكم معنا',
+  footerNoteEn: 'Thank you for your business',
+  printLang: 'ar',
   currency: 'ر.ع.',
   vatEnabled: true,
   vatRate: 5,
@@ -72,6 +75,21 @@ export const DEFAULT_SETTINGS = {
   numberPad: 4,
   ...Object.fromEntries(TYPE_KEYS.flatMap((t) => [[`prefix_${t}`, TYPES[t].prefix], [`start_${t}`, 1]])),
 };
+
+// ---------- الترجمة الإنجليزية للطباعة ----------
+export const FLAVOR_EN = {
+  'كولا': 'Cola', 'حمضيات': 'Citrus', 'ليمون': 'Lemon', 'توت': 'Berry', 'برتقال': 'Orange',
+  'كولا دايت': 'Diet Cola', 'ليمون زيرو': 'Lemon Zero', 'صودا مياه غازية': 'Soda Water', 'كوكتيل': 'Cocktail',
+};
+export const UNIT_EN = { 'كرتون': 'Carton', 'حبة': 'Piece' };
+export const TAX_STATUS_EN = { standard: 'Standard', zero: 'Zero-rated 0%', exempt: 'Exempt' };
+export const PAY_METHODS_EN = { cash: 'Cash', transfer: 'Bank Transfer', cheque: 'Cheque' };
+export const STATUS_EN = { paid: 'Paid', partial: 'Partially Paid', unpaid: 'Unpaid', open: 'Open', converted: 'Converted' };
+export const PARTY_EN = { customer: 'Customer', supplier: 'Supplier' };
+/** "250 مل" ← "250 ml" ، "1 لتر" ← "1 L" */
+export function sizeEn(size) {
+  return String(size || '').replace(/\s*مل\b|\s*مل$/g, ' ml').replace(/\s*لتر/g, ' L').replace(/\s+/g, ' ').trim();
+}
 
 const SIZE_ORDER = ['250 مل', '300 مل', '1 لتر', '2 لتر'];
 export function sizeRank(size) {
@@ -93,6 +111,7 @@ export function defaultItems() {
   return list.map((x, i) => ({
     id: 'itm' + String(i + 1).padStart(3, '0'),
     name: x.name,
+    nameEn: FLAVOR_EN[x.name] || '',
     size: x.size,
     unit: 'كرتون',
     sellPrice: x.price,

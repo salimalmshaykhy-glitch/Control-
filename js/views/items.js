@@ -9,7 +9,10 @@ function itemModal(item) {
   const sizes = [...new Set(store.items().map((i) => i.size))].sort((a, b) => sizeRank(a) - sizeRank(b));
   const m = openModal(item ? 'تعديل صنف' : 'صنف جديد', `
     <form class="grid" id="item-form">
-      <label class="field">اسم الصنف * <input name="name" value="${esc(it.name)}" required></label>
+      <div class="grid two">
+        <label class="field">اسم الصنف * <input name="name" value="${esc(it.name)}" required></label>
+        <label class="field">الاسم بالإنجليزية <input name="nameEn" value="${esc(it.nameEn || '')}" dir="ltr" placeholder="Cola"></label>
+      </div>
       <div class="grid two">
         <label class="field">حجم العبوة * <input name="size" list="sizes" value="${esc(it.size)}" placeholder="مثال: 250 مل" required>
           <datalist id="sizes">${sizes.map((s) => `<option value="${esc(s)}">`).join('')}</datalist></label>
@@ -31,7 +34,7 @@ function itemModal(item) {
     e.preventDefault();
     const f = e.target;
     store.saveItem({
-      ...it, name: f.name.value.trim(), size: f.size.value.trim(), unit: f.unit.value,
+      ...it, name: f.name.value.trim(), nameEn: f.nameEn.value.trim(), size: f.size.value.trim(), unit: f.unit.value,
       sellPrice: r3(num(f.sellPrice.value)), buyPrice: r3(num(f.buyPrice.value)), taxStatus: f.taxStatus.value,
       openingQty: num(f.openingQty.value), active: f.active.checked,
     });
@@ -59,7 +62,7 @@ export function renderItems(el) {
           <thead><tr><th>الصنف</th><th>الوحدة</th><th class="n">سعر البيع</th><th class="n">سعر الشراء</th><th>الضريبة</th><th></th></tr></thead>
           <tbody>${list.filter((i) => i.size === s).map((i) => `
             <tr class="${i.active ? '' : 'muted'}">
-              <td><b>${esc(i.name)}</b>${i.active ? '' : ' <span class="badge s-converted">موقوف</span>'}</td>
+              <td><b>${esc(i.name)}</b>${i.nameEn ? ` <span class="muted small" dir="ltr">${esc(i.nameEn)}</span>` : ''}${i.active ? '' : ' <span class="badge s-converted">موقوف</span>'}</td>
               <td>${esc(i.unit)}</td>
               <td class="n">${money(i.sellPrice)}</td>
               <td class="n">${i.buyPrice ? money(i.buyPrice) : '<span class="neg">—</span>'}</td>
@@ -82,9 +85,9 @@ export function renderItems(el) {
   $('#defaults', el).onclick = () => { store.resetItemsToDefault(); toast('تمت إضافة الأصناف الناقصة'); };
   $('#xls', el).onclick = () => exportExcel('الأصناف', [{
     name: 'الأصناف',
-    rows: [['الصنف', 'الحجم', 'الوحدة', 'سعر البيع', 'سعر الشراء', 'الحالة الضريبية', 'الرصيد الافتتاحي', 'نشط'],
-      ...list.map((i) => [i.name, i.size, i.unit, i.sellPrice, i.buyPrice, TAX_STATUS[i.taxStatus], i.openingQty, i.active ? 'نعم' : 'لا'])],
-    cols: { 6: 'int' },
+    rows: [['الصنف', 'Item (EN)', 'الحجم', 'الوحدة', 'سعر البيع', 'سعر الشراء', 'الحالة الضريبية', 'الرصيد الافتتاحي', 'نشط'],
+      ...list.map((i) => [i.name, i.nameEn || '', i.size, i.unit, i.sellPrice, i.buyPrice, TAX_STATUS[i.taxStatus], i.openingQty, i.active ? 'نعم' : 'لا'])],
+    cols: { 7: 'int' },
   }]);
 }
 

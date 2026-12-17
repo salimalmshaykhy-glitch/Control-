@@ -1,6 +1,6 @@
 // قاعدة البيانات المحلية + المزامنة مع Google Apps Script
 import { num, r3, uid, today } from './util.js';
-import { SCHEMA, NUMERIC, BOOLEAN, DEFAULT_SETTINGS, TYPES, defaultItems } from './schema.js';
+import { SCHEMA, NUMERIC, BOOLEAN, DEFAULT_SETTINGS, TYPES, FLAVOR_EN, defaultItems } from './schema.js';
 import { computeInvoice } from './calc.js';
 
 const DB_KEY = 'fawater_db_v1';
@@ -28,10 +28,22 @@ export function init() {
   try { conn = { ...conn, ...JSON.parse(localStorage.getItem(CONN_KEY)) }; } catch { /* */ }
   try { sync.lastSync = JSON.parse(localStorage.getItem(META_KEY))?.lastSync || ''; } catch { /* */ }
   sync.pending = queue.length;
+  fillEnglishNames();
 
   window.addEventListener('online', () => syncNow());
   setInterval(() => { if (document.visibilityState === 'visible') syncNow({ quiet: true }); }, 90_000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow({ quiet: true }); });
+}
+
+/** إضافة الاسم الإنجليزي للأصناف المعروفة التي حُفظت قبل إضافة هذا الحقل */
+function fillEnglishNames() {
+  db.items.forEach((it) => {
+    if (!it.nameEn && FLAVOR_EN[it.name]) {
+      it.nameEn = FLAVOR_EN[it.name];
+      enqueue({ key: 'Items:' + it.id, op: 'upsert', sheet: 'Items', row: pick('Items', it) });
+    }
+  });
+  persist();
 }
 
 function persist() {
@@ -328,6 +340,7 @@ async function pullAll() {
   }
   if (queue.length) return; // تغييرات جديدة حدثت أثناء السحب
   db = fromServer(d);
+  fillEnglishNames();
   persist();
   emit('all');
 }
