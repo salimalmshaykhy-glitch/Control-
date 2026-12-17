@@ -43,7 +43,7 @@ const Schedule = {
         <span class="spacer"></span>
         <button class="btn" data-act="printSig">🖨 استمارة توزيع لجان المراقبة</button>
         <button class="btn" data-act="printLoc">🖨 كشف مواقع المعلمين</button>
-        ${locked ? '' : '<button class="btn warn" data-act="lockDay">✔ اعتماد وإقفال اليوم</button>'}
+        ${locked ? '<button class="btn danger-ghost" data-act="unlockDay" title="خاص برئيس الكنترول: يتطلب رمزه">🔓 فتح قفل اليوم</button>' : '<button class="btn warn" data-act="lockDay">✔ اعتماد وإقفال اليوم</button>'}
       </div>
       ${sel ? `<div class="selbar">تم اختيار <b>${U.esc(selName)}</b> — اضغط على لجنة أو خانة الاحتياط أو مراقب آخر للتبديل. <button class="btn sm" data-act="unselect">إلغاء</button></div>` : ''}
       ${!locked ? '<p class="muted hint-line">اسحب المراقب وأفلته في لجنة أخرى أو فترة أخرى (أو اضغط عليه ثم على الوجهة). كل تعديل يدوي يُثبَّت 📌.</p>' : ''}
@@ -200,6 +200,7 @@ const Schedule = {
       printSig: () => Print.signatureSheet(Schedule.date),
       printLoc: () => Print.dailyLocations(Schedule.date),
       lockDay: () => Schedule.lockDay(Schedule.date),
+      unlockDay: () => Schedule.unlockDay(Schedule.date),
       unselect: () => { Schedule.selected = null; App.render(); },
       showShorts: () => Schedule.showShorts(),
       unpin: d => App.mutate('إلغاء تثبيت ' + Schedule.label(d.id), st => {
@@ -431,6 +432,37 @@ const Schedule = {
       st.days[date] = { locked: true, lockedAt: new Date().toISOString(), lockedBy: Api.deviceName };
     }, { kind: 'dayClosed', date });
     if (ok) Sync.save();
+  },
+
+  /** فتح قفل يوم مقفل: لرئيس الكنترول فقط، بعد إدخال رمزه في كل مرة ثم التأكيد */
+  async unlockDay(date) {
+    if (!Schedule.isLocked(date)) return;
+    if (!Guard.hasPin()) {
+      return UI.alert('فتح قفل اليوم خاص برئيس الكنترول. عيّن «رمز رئيس الكنترول» أولاً من صفحة الإعدادات، ثم أعد المحاولة.', 'فتح قفل اليوم');
+    }
+    const w = await UI.modal({
+      title: '🔓 فتح قفل اليوم — رئيس الكنترول',
+      body: `<p class="muted">يوم ${U.dateLabel(date)} مقفل سجلاً نهائياً. فتحه خاص برئيس الكنترول، اكتب رمزك للمتابعة.</p>
+        <form onsubmit="return false"><input type="password" name="pin" dir="ltr" autocomplete="off" placeholder="رمز رئيس الكنترول" class="pin-in"></form><p class="err pin-err"></p>`,
+      buttons: [{ id: null, label: 'إلغاء' }, {
+        id: 'ok', label: 'متابعة', cls: 'primary',
+        validate: async m => {
+          const err = await Guard.tryUnlock(m.querySelector('[name=pin]').value);
+          m.querySelector('.pin-err').textContent = err;
+          return !err;
+        },
+      }],
+      onOpen: m => { const i = m.querySelector('[name=pin]'); i.focus(); i.addEventListener('keydown', e => { if (e.key === 'Enter') m.querySelector('.modal-foot .primary').click(); }); },
+    });
+    if (w !== 'ok') return;
+    App.renderStatus();
+    const msg = `سيُفتح قفل يوم ${U.dateLabel(date)} ويصبح قابلاً للتعديل من جديد (التوزيع، الغياب، الاحتياط).\n\nبعد إنهاء التعديل أعد اعتماده وإقفاله.`;
+    if (!(await UI.confirm(msg, 'تأكيد فتح قفل اليوم', 'فتح القفل', true))) return;
+    const ok = await App.mutate('فتح قفل يوم ' + date + ' (رئيس الكنترول)', st => {
+      const prev = st.days[date] || {};
+      st.days[date] = { locked: false, unlockedAt: new Date().toISOString(), unlockedBy: Api.deviceName, prevLockedAt: prev.lockedAt || '' };
+    });
+    if (ok) { Sync.save(); UI.toast('فُتح قفل اليوم، ويمكن تعديله الآن', 'ok'); }
   },
 
   showShorts() {
