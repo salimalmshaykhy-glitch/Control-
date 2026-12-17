@@ -23,18 +23,19 @@ const ICONS = {
 };
 const icon = (name, size) => `<svg class="ico" width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[name] || ''}"/></svg>`;
 
+// بترتيب سير العمل: إدخال البيانات ← التحقق ← التوزيع ← المتابعة ← المخرجات
 const NAV = [
   ['dashboard', 'لوحة التحكم'],
-  ['schedule', 'التوزيع والمتابعة اليومية'],
-  ['grid', 'جدول التوزيع اليدوي'],
-  ['progress', 'إنجاز المواد'],
-  ['reports', 'التقارير والإحصائيات'],
-  ['screens', 'الشاشات'],
-  ['planning', 'كفاية الكادر والأنصبة'],
   ['exams', 'جداول الامتحانات'],
   ['committees', 'اللجان'],
   ['staff', 'الكادر البشري'],
   ['exemptions', 'الإعفاءات'],
+  ['planning', 'كفاية الكادر والأنصبة'],
+  ['schedule', 'التوزيع والمتابعة اليومية'],
+  ['grid', 'جدول التوزيع اليدوي'],
+  ['progress', 'إنجاز المواد'],
+  ['screens', 'الشاشات'],
+  ['reports', 'التقارير والإحصائيات'],
   ['settings', 'الإعدادات'],
 ];
 
