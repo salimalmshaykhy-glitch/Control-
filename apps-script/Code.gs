@@ -78,7 +78,8 @@ function doGet(e) {
     var p = e.parameter || {};
     checkToken_(p.token);
     if (p.action === 'ping') return { name: SpreadsheetApp.getActiveSpreadsheet().getName() };
-    if (p.action === 'all') return { data: readAll_() };
+    if (p.action === 'rev') return { rev: getRev_() };
+    if (p.action === 'all') return { data: readAll_(), rev: getRev_() };
     throw new Error('إجراء غير معروف');
   });
 }
@@ -90,9 +91,14 @@ function doPost(e) {
     var lock = LockService.getScriptLock();
     lock.waitLock(30000);
     try {
-      if (body.action === 'ops') return applyOps_(body.ops || []);
-      if (body.action === 'importAll') return importAll_(body.data || {});
-      throw new Error('إجراء غير معروف');
+      var revBefore = getRev_();
+      var out;
+      if (body.action === 'ops') out = applyOps_(body.ops || []);
+      else if (body.action === 'importAll') out = importAll_(body.data || {});
+      else throw new Error('إجراء غير معروف');
+      out.revBefore = revBefore;
+      out.rev = bumpRev_();
+      return out;
     } finally {
       lock.releaseLock();
     }
@@ -113,6 +119,17 @@ function handle_(fn) {
 function checkToken_(t) {
   var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
   if (token && t !== token) throw new Error('الرمز السري غير صحيح');
+}
+
+/** رقم نسخة البيانات: يتغير مع كل كتابة، لتعرف الأجهزة متى تسحب البيانات من جديد */
+function getRev_() {
+  return PropertiesService.getScriptProperties().getProperty('REV') || '0';
+}
+
+function bumpRev_() {
+  var rev = String(Date.now());
+  PropertiesService.getScriptProperties().setProperty('REV', rev);
+  return rev;
 }
 
 // ================= جداول في الذاكرة =================

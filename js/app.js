@@ -10,6 +10,10 @@ import { renderItems } from './views/items.js';
 import { renderParties } from './views/parties.js';
 import { renderReports, renderStatement, renderStock, renderTax } from './views/reports.js';
 import { renderSettings, renderMore } from './views/settings.js';
+import { renderMobileHome, renderSetup, renderMobileSettings } from './views/mobile.js';
+
+/** وضع تطبيق الهاتف (app/index.html): إدخال البيانات فقط */
+const MOBILE = document.body.dataset.mode === 'mobile';
 
 const routes = {
   '': { view: renderDashboard, nav: 'home', title: 'الرئيسية' },
@@ -28,6 +32,17 @@ const routes = {
   more: { view: renderMore, nav: 'more', title: 'الإدارة' },
 };
 
+// شاشات تطبيق الهاتف: إنشاء الفواتير وتسجيل الدفعات وإضافة الزبائن والموردين
+const mobileRoutes = {
+  '': { view: renderMobileHome, nav: 'home', title: 'إدخال سريع' },
+  invoices: { ...routes.invoices, title: 'الفواتير' },
+  new: routes.new, edit: routes.edit, convert: routes.convert, invoice: routes.invoice,
+  parties: { ...routes.parties, nav: 'parties' },
+  settings: { view: renderMobileSettings, nav: 'settings', title: 'الاتصال' },
+  setup: { view: renderSetup, nav: 'settings', title: 'إعداد التطبيق', form: true },
+};
+const table = MOBILE ? mobileRoutes : routes;
+
 let current = null;
 
 function parseHash() {
@@ -40,11 +55,11 @@ function parseHash() {
 
 function render() {
   const r = parseHash();
-  const route = routes[r.name] || routes[''];
+  const route = table[r.name] || table[''];
   current = { ...r, route };
   closeModal();
   $$('.tabbar [data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === route.nav));
-  document.title = `${route.title} — ${store.settings().nameAr || 'نظام الفواتير'}`;
+  document.title = `${route.title} — ${store.settings().nameAr || (MOBILE ? 'إدخال الفواتير' : 'نظام الفواتير')}`;
   const el = $('#view');
   el.innerHTML = '';
   el.scrollTop = 0;
@@ -110,9 +125,15 @@ store.onChange((what) => {
 window.addEventListener('hashchange', render);
 $('#new-btn').addEventListener('click', newInvoiceMenu);
 $('#sync-btn').addEventListener('click', async () => {
-  if (!store.getConn().url) { location.hash = '#/settings?tab=sync'; return; }
+  if (!store.getConn().url) { location.hash = MOBILE ? '#/settings' : '#/settings?tab=sync'; return; }
   try { await store.syncNow(); toast('تمت المزامنة مع Google Sheets'); }
   catch (e) { toast(e.message, 'err'); }
 });
 render();
 store.syncNow({ quiet: true });
+
+// العمل دون إنترنت + التثبيت على الشاشة الرئيسية
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const sw = document.body.dataset.sw;
+  if (sw) navigator.serviceWorker.register(sw).catch(() => {});
+}

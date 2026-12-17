@@ -14,6 +14,8 @@ let conn = { url: '', token: '' };
 const listeners = new Set();
 
 export const sync = { busy: false, error: '', lastSync: '', pending: 0 };
+let lastRev = ''; // رقم آخر نسخة من الشيت وصلت لهذا الجهاز
+const POLL_MS = 20_000;
 
 // ---------- التهيئة والحفظ ----------
 
@@ -26,12 +28,17 @@ export function init() {
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings };
   try { queue = JSON.parse(localStorage.getItem(Q_KEY)) || []; } catch { queue = []; }
   try { conn = { ...conn, ...JSON.parse(localStorage.getItem(CONN_KEY)) }; } catch { /* */ }
-  try { sync.lastSync = JSON.parse(localStorage.getItem(META_KEY))?.lastSync || ''; } catch { /* */ }
+  try {
+    const meta = JSON.parse(localStorage.getItem(META_KEY)) || {};
+    sync.lastSync = meta.lastSync || '';
+    lastRev = meta.rev || '';
+  } catch { /* */ }
   sync.pending = queue.length;
   fillEnglishNames();
 
   window.addEventListener('online', () => syncNow());
-  setInterval(() => { if (document.visibilityState === 'visible') syncNow({ quiet: true }); }, 90_000);
+  // مزامنة تلقائية: فحص سريع لرقم النسخة كل 20 ثانية، وسحب البيانات فقط عند وجود تغيير من جهاز آخر
+  setInterval(() => { if (document.visibilityState === 'visible') syncNow({ quiet: true }); }, POLL_MS);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow({ quiet: true }); });
 }
 
@@ -263,7 +270,9 @@ function scheduleSync() {
 }
 
 export function setConn(url, token) {
+  const changed = url.trim() !== conn.url;
   conn = { url: url.trim(), token: token.trim() };
+  if (changed) { lastRev = ''; saveMeta(); }
   localStorage.setItem(CONN_KEY, JSON.stringify(conn));
   emit('sync');
 }
@@ -291,14 +300,37 @@ export async function testConnection() {
   return d;
 }
 
-/** إرسال العمليات المعلّقة ثم سحب أحدث البيانات */
-export async function syncNow({ quiet = false, pull = true } = {}) {
-  if (!conn.url || sync.busy) return;
+function saveMeta() {
+  localStorage.setItem(META_KEY, JSON.stringify({ lastSync: sync.lastSync, rev: lastRev }));
+}
+
+/**
+ * إرسال العمليات المعلّقة ثم سحب أحدث البيانات إن تغيّرت.
+ * force: سحب كامل حتى لو لم يتغير رقم النسخة.
+ */
+let running = null;
+export function syncNow(opts = {}) {
+  if (!conn.url) return Promise.resolve();
+  // مزامنة جارية: الطلب الصامت يكتفي بها، والطلب الصريح ينتظرها ثم يعمل من جديد
+  if (running) return opts.quiet ? running : running.then(() => syncNow(opts));
+  running = doSync(opts).finally(() => { running = null; });
+  return running;
+}
+
+async function doSync({ quiet = false, pull = true, force = false } = {}) {
   if (!navigator.onLine) { sync.error = 'لا يوجد اتصال بالإنترنت'; emit('sync'); return; }
   sync.busy = true;
   sync.error = '';
-  emit('sync');
+  // الفحص الدوري الصامت لا يغيّر مؤشر الحالة إلا إذا كان هناك ما يُرسل
+  const visible = !quiet || queue.length > 0;
+  if (visible) emit('sync');
   try {
+    // أول ربط لهذا الجهاز بهذا الشيت: إن كان الشيت فارغًا تُرفع كل البيانات المحلية،
+    // وإلا ينضم الجهاز للبيانات الموجودة (تُرسل تعديلاته المعلّقة ثم يسحب الشيت)
+    if (!lastRev && pull) {
+      const first = await api('GET', { action: 'all' });
+      if (!(first.data?.Items || []).length) await pushAll();
+    }
     while (queue.length) {
       const batch = queue.slice(0, 40);
       const res = await api('POST', { action: 'ops', ops: batch });
@@ -306,10 +338,19 @@ export async function syncNow({ quiet = false, pull = true } = {}) {
       queue = queue.filter((q) => !sent.has(q));
       persistQueue();
       applyRenumber(res.renumbered || []);
+      // إن لم يكتب أحد غيرنا منذ آخر سحب، فنسختنا مطابقة للشيت ولا داعي لسحبها
+      if (res.rev && res.revBefore === lastRev && !res.renumbered?.length) lastRev = res.rev;
     }
-    if (pull) await pullAll();
+    if (pull) {
+      let changed = force || !lastRev;
+      if (!changed) {
+        const r = await api('GET', { action: 'rev' });
+        changed = r.rev !== lastRev;
+      }
+      if (changed) await pullAll();
+    }
     sync.lastSync = new Date().toISOString();
-    localStorage.setItem(META_KEY, JSON.stringify({ lastSync: sync.lastSync }));
+    saveMeta();
   } catch (e) {
     sync.error = e.message || String(e);
     if (!quiet) throw e;
@@ -332,13 +373,13 @@ function applyRenumber(list) {
 async function pullAll() {
   const res = await api('GET', { action: 'all' });
   const d = res.data || {};
-  const serverEmpty = !(d.Items || []).length && !(d.Settings || []).length;
-  if (serverEmpty) {
-    // أول ربط: رفع البيانات المحلية إلى الشيت
+  if (!(d.Items || []).length) {
+    // الشيت بلا أصناف (أُفرغ أو لم يُهيّأ): لا نستبدل البيانات المحلية بقائمة فارغة
     await pushAll();
     return;
   }
   if (queue.length) return; // تغييرات جديدة حدثت أثناء السحب
+  lastRev = res.rev || '';
   db = fromServer(d);
   fillEnglishNames();
   persist();
@@ -359,9 +400,11 @@ export async function pushAll() {
     data.Lines.push(...p.lines);
     data.Payments.push(...p.payments);
   });
-  await api('POST', { action: 'importAll', data });
+  const res = await api('POST', { action: 'importAll', data });
+  lastRev = res.rev || '';
   queue = [];
   persistQueue();
+  saveMeta();
 }
 
 function normRow(sheet, row) {

@@ -178,7 +178,7 @@ function numbering(el) {
 }
 
 // ---------- Google Sheets ----------
-function sync(el) {
+export function sync(el) {
   const c = store.getConn();
   const st = store.sync;
   el.innerHTML = `
@@ -196,7 +196,7 @@ function sync(el) {
         ${st.pending ? `<br>عمليات بانتظار الإرسال: ${st.pending}` : ''}
       </p>
     </form>
-    <div class="card help">
+    <div class="card help desktop-only">
       <b>خطوات الربط (مرة واحدة):</b>
       <ol>
         <li>أنشئ ملف Google Sheets جديدًا، ثم من القائمة: <b>الإضافات ← Apps Script</b>.</li>
@@ -207,10 +207,28 @@ function sync(el) {
       </ol>
       يعمل التطبيق دون اتصال، وتُرسل التغييرات المعلّقة عند عودة الإنترنت.
     </div>
-    ${c.url ? `<div class="card"><h3>أدوات متقدمة</h3>
+    ${c.url && !document.body.dataset.mode ? `<div class="card" id="phone-app">
+      <h3>📱 تطبيق الهاتف لإدخال البيانات</h3>
+      <p class="muted small" style="margin-top:0">افتح هذا الرابط على الهاتف (أو امسح الرمز) ليُضبط الاتصال تلقائيًا، ثم أضفه إلى الشاشة الرئيسية. كل ما يُدخل في الهاتف يظهر هنا تلقائيًا والعكس.</p>
+      <div class="row" style="align-items:flex-start;gap:1rem">
+        <div id="qr" class="logo-prev" style="width:170px;height:170px"></div>
+        <div class="grid" style="flex:1;min-width:200px">
+          <input id="app-link" readonly dir="ltr" value="${esc(phoneLink(c))}">
+          <div class="row"><button type="button" class="btn soft sm" id="copy-link">نسخ الرابط</button>
+          <a class="btn ghost sm" href="${esc(phoneLink(c))}" target="_blank" rel="noopener">فتح التطبيق</a></div>
+          <p class="small neg" style="margin:0">⚠️ الرابط يحتوي الرمز السري؛ أرسله فقط لمن يُسمح له بإدخال الفواتير.</p>
+        </div>
+      </div>
+    </div>` : ''}
+    ${c.url && !document.body.dataset.mode ? `<div class="card"><h3>أدوات متقدمة</h3>
       <p class="muted small">رفع كل البيانات المحلية يستبدل محتوى الشيت بالكامل بما في هذا الجهاز.</p>
       <button class="btn ghost danger sm" id="push">رفع كل البيانات المحلية واستبدال الشيت</button></div>` : ''}`;
 
+  if ($('#qr', el)) drawQR($('#qr', el), phoneLink(c));
+  $('#copy-link', el)?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('#app-link', el).value); toast('تم نسخ الرابط'); }
+    catch { $('#app-link', el).select(); toast('انسخ الرابط يدويًا'); }
+  });
   $('#f', el).onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -237,6 +255,29 @@ function sync(el) {
     if (!(await confirmBox('سيتم استبدال كل بيانات الشيت بالبيانات الموجودة على هذا الجهاز. متابعة؟', 'رفع واستبدال'))) return;
     try { await store.pushAll(); toast('تم رفع البيانات'); } catch (err) { toast(err.message, 'err'); }
   });
+}
+
+/** رابط تطبيق الهاتف مع بيانات الاتصال (في الجزء بعد # فلا يُرسل لأي خادم) */
+function phoneLink(c) {
+  const base = new URL('app/', location.href.split('#')[0]).href;
+  return `${base}#/setup?u=${encodeURIComponent(c.url)}&t=${encodeURIComponent(c.token)}`;
+}
+
+/** رمز QR يُولَّد داخل المتصفح (لا يُرسل الرابط لأي خدمة خارجية) */
+const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+function drawQR(box, text) {
+  const go = () => {
+    const qr = window.qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  };
+  if (window.qrcode) return go();
+  const sc = document.createElement('script');
+  sc.src = QR_LIB;
+  sc.onload = go;
+  sc.onerror = () => { box.innerHTML = '<span class="muted small">تعذر إنشاء الرمز — استخدم الرابط</span>'; };
+  document.head.appendChild(sc);
 }
 
 // ---------- النسخ الاحتياطي ----------

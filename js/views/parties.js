@@ -65,7 +65,7 @@ export function renderParties(el, { query }) {
             <td class="num">${esc(p.phone)}</td><td class="num">${esc(p.vatNo)}</td>
             <td class="n ${b > 0 ? 'neg' : ''}">${money(b)}</td>
             <td class="nowrap">
-              <a class="btn soft sm" href="#/statement?party=${p.id}">كشف</a>
+              <a class="btn soft sm desktop-only" href="#/statement?party=${p.id}">كشف</a>
               <button class="icon-btn" data-edit="${p.id}" title="تعديل">✎</button>
               <button class="icon-btn" data-del="${p.id}" title="حذف">🗑</button>
             </td></tr>`;

@@ -251,6 +251,18 @@ summary .g-sum { font-size: .85rem; font-weight: 700; }
 .help ol { margin: .3rem 0; padding-inline-start: 1.2rem; }
 code { background: var(--bg); padding: 0 .3rem; border-radius: 4px; direction: ltr; unicode-bidi: isolate; }
 
+/* ---------- تطبيق الهاتف ---------- */
+body[data-mode=mobile] .desktop-only { display: none !important; }
+.quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-bottom: .9rem; }
+.quick-grid a {
+  display: flex; flex-direction: column; justify-content: center; gap: .2rem; min-height: 92px; padding: .9rem; border-radius: 16px;
+  color: #fff; background: var(--t); box-shadow: var(--shadow); font-weight: 800; font-size: 1.05rem;
+}
+.quick-grid a small { font-weight: 500; opacity: .85; font-size: .8rem; }
+.quick-grid a.wide { grid-column: 1 / -1; min-height: 64px; flex-direction: row; justify-content: space-between; align-items: center; }
+.install-tip { display: flex; gap: .6rem; align-items: center; }
+.install-tip .btn { flex-shrink: 0; }
+
 /* ---------- شاشات أكبر ---------- */
 @media (min-width: 700px) {
   .kpis { grid-template-columns: repeat(4, 1fr); }

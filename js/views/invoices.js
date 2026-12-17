@@ -14,7 +14,7 @@ export function renderInvoices(el, { query }) {
   el.innerHTML = `
     <div class="page-head">
       <h2>سجل الفواتير</h2>
-      <div class="row"><button class="btn ghost sm" id="reset">مسح الفلاتر</button><button class="btn soft sm" id="xls">⬇︎ Excel</button></div>
+      <div class="row"><button class="btn ghost sm" id="reset">مسح الفلاتر</button><button class="btn soft sm desktop-only" id="xls">⬇︎ Excel</button></div>
     </div>
     <div class="card">
       <div class="filters">
