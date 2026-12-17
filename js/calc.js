@@ -33,19 +33,17 @@ export function computeInvoice(inv) {
     remaining = r3(remaining - l.discount);
     const after = l.gross - l.discount;
     const r = enabled && l.taxStatus === 'standard' ? rate : 0;
-    if (inclusive && r) {
-      l.net = r3(after / (1 + r));
-      l.vat = r3(after - l.net);
-    } else {
-      l.net = r3(after);
-      l.vat = r3(after * r);
-    }
-    l.total = r3(l.net + l.vat);
-    if (!enabled) t.netNoVat += l.net;
-    else if (l.taxStatus === 'zero') t.netZero += l.net;
-    else if (l.taxStatus === 'exempt') t.netExempt += l.net;
-    else t.netStandard += l.net;
-    t.vat += l.vat;
+    // القيم غير المقرّبة تُجمع للإجمالي، والتقريب يتم مرة واحدة على مستوى الفاتورة
+    const net = inclusive && r ? after / (1 + r) : after;
+    const vat = inclusive && r ? after - net : after * r;
+    l.net = r3(net);
+    l.vat = r3(vat);
+    l.total = r3(net + vat);
+    if (!enabled) t.netNoVat += net;
+    else if (l.taxStatus === 'zero') t.netZero += net;
+    else if (l.taxStatus === 'exempt') t.netExempt += net;
+    else t.netStandard += net;
+    t.vat += vat;
   });
 
   inv.lines = lines;
@@ -55,13 +53,18 @@ export function computeInvoice(inv) {
   inv.netZero = r3(t.netZero);
   inv.netExempt = r3(t.netExempt);
   inv.netNoVat = r3(t.netNoVat);
-  inv.net = r3(t.netStandard + t.netZero + t.netExempt + t.netNoVat);
   inv.vat = r3(t.vat);
+  inv.net = r3(t.netStandard + t.netZero + t.netExempt + t.netNoVat);
+  if (inclusive) inv.net = r3(after_total(gross, disc) - inv.vat); // الإجمالي = المبلغ المدفوع بالضبط
   inv.total = r3(inv.net + inv.vat);
   inv.paid = r3((inv.payments || []).reduce((s, p) => s + num(p.amount), 0));
   inv.balance = r3(inv.total - inv.paid);
   inv.status = statusOf(inv);
   return inv;
+}
+
+function after_total(gross, disc) {
+  return r3(gross - disc);
 }
 
 export function statusOf(inv) {
@@ -143,13 +146,15 @@ export function statement(party, invoices, from, to) {
     const t = TYPES[inv.type];
     // الاتجاه: +1 يزيد الرصيد (مستحق على الطرف للزبون / مستحق للطرف للمورد)
     const invSign = inv.type === 'sale' || inv.type === 'purchase' ? 1 : -1;
-    entries.push({ date: inv.date, kind: 'invoice', desc: t.label, ref: inv.number, invId: inv.id, amount: inv.total * invSign, order: 0 });
+    const k = inv.date + (inv.createdAt || '') + inv.id;
+    entries.push({ date: inv.date, key: k, kind: 'invoice', desc: t.label, ref: inv.number, invId: inv.id, amount: inv.total * invSign, order: 0 });
     (inv.payments || []).forEach((p) => {
       const desc = invSign > 0 ? (isCustomer ? 'تحصيل' : 'دفعة للمورد') : isCustomer ? 'رد مبلغ للزبون' : 'استرداد من المورد';
-      entries.push({ date: p.date || inv.date, kind: 'payment', desc: `${desc} — ${PAY_METHODS[p.method] || ''}`.replace(/ — $/, ''), ref: inv.number, invId: inv.id, amount: -num(p.amount) * invSign, order: 1, method: p.method });
+      const pd = p.date || inv.date;
+      entries.push({ date: pd, key: pd === inv.date ? k : pd, kind: 'payment', desc: `${desc} — ${PAY_METHODS[p.method] || ''}`.replace(/ — $/, ''), ref: inv.number, invId: inv.id, amount: -num(p.amount) * invSign, order: 1, method: p.method });
     });
   });
-  entries.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.order - b.order));
+  entries.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.key < b.key ? -1 : a.key > b.key ? 1 : a.order - b.order));
   let opening = 0;
   const rows = [];
   entries.forEach((e) => {
