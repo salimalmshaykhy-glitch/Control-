@@ -175,7 +175,7 @@ const Schedule = {
     }
     const btns = locked ? '' : `<span class="chip-acts">
       ${a.pinned ? `<button data-act="unpin" data-id="${a.id}" title="إلغاء التثبيت (إعادة للتوزيع التلقائي)">📌</button>` : ''}
-      ${a.role === 'main' || (a.role === 'reserve' && !a.activated) ? `<button data-act="absent" data-id="${a.id}" title="${a.absent ? 'إلغاء الغياب' : 'تسجيل غياب'}">${a.absent ? '↺' : 'غ'}</button>` : ''}
+      ${a.role === 'main' || (a.role === 'reserve' && !a.activated) ? `<button class="abs-btn ${a.absent ? 'on' : ''}" data-act="absent" data-id="${a.id}" title="${a.absent ? 'إلغاء الغياب (حاضر)' : 'تسجيل غياب'}">${a.absent ? '↺ حاضر' : 'تسجيل غياب'}</button>` : ''}
       ${a.role === 'reserve' && a.activated ? `<button data-act="deactivate" data-id="${a.id}" title="إلغاء نزول الاحتياط">↺</button>` : ''}
       <button data-act="remove" data-id="${a.id}" title="إزالة">✕</button></span>`;
     return `<div class="${cls}" ${locked ? '' : 'draggable="true"'} data-aid="${a.id}" title="${U.esc(title)}">

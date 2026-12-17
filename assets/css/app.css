@@ -1608,3 +1608,7 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 .fx-tag { background: #fff; border: 1px solid #fecaca; border-radius: 99px; padding: 0 10px; font-size: 13px; }
 .fx-when { flex-basis: 100%; order: 5; }
 .sub-line.bad-line { color: var(--bad, #dc2626); }
+/* زر رصد الغياب (الأساسي والاحتياط) واضح في المتابعة اليومية */
+.chip-acts button.abs-btn { border: 1px solid #fca5a5; color: #b91c1c; background: #fff5f5; padding: 0 8px; font-size: 12.5px; font-weight: 700; border-radius: 99px; line-height: 20px; }
+.chip-acts button.abs-btn:hover { background: #fee2e2; color: #991b1b; }
+.chip-acts button.abs-btn.on { border-color: #86efac; color: #15803d; background: #f0fdf4; }
