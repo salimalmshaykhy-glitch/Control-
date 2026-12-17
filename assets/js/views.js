@@ -105,11 +105,12 @@ Views.dashboard = el => {
     <div class="card"><h3>لجان ناقصة ${shorts.length ? `<span class="badge bad">${shorts.length}</span>` : ''}</h3>
       ${shorts.length ? `<table class="tbl"><thead><tr><th>اليوم</th><th>الفترة</th><th>اللجنة</th><th>المقر</th><th>المتوفر/المطلوب</th><th></th></tr></thead><tbody>
         ${shorts.map(s => `<tr class="short-row"><td>${U.dateLabel(s.date)}</td><td>${U.esc(C.periodName(s.period))}</td><td>${U.committeeName(s.committee.num)}</td>
-        <td>${U.esc(s.committee.hall)}</td><td>${s.have}/${s.need}</td><td><a href="#schedule" data-act="goDay" data-date="${s.date}">معالجة</a></td></tr>`).join('')}
+        <td>${U.esc(s.committee.hall)}</td><td>${s.have}/${s.need}</td><td><button class="btn sm primary" data-act="fix" data-date="${s.date}" data-period="${s.period}" data-cid="${s.committee.id}">🛠 معالجة</button></td></tr>`).join('')}
       </tbody></table>` : '<p class="muted">لا توجد لجان ناقصة.</p>'}
     </div>`;
   onAct(el, {
     goDay: d => { Schedule.date = d.date; location.hash = 'schedule'; },
+    fix: async d => { if (await Guard.require()) Fix.open(d.date, d.period, d.cid); },
     printToday: async () => { if (await Guard.require()) Print.signatureSheet(today); },
     show: () => Slideshow.show(),
   });

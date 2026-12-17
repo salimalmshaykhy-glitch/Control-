@@ -65,7 +65,7 @@ const Model = {
     out.controlShow = typeof Slideshow !== 'undefined' ? Slideshow.normalize(st.controlShow) : (st.controlShow || {});
     out.security = Object.assign({ pinHash: '', pinSalt: '' }, st.security || {});
     ['committees', 'staff', 'exemptions', 'exams', 'assignments'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
-    ['days', 'progress', 'meta', 'slotOff'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
+    ['days', 'progress', 'meta', 'slotOff', 'slotNeed'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
     out.staff.forEach(p => {
       p.subjects = U.splitList(p.subjects); p.grades = U.splitList(p.grades);
       // ربط كل مادة بصفوفها (لمن يدرّس مواد مختلفة لصفوف مختلفة)؛ مادة بلا ربط = صفوف المعلم كلها
@@ -141,6 +141,8 @@ const Model = {
     /** عدد المراقبين المطلوب: استثناء الامتحان ← ثم إعداد اللجنة ← ثم الافتراضي */
     C.baseRequired = c => Number(c.observers) || Number(s.defaultObservers) || 1;
     C.required = (c, date, period) => {
+      // استثناء للجنة في امتحان واحد (من نافذة «معالجة لجنة ناقصة»)
+      if (date && st.slotNeed) { const k = Number(st.slotNeed[date + '|' + Number(period) + '|' + c.id]); if (k) return k; }
       if (date) { const x = C.examOf(c, date, period); if (x && Number(x.observers)) return Number(x.observers); }
       return C.baseRequired(c);
     };

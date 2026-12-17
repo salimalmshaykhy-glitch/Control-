@@ -439,10 +439,122 @@ const Schedule = {
       title: 'لجان ناقصة', wide: true,
       body: `<table class="tbl"><thead><tr><th>اليوم</th><th>الفترة</th><th>اللجنة</th><th>المقر</th><th>المتوفر/المطلوب</th><th></th></tr></thead><tbody>${shorts.map(s =>
         `<tr class="short-row"><td>${U.dateLabel(s.date)}</td><td>${U.esc(C.periodName(s.period))}</td><td>${U.committeeName(s.committee.num)}</td><td>${U.esc(s.committee.hall)}</td><td>${s.have}/${s.need}</td>
-        <td><button class="btn sm" data-go="${s.date}">انتقال</button></td></tr>`).join('')}</tbody></table>`,
-      onOpen: (w, close) => U.$$('[data-go]', w).forEach(b => b.onclick = () => { Schedule.date = b.dataset.go; close(); App.render(); }),
+        <td class="fx-acts"><button class="btn sm primary" data-fix="${s.committee.id}" data-date="${s.date}" data-period="${s.period}">🛠 معالجة</button><button class="btn sm" data-go="${s.date}">انتقال</button></td></tr>`).join('')}</tbody></table>`,
+      onOpen: (w, close) => {
+        U.$$('[data-go]', w).forEach(b => b.onclick = () => { Schedule.date = b.dataset.go; close(); App.render(); });
+        U.$$('[data-fix]', w).forEach(b => b.onclick = () => { close(); Fix.open(b.dataset.date, b.dataset.period, b.dataset.fix); });
+      },
     });
   },
 };
 
 Views.schedule = el => Schedule.render(el);
+
+/* ======================= معالجة لجنة ناقصة: خيارات متعددة في نافذة واحدة ======================= */
+const Fix = {
+  async open(date, period, cid) {
+    period = Number(period);
+    const st = App.state, C = App.ctx(), c = C.committeeById[cid];
+    if (!c) return;
+    const ex = C.examOf(c, date, period) || {};
+    const have = Model.mains(st, date, period, cid).length, need = C.required(c, date, period);
+    const credits = Model.credits(st, C);
+    const busy = new Set(st.assignments.filter(a => a.date === date && Number(a.period) === period).map(a => a.staffId));
+    const all = st.staff.filter(p => !busy.has(p.id)).map(p => ({
+      p, load: credits[p.id].main,
+      why: Model.violations(st, C, { staffId: p.id, date, period, role: 'main', committeeId: cid }),
+    })).sort((a, b) => a.load - b.load || a.p.name.localeCompare(b.p.name, 'ar'));
+    const ok = all.filter(x => !x.why.length), bad = all.filter(x => x.why.length && !x.p.exemptAll);
+    const reserves = Model.reserves(st, date, period).filter(r => !r.activated).map(r => ({
+      r, p: C.staffById[r.staffId] || {}, why: Model.violations(st, C, { staffId: r.staffId, date, period, role: 'main', committeeId: cid, ignoreIds: [r.id] }),
+    }));
+    const n = v => U.arNum(v);
+    const person = (x, act, extra) => `<button class="fx-p ${x.why && x.why.length ? 'no' : ''}" data-act="${act}" data-id="${x.r ? x.r.id : x.p.id}">
+      <span class="fx-nm">${U.esc(x.p.name || '')}</span>${x.load != null ? `<span class="fx-ld" title="مراقباته حتى الآن">${n(x.load)}</span>` : ''}
+      ${x.why && x.why.length ? `<small>⚠ ${U.esc(x.why.join(' · '))}</small>` : ''}${extra || ''}</button>`;
+    const sec = (ic, t, d, body, open) => `<details class="fx-sec" ${open ? 'open' : ''}><summary><span class="fx-ic">${ic}</span><b>${t}</b><small>${d}</small></summary><div class="fx-body">${body}</div></details>`;
+    const body = `
+      <div class="fx-head"><b>${U.committeeName(c.num)}</b><span class="fx-tag">${U.esc(c.grade)}</span>${c.hall ? `<span class="fx-tag">${U.esc(c.hall)}</span>` : ''}
+        <span class="muted fx-when">${U.dateLabel(date)} — ${U.esc(C.periodName(period))}${ex.subject ? ' — ' + U.esc(ex.subject) : ''}</span>
+        <span class="badge bad">${n(have)} من ${n(need)}</span></div>
+      ${sec('✅', 'تكليف مراقب متاح', `${n(ok.length)} متاح بلا أي مخالفة — الأقل نصاباً أولاً`,
+        ok.length ? `<input class="fx-q" placeholder="بحث بالاسم…"><div class="fx-list">${ok.map(x => person(x, 'assign')).join('')}</div>` : '<p class="muted">لا يوجد مراقب متاح دون مخالفة في هذه الفترة.</p>', true)}
+      ${sec('🛟', 'نقل من احتياط الفترة', reserves.length ? `${n(reserves.length)} في الاحتياط` : 'لا يوجد احتياط متاح',
+        reserves.length ? `<div class="fx-list">${reserves.map(x => person(x, 'fromRes')).join('')}</div><p class="muted small">يصبح مراقباً أساسياً في هذه اللجنة ويخرج من الاحتياط.</p>` : '<p class="muted">لا يوجد احتياط غير مستدعى في هذه الفترة.</p>', !ok.length && reserves.length)}
+      ${sec('➖', 'الاكتفاء بعدد أقل لهذه اللجنة', 'في هذا الامتحان فقط، دون تغيير بقية اللجان',
+        `<div class="fx-row"><label>عدد المراقبين المطلوب:</label><select class="fx-need">${[1, 2, 3, 4].map(k => `<option value="${k}" ${k === Math.max(1, have) ? 'selected' : ''}>${n(k)}</option>`).join('')}</select>
+         <button class="btn sm primary" data-act="need">اعتماد</button></div>
+         ${Number((st.slotNeed || {})[Fix.key(date, period, cid)]) ? '<button class="btn sm ghost" data-act="needReset">↺ إرجاع العدد الأصلي</button>' : ''}`)}
+      ${sec('⚠️', 'تكليف مع تجاوز قاعدة', `${n(bad.length)} مراقب عليه ملاحظة — يظهر بالأحمر في الجدول`,
+        bad.length ? `<input class="fx-q" placeholder="بحث بالاسم…"><div class="fx-list">${bad.map(x => person(x, 'force')).join('')}</div>` : '<p class="muted">لا أحد.</p>')}
+      ${sec('🚫', 'إخراج اللجنة من هذا الامتحان', 'إذا لم تعد اللجنة مطلوبة (نقل الطلاب لقاعة أخرى مثلاً)',
+        '<button class="btn sm danger-ghost" data-act="off">إخراج اللجنة من هذا الامتحان فقط</button>')}
+      ${sec('📅', 'فتح اليوم في التوزيع', 'للمعالجة بالسحب والإفلات أو تبديل المراقبين',
+        '<button class="btn sm" data-act="go">الانتقال إلى اليوم</button>')}`;
+    UI.modal({
+      title: 'معالجة لجنة ناقصة', wide: true, body,
+      onOpen: (w, close) => {
+        U.$$('.fx-q', w).forEach(q => q.addEventListener('input', () => {
+          const v = U.norm(q.value.trim());
+          U.$$('.fx-p', q.parentElement).forEach(b => { b.hidden = !!v && !U.norm(b.querySelector('.fx-nm').textContent).includes(v); });
+        }));
+        const done = async p => { const r = await p; if (r !== false) { close(); Fix.next(date, period, cid); } };
+        w.addEventListener('click', async e => {
+          const b = e.target.closest('[data-act]');
+          if (!b) return;
+          const a = b.dataset.act, id = b.dataset.id;
+          if (a === 'assign') done(Fix.assign(date, period, cid, id));
+          else if (a === 'force') {
+            const x = bad.find(y => y.p.id === id);
+            if (await UI.confirm(`تكليف ${x.p.name} رغم: ${x.why.join('، ')}؟ سيظهر بالأحمر في جدول التوزيع.`, 'تجاوز قاعدة', 'تكليف رغم ذلك', true)) done(Fix.assign(date, period, cid, id));
+          } else if (a === 'fromRes') done(Fix.fromReserve(date, period, cid, id));
+          else if (a === 'need') done(Fix.setNeed(date, period, cid, Number(w.querySelector('.fx-need').value)));
+          else if (a === 'needReset') done(Fix.setNeed(date, period, cid, 0));
+          else if (a === 'off') { close(); await Schedule.committeeOff(cid, date, period); }
+          else if (a === 'go') { close(); Schedule.date = date; if (location.hash !== '#schedule') location.hash = 'schedule'; else App.render(); }
+        });
+      },
+    });
+  },
+  key(date, period, cid) { return date + '|' + Number(period) + '|' + cid; },
+  name(id) { return (App.ctx().staffById[id] || {}).name || ''; },
+  refresh(st, C) {
+    st.assignments.forEach(a => {
+      if (st.days[a.date] && st.days[a.date].locked) return;
+      a.conflicts = Model.violations(st, C, { staffId: a.staffId, date: a.date, period: a.period, role: a.role, committeeId: a.committeeId, ignoreIds: [a.id] });
+    });
+  },
+  assign(date, period, cid, pid) {
+    const C = App.ctx();
+    return App.mutate(`تكليف ${Fix.name(pid)} في ${U.committeeName(C.committeeById[cid].num)} ${date}`, st => {
+      st.assignments.push({ id: U.uid(), date, period, committeeId: cid, role: 'main', staffId: pid, pinned: true, conflicts: [] });
+      Fix.refresh(st, C);
+    });
+  },
+  fromReserve(date, period, cid, aid) {
+    const C = App.ctx(), A0 = App.state.assignments.find(a => a.id === aid);
+    return App.mutate(`نقل ${Fix.name(A0.staffId)} من الاحتياط إلى ${U.committeeName(C.committeeById[cid].num)} ${date}`, st => {
+      const A = st.assignments.find(a => a.id === aid);
+      Object.assign(A, { role: 'main', committeeId: cid, pinned: true, absent: false, activated: false, replacing: null });
+      Fix.refresh(st, C);
+    });
+  },
+  setNeed(date, period, cid, k) {
+    const C = App.ctx(), c = C.committeeById[cid];
+    return App.mutate(k ? `الاكتفاء بـ ${k} مراقب في ${U.committeeName(c.num)} ${date}` : `إرجاع العدد الأصلي لـ ${U.committeeName(c.num)} ${date}`, st => {
+      st.slotNeed = st.slotNeed || {};
+      const key = Fix.key(date, period, cid);
+      if (k) st.slotNeed[key] = k; else delete st.slotNeed[key];
+    });
+  },
+  /** بعد المعالجة: يُعرض عدد اللجان الناقصة المتبقية */
+  next(date, period, cid) {
+    const all = Model.shortages(App.state, App.ctx());
+    // اللجنة نفسها ما زالت ناقصة (تحتاج مراقباً آخر): تُفتح النافذة لها مرة أخرى
+    if (all.some(s => s.date === date && Number(s.period) === Number(period) && s.committee.id === cid)) {
+      UI.toast('تم — اللجنة ما زالت تحتاج مراقباً آخر', 'ok');
+      return setTimeout(() => Fix.open(date, period, cid), 250);
+    }
+    UI.toast(all.length ? `تمت المعالجة — بقي ${U.arNum(all.length)} لجنة ناقصة` : 'تمت المعالجة — لا لجان ناقصة الآن ✓', 'ok');
+  },
+};
