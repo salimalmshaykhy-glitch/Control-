@@ -679,3 +679,41 @@ const RulesScreen = {
     scrCopy: () => { const u = RulesScreen.url(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => UI.toast('تم نسخ رابط الشاشة', 'ok'), () => UI.alert(u, 'رابط الشاشة')); },
   },
 };
+
+/* ======================= صفحة «الشاشات» الموحّدة: شاشات اللجان + شاشة قواعد التصحيح + شاشة الكنترول ======================= */
+Views.committeeScreens = Views.screens;
+Views.rulesScreen = Views.rules;
+const ScreensHub = {
+  TABS: [['committees', 'شاشات اللجان', 'screens'], ['rules', 'شاشة قواعد التصحيح', 'rules'], ['control', 'شاشة الكنترول', 'dashboard']],
+  tab() { const t = LS.get('screens_tab'); return ScreensHub.TABS.some(x => x[0] === t) ? t : 'committees'; },
+  control(el) {
+    const R = App.state.rulesShow || {};
+    const n = Slideshow.slides().length;
+    el.innerHTML = `<div class="card"><h3>شاشة الكنترول</h3>
+      <p class="muted">شاشة إحصائية تعرض تقدم التصحيح والتدقيق والرصد وأيام الامتحانات واللجان النشطة اليوم، شريحة كل ${U.arNum(Slideshow.SLIDE_MS / 1000)} ثوانٍ.
+      تظهر تلقائياً بعد ${U.arNum(Slideshow.IDLE_MS / 60000)} دقائق بلا حركة، وتُغلق بتحريك الفأرة أو لمس الشاشة أو بزر Esc.</p>
+      <div class="hub-facts"><span><b>${U.arNum(n)}</b> شريحة</span><span>${R.logo ? 'بالشعار' : 'بلا شعار'}</span><span>${R.theme === 'light' ? 'فاتح عنابي' : 'داكن أزرق'}</span></div>
+      <div class="row-btns"><button class="btn primary" data-act="ctlShow">▶ تشغيل شاشة الكنترول</button>
+      <button class="btn" data-act="ctlLook">🎨 الشعار والمظهر</button></div>
+      <p class="muted small">الشعار والمظهر (داكن/فاتح) والمراحل الظاهرة تُضبط من تبويب «شاشة قواعد التصحيح» وتنطبق على الشاشتين.</p></div>`;
+    onAct(el, {
+      ctlShow: () => setTimeout(() => Slideshow.show(), 50),
+      ctlLook: () => {
+        LS.set('screens_tab', 'rules'); App.render();
+        setTimeout(() => { const h = U.$$('.card h3').find(x => /الشعار والمظهر/.test(x.textContent)); if (h) h.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+      },
+    });
+  },
+};
+Views.screens = el => {
+  const t = ScreensHub.tab();
+  el.innerHTML = `<div class="hub-tabs" role="tablist">${ScreensHub.TABS.map(([k, l, ic]) =>
+    `<button class="hub-tab ${k === t ? 'active' : ''}" data-act="hubTab" data-k="${k}" role="tab">${icon(ic)}<span>${l}</span></button>`).join('')}</div><div class="hub-body"></div>`;
+  onAct(el.firstElementChild, { hubTab: d => { LS.set('screens_tab', d.k); App.render(); } });
+  const body = el.lastElementChild;
+  if (t === 'rules') Views.rulesScreen(body);
+  else if (t === 'control') ScreensHub.control(body);
+  else Views.committeeScreens(body);
+};
+// الروابط القديمة (#rules) تفتح تبويب قواعد التصحيح داخل صفحة الشاشات
+Views.rules = el => { LS.set('screens_tab', 'rules'); history.replaceState(null, '', '#screens'); App.view = 'screens'; App.render(); };

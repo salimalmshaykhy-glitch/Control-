@@ -111,7 +111,7 @@ const Engine = {
     return { assignments: out, shortages: Model.shortages(tmp, C) };
   },
 
-  /** حاسبة التخطيط المسبق: الأيام المتاحة ومتوسط النصاب المتوقع لكل فرد */
+  /** حاسبة كفاية الكادر والأنصبة: الأيام المتاحة ومتوسط النصاب المتوقع لكل فرد */
   plan(st) {
     const C = Model.ctx(st);
     let seats = 0;

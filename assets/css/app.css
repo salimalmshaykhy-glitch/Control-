@@ -1523,3 +1523,16 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 /* الاستمارة: البيانات المضافة بالأزرق تمييزاً لها عن نص النموذج الأسود */
 .print-root .fm-v, .print-root .fm-v *, .print-root .fm-ln span, .print-root .fm-ln span *,
 .print-root .fm-tbl td.fm-c, .print-root .fm-tbl td.fm-c * { color: #1746b8; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+/* صفحة الشاشات الموحّدة: تبويبات */
+.hub-tabs { display: flex; gap: 6px; flex-wrap: wrap; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 14px; padding: 6px; margin-bottom: 14px; }
+.hub-tab { flex: 1; min-width: 150px; display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-weight: 700; border: 0; background: transparent; color: inherit; border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+.hub-tab:hover { background: var(--primary-l); }
+.hub-tab.active { background: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(41,80,200,.28); }
+.hub-facts { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+.hub-facts span { border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; }
+@media (max-width: 640px) { .hub-tab { min-width: 0; padding: 9px 6px; font-size: 13px; } .hub-tab .ico { display: none; } }
+
+/* لا تتمدد أعمدة الشبكة بسبب محتوى طويل (تمرير أفقي على الهاتف) */
+.grid > * { min-width: 0; }
+.scr-live-btn { white-space: normal; max-width: 100%; line-height: 1.5; text-align: center; }

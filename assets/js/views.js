@@ -965,7 +965,7 @@ Views.exams = el => {
   });
 };
 
-/* ======================= حاسبة التخطيط المسبق ======================= */
+/* ======================= حاسبة كفاية الكادر والأنصبة ======================= */
 Views.planning = el => {
   const P = Engine.plan(App.state);
   const rows = P.people.slice().sort((a, b) => b.expected - a.expected || b.avail - a.avail || a.p.name.localeCompare(b.p.name, 'ar'));
