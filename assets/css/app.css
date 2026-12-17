@@ -1607,3 +1607,4 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 .fx-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .fx-tag { background: #fff; border: 1px solid #fecaca; border-radius: 99px; padding: 0 10px; font-size: 13px; }
 .fx-when { flex-basis: 100%; order: 5; }
+.sub-line.bad-line { color: var(--bad, #dc2626); }

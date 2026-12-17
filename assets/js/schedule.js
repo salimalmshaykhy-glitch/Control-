@@ -162,11 +162,12 @@ const Schedule = {
       const sub = (slotReserves || []).find(r => r.activated && r.replacing === a.id);
       if (sub) extra = `<div class="sub-line">↤ البديل: <b>${U.esc((C.staffById[sub.staffId] || {}).name)}</b></div>`;
       else if (!locked) {
-        const free = (slotReserves || []).filter(r => !r.activated);
+        const free = (slotReserves || []).filter(r => !r.activated && !r.absent);
         extra = free.length ? `<select class="sub-pick" data-for="${a.id}"><option value="">— تفعيل احتياط بديل —</option>${free.map(r =>
           `<option value="${r.id}">${U.esc((C.staffById[r.staffId] || {}).name)}</option>`).join('')}</select>` : '<div class="sub-line muted">لا يوجد احتياط متاح</div>';
       }
     }
+    if (a.role === 'reserve' && a.absent) extra = '<div class="sub-line bad-line">غائب — لا يُستدعى بديلاً</div>';
     if (a.role === 'reserve' && a.activated) {
       const m = st.assignments.find(x => x.id === a.replacing);
       const c = m && C.committeeById[m.committeeId];
@@ -174,7 +175,7 @@ const Schedule = {
     }
     const btns = locked ? '' : `<span class="chip-acts">
       ${a.pinned ? `<button data-act="unpin" data-id="${a.id}" title="إلغاء التثبيت (إعادة للتوزيع التلقائي)">📌</button>` : ''}
-      ${a.role === 'main' ? `<button data-act="absent" data-id="${a.id}" title="${a.absent ? 'إلغاء الغياب' : 'تسجيل غياب'}">${a.absent ? '↺' : 'غ'}</button>` : ''}
+      ${a.role === 'main' || (a.role === 'reserve' && !a.activated) ? `<button data-act="absent" data-id="${a.id}" title="${a.absent ? 'إلغاء الغياب' : 'تسجيل غياب'}">${a.absent ? '↺' : 'غ'}</button>` : ''}
       ${a.role === 'reserve' && a.activated ? `<button data-act="deactivate" data-id="${a.id}" title="إلغاء نزول الاحتياط">↺</button>` : ''}
       <button data-act="remove" data-id="${a.id}" title="إزالة">✕</button></span>`;
     return `<div class="${cls}" ${locked ? '' : 'draggable="true"'} data-aid="${a.id}" title="${U.esc(title)}">
@@ -419,7 +420,7 @@ const Schedule = {
   async lockDay(date) {
     const C = App.ctx();
     const shorts = Model.shortages(App.state, C, { date });
-    const absentNoSub = App.state.assignments.filter(a => a.date === date && a.absent &&
+    const absentNoSub = App.state.assignments.filter(a => a.date === date && a.absent && a.role === 'main' &&
       !App.state.assignments.some(r => r.activated && r.replacing === a.id)).length;
     let msg = `سيُقفل يوم ${U.dateLabel(date)} سجلاً ثابتاً نهائياً ولا يمكن تعديله بعد ذلك. تأكد من اعتماد الحضور الفعلي والغياب وتفعيل الاحتياط.`;
     if (date > U.today()) msg += '\n\nتنبيه: هذا اليوم لم يأتِ بعد.';
@@ -465,7 +466,7 @@ const Fix = {
       why: Model.violations(st, C, { staffId: p.id, date, period, role: 'main', committeeId: cid }),
     })).sort((a, b) => a.load - b.load || a.p.name.localeCompare(b.p.name, 'ar'));
     const ok = all.filter(x => !x.why.length), bad = all.filter(x => x.why.length && !x.p.exemptAll);
-    const reserves = Model.reserves(st, date, period).filter(r => !r.activated).map(r => ({
+    const reserves = Model.reserves(st, date, period).filter(r => !r.activated && !r.absent).map(r => ({
       r, p: C.staffById[r.staffId] || {}, why: Model.violations(st, C, { staffId: r.staffId, date, period, role: 'main', committeeId: cid, ignoreIds: [r.id] }),
     }));
     const n = v => U.arNum(v);

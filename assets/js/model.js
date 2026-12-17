@@ -253,6 +253,7 @@ const Model = {
       const c = out[a.staffId];
       if (!c) return;
       if (a.role === 'main') { c.planned++; if (a.absent) c.absent++; else c.main++; }
+      else if (a.absent) c.absent++;   // غياب الاحتياط
       else { c.reserve++; if (a.activated) { c.activated++; c.main++; } }
     });
     return out;

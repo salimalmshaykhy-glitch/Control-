@@ -346,7 +346,7 @@ const Print = {
         `<tr><td>${i + 1}</td><td>${U.esc(r.n)}</td><td>${U.committeeName(r.c.num)} (${r.c.num})</td><td>${U.esc(r.c.hall)}</td><td>${U.esc(C.periodName(r.p))}</td></tr>`).join('')}</tbody></table>
       ${Print.section('المراقبون الاحتياط')}<table class="p-tbl"><thead><tr><th>م</th><th>الاسم</th><th>الفترة</th></tr></thead><tbody>`;
     let i = 0;
-    C.slotsOn(date).forEach(sl => Model.reserves(st, date, sl.period).forEach(a => { body += `<tr><td>${++i}</td><td>${Print.name(a.staffId)}</td><td>${U.esc(C.periodName(sl.period))}</td></tr>`; }));
+    C.slotsOn(date).forEach(sl => Model.reserves(st, date, sl.period).forEach(a => { body += `<tr><td>${++i}</td><td>${Print.name(a.staffId)}${a.absent ? ' <small>(غائب)</small>' : ''}</td><td>${U.esc(C.periodName(sl.period))}</td></tr>`; }));
     if (!i) body += '<tr><td colspan="3">—</td></tr>';
     Print.go(body + '</tbody></table>' + Print.footer());
   },
@@ -368,7 +368,7 @@ const Print = {
         body += `<tr><td>${U.committeeName(c.num)}</td><td>${U.esc(c.hall)}</td><td>${U.esc(ex.subject)} / ${U.esc(c.grade)}</td><td>${names.join('، ') || '—'}</td></tr>`;
       });
       body += `</tbody></table><table class="p-tbl"><thead><tr><th>المراقب الاحتياط</th><th>الحالة</th></tr></thead><tbody>${res.map(r =>
-        `<tr><td>${Print.name(r.staffId)}</td><td>${r.activated ? 'نزل للمراقبة' : 'لم يُستدعَ'}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>'}</tbody></table>`;
+        `<tr><td>${Print.name(r.staffId)}</td><td>${r.absent ? 'غائب' : r.activated ? 'نزل للمراقبة' : 'لم يُستدعَ'}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>'}</tbody></table>`;
     });
     Print.go(body + Print.footer());
   },
@@ -554,7 +554,7 @@ const Slideshow = {
         let mains = 0, absent = 0, res = 0, act = 0;
         slots.forEach(sl => {
           C.activeCommittees(today, sl.period).forEach(c => Model.mains(st, today, sl.period, c.id).forEach(a => { mains++; if (a.absent) absent++; }));
-          Model.reserves(st, today, sl.period).forEach(r => { res++; if (r.activated) act++; });
+          Model.reserves(st, today, sl.period).forEach(r => { res++; if (r.activated) act++; if (r.absent) absent++; });
         });
         const box = (v, l, cls) => `<div class="ss-k ${cls || ''}"><b>${n(v)}</b><span>${l}</span></div>`;
         return `<h2>المراقبون اليوم</h2><div class="ss-kpis">${box(mains, 'مراقب أساسي')}${box(res, 'احتياط')}${box(act, 'نزل من الاحتياط', 'warn')}${box(absent, 'غياب', absent ? 'bad' : '')}</div>`;
