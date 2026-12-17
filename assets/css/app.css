@@ -1536,3 +1536,4 @@ body.dsp-mode #dsp { position: fixed; inset: 0; width: 100%; height: 100%; borde
 /* لا تتمدد أعمدة الشبكة بسبب محتوى طويل (تمرير أفقي على الهاتف) */
 .grid > * { min-width: 0; }
 .scr-live-btn { white-space: normal; max-width: 100%; line-height: 1.5; text-align: center; }
+.hub-tab { text-decoration: none; }

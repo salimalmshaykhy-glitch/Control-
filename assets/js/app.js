@@ -31,13 +31,16 @@ const NAV = [
   ['staff', 'الكادر البشري'],
   ['exemptions', 'الإعفاءات'],
   ['planning', 'كفاية الكادر والأنصبة'],
-  ['schedule', 'التوزيع والمتابعة اليومية'],
-  ['grid', 'جدول التوزيع اليدوي'],
+  ['schedule', 'التوزيع'],
   ['progress', 'إنجاز المواد'],
   ['screens', 'الشاشات'],
   ['reports', 'التقارير والإحصائيات'],
   ['settings', 'الإعدادات'],
 ];
+
+// صفحات فرعية تظهر كتبويبات داخل خانة واحدة: التوزيع = المتابعة اليومية + الجدول اليدوي
+const NAV_GROUPS = { schedule: [['schedule', 'المتابعة اليومية', 'schedule'], ['grid', 'جدول التوزيع اليدوي', 'grid']] };
+const navOf = v => Object.keys(NAV_GROUPS).find(k => NAV_GROUPS[k].some(x => x[0] === v)) || v;
 
 const App = {
   state: null,
@@ -328,10 +331,11 @@ const App = {
   render() {
     if (!App.state) return;
     const v = Views[App.view] ? App.view : 'dashboard';
-    U.$$('#nav a').forEach(a => { a.classList.toggle('active', a.dataset.v === v); a.classList.toggle('locked', Guard.isProtected(a.dataset.v) && Guard.locked()); });
-    const label = (NAV.find(n => n[0] === v) || [])[1];
+    const nv = navOf(v);
+    U.$$('#nav a').forEach(a => { a.classList.toggle('active', a.dataset.v === nv); a.classList.toggle('locked', Guard.isProtected(a.dataset.v) && Guard.locked()); });
+    const label = (NAV.find(n => n[0] === nv) || [])[1];
     U.$('#page-title').textContent = label || '';
-    if (typeof Mobile !== 'undefined') Mobile.sync(v);
+    if (typeof Mobile !== 'undefined') Mobile.sync(nv);
     const el = U.$('#view');
     const scroll = el.scrollTop;
     const inner = document.createElement('div');
@@ -340,6 +344,8 @@ const App = {
     try {
       if (Guard.isProtected(v) && Guard.locked()) Guard.screen(inner, v);
       else Views[v](inner);
+      if (NAV_GROUPS[nv]) inner.insertAdjacentHTML('afterbegin', `<div class="hub-tabs" role="tablist">${NAV_GROUPS[nv].map(([k, l, ic]) =>
+        `<a class="hub-tab ${k === v ? 'active' : ''}" href="#${k}" role="tab">${icon(ic)}<span>${l}</span></a>`).join('')}</div>`);
       if (typeof Mobile !== 'undefined') Mobile.cardify(inner);
       UI.decorate(inner);
       U.$$('input:not([type=checkbox]):not([type=file]), textarea', inner).forEach(i => { i.setAttribute('autocomplete', 'off'); });
