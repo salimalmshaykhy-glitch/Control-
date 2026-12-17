@@ -687,23 +687,99 @@ const ScreensHub = {
   TABS: [['committees', 'شاشات اللجان', 'screens'], ['rules', 'شاشة قواعد التصحيح', 'rules'], ['control', 'شاشة الكنترول', 'dashboard']],
   tab() { const t = LS.get('screens_tab'); return ScreensHub.TABS.some(x => x[0] === t) ? t : 'committees'; },
   control(el) {
-    const R = App.state.rulesShow || {};
-    const n = Slideshow.slides().length;
-    el.innerHTML = `<div class="card"><h3>شاشة الكنترول</h3>
-      <p class="muted">شاشة إحصائية تعرض تقدم التصحيح والتدقيق والرصد وأيام الامتحانات واللجان النشطة اليوم، شريحة كل ${U.arNum(Slideshow.SLIDE_MS / 1000)} ثوانٍ.
-      تظهر تلقائياً بعد ${U.arNum(Slideshow.IDLE_MS / 60000)} دقائق بلا حركة، وتُغلق بتحريك الفأرة أو لمس الشاشة أو بزر Esc.</p>
-      <div class="hub-facts"><span><b>${U.arNum(n)}</b> شريحة</span><span>${R.logo ? 'بالشعار' : 'بلا شعار'}</span><span>${R.theme === 'light' ? 'فاتح عنابي' : 'داكن أزرق'}</span></div>
-      <div class="row-btns"><button class="btn primary" data-act="ctlShow">▶ تشغيل شاشة الكنترول</button>
-      <button class="btn" data-act="ctlLook">🎨 الشعار والمظهر</button></div>
-      <p class="muted small">الشعار والمظهر (داكن/فاتح) والمراحل الظاهرة تُضبط من تبويب «شاشة قواعد التصحيح» وتنطبق على الشاشتين.</p></div>`;
+    const st = App.state, cfg = Slideshow.cfg(), R = st.rulesShow || {};
+    const live = Slideshow.slides(), cyc = live.length * cfg.seconds;
+    const n = v => U.arNum(v);
+    const mmss = s => n(Math.floor(s / 60) + ':' + U.pad(s % 60));
+    const sw = (path, on, label) => `<label class="rs-sw"><input type="checkbox" data-path="controlShow.${path}" data-label="${label}" ${on ? 'checked' : ''}><span></span><b>${label}</b></label>`;
+    const liveKeys = live.map(x => x.k);
+    const why = k => {
+      if (!cfg.on[k]) return '';
+      if (liveKeys.includes(k)) return '';
+      return { logo: 'لا يوجد شعار', audit: 'التدقيق مخفي من المراحل', record: 'الرصد مخفي من المراحل', today: 'لا امتحانات اليوم', next: 'لا امتحانات قادمة',
+        staffToday: 'لا امتحانات اليوم', message: 'اكتب نص الرسالة', days: 'لا أيام امتحانات' }[k] || 'لا بيانات';
+    };
+    el.innerHTML = `
+    <div class="card ctl-hero">
+      <div class="ctl-hero-t"><h3>شاشة الكنترول</h3>
+        <p class="muted">شاشة إحصائية لغرفة الكنترول تعرض الإنجاز ومواعيد الامتحانات والمراقبين بشرائح متتابعة. تُفتح بزر «▶ شاشة العرض» أعلى الموقع أو من هنا، وتُغلق بتحريك الفأرة أو لمس الشاشة أو بزر Esc.</p></div>
+      <div class="ctl-stats">
+        <div class="ctl-stat"><b>${n(live.length)}</b><span>شريحة ظاهرة</span></div>
+        <div class="ctl-stat"><b>${n(cfg.seconds)}</b><span>ثانية للشريحة</span></div>
+        <div class="ctl-stat"><b>${mmss(cyc)}</b><span>دقيقة للدورة</span></div>
+        <div class="ctl-stat"><b>${cfg.idleMin ? n(cfg.idleMin) : '—'}</b><span>${cfg.idleMin ? 'دقائق للتشغيل التلقائي' : 'التشغيل التلقائي متوقف'}</span></div>
+      </div>
+      <div class="row-btns"><button class="btn primary" data-act="ctlShow">▶ تشغيل شاشة الكنترول</button></div>
+    </div>
+    <div class="grid two">
+      <div class="card"><h3>المعاينة</h3>
+        <div class="ctl-pv"><div class="ctl-pv-in"></div></div>
+        <div class="ctl-pv-nav"><button class="btn sm" data-act="pvPrev">→ السابقة</button><span class="ctl-pv-name"></span><button class="btn sm" data-act="pvNext">التالية ←</button></div>
+      </div>
+      <div class="card"><h3>التوقيت والتشغيل</h3>
+        <label class="field"><span>مدة كل شريحة (ثانية)</span><input type="number" min="3" max="120" data-type="number" data-path="controlShow.seconds" data-label="مدة شريحة شاشة الكنترول" value="${cfg.seconds}"></label>
+        <label class="field"><span>تشغيل تلقائي بعد خمول (دقيقة) — ٠ لإيقافه</span><input type="number" min="0" max="120" data-type="number" data-path="controlShow.idleMin" data-label="التشغيل التلقائي لشاشة الكنترول" value="${cfg.idleMin}"></label>
+        <label class="field"><span>العنوان أعلى الشاشة (فارغ = عنوان الترويسة)</span><input data-path="controlShow.title" data-label="عنوان شاشة الكنترول" value="${val(cfg.title)}" placeholder="${val(st.header.title || 'نظام الكنترول')}"></label>
+        <div class="ctl-sws">${sw('showClock', cfg.showClock, 'الساعة')}${sw('showDate', cfg.showDate, 'التاريخ')}${sw('showDots', cfg.showDots, 'نقاط الشرائح')}${sw('showHint', cfg.showHint, 'عبارة «حرّك الفأرة للعودة»')}</div>
+      </div>
+    </div>
+    <div class="card"><h3>الشرائح وترتيبها</h3>
+      <p class="muted small">فعّل ما تريد عرضه ورتّبه بالأسهم. الشريحة المفعّلة التي لا بيانات لها الآن تُتخطى تلقائياً.</p>
+      <div class="ctl-list">${cfg.order.map((k, i) => { const K = Slideshow.KINDS.find(x => x[0] === k); const w = why(k); return `
+        <div class="ctl-item ${cfg.on[k] ? '' : 'off'}">
+          <label class="rs-sw"><input type="checkbox" data-path="controlShow.on.${k}" data-label="شريحة ${K[1]}" ${cfg.on[k] ? 'checked' : ''}><span></span></label>
+          <div class="ctl-item-t"><b>${K[1]}</b><small>${K[2]}</small>${w ? `<em>لن تظهر الآن: ${w}</em>` : ''}</div>
+          <div class="ctl-mv"><button class="btn sm ghost" data-act="up" data-k="${k}" ${i ? '' : 'disabled'} title="أعلى">▲</button><button class="btn sm ghost" data-act="down" data-k="${k}" ${i < cfg.order.length - 1 ? '' : 'disabled'} title="أسفل">▼</button></div>
+        </div>`; }).join('')}</div>
+    </div>
+    <div class="grid two">
+      <div class="card"><h3>الرسالة المخصصة</h3>
+        <label class="field"><span>العنوان</span><input data-path="controlShow.msgTitle" data-label="عنوان رسالة شاشة الكنترول" value="${val(cfg.msgTitle)}"></label>
+        <label class="field"><span>النص</span><textarea rows="3" data-path="controlShow.msgText" data-label="نص رسالة شاشة الكنترول">${val(cfg.msgText)}</textarea></label>
+        <p class="muted small">تظهر عند تفعيل شريحة «رسالة مخصصة».</p>
+      </div>
+      <div class="card"><h3>الشعار والمظهر</h3>
+        <div class="rs-themes">
+          <button class="rs-theme dk ${R.theme !== 'light' ? 'on' : ''}" data-act="theme" data-v="dark"><i></i>داكن أزرق</button>
+          <button class="rs-theme lt ${R.theme === 'light' ? 'on' : ''}" data-act="theme" data-v="light"><i></i>فاتح عنابي</button>
+        </div>
+        <div class="ctl-sws">${R.logo ? '' : '<span class="muted small">لا يوجد شعار بعد.</span>'}
+          <label class="rs-sw"><input type="checkbox" data-path="rulesShow.watermark" data-label="العلامة المائية" ${R.watermark !== false ? 'checked' : ''}><span></span><b>الشعار خفيفاً في الخلفية</b></label>
+          <label class="rs-sw"><input type="checkbox" data-path="rulesShow.showAudit" data-label="إظهار التدقيق" ${R.showAudit !== false ? 'checked' : ''}><span></span><b>مرحلة التدقيق</b></label>
+          <label class="rs-sw"><input type="checkbox" data-path="rulesShow.showRecord" data-label="إظهار الرصد" ${R.showRecord !== false ? 'checked' : ''}><span></span><b>مرحلة الرصد</b></label></div>
+        <button class="btn sm" data-act="ctlLook">🎨 رفع الشعار أو تغييره</button>
+        <p class="muted small">الشعار والمظهر والمراحل مشتركة مع «شاشة قواعد التصحيح».</p>
+      </div>
+    </div>`;
+    // المعاينة المصغرة (نفس الشاشة الحقيقية بمقياس مصغّر)
+    let pi = 0;
+    const box = el.querySelector('.ctl-pv'), inn = el.querySelector('.ctl-pv-in');
+    const draw = () => {
+      const m = Slideshow.markup(pi), s = Slideshow.slides();
+      inn.className = 'ctl-pv-in ' + m.cls; inn.innerHTML = m.html;
+      el.querySelector('.ctl-pv-name').textContent = `${s[((pi % s.length) + s.length) % s.length].name} (${n(((pi % s.length) + s.length) % s.length + 1)}/${n(s.length)})`;
+    };
+    const fit = () => { inn.style.transform = `scale(${box.clientWidth / 1280})`; };
+    draw(); requestAnimationFrame(fit);
+    new ResizeObserver(fit).observe(box);
+    const move = (k, d) => App.mutate('ترتيب شرائح شاشة الكنترول', st2 => {
+      const c = Slideshow.normalize(st2.controlShow); const i = c.order.indexOf(k), j = i + d;
+      if (i < 0 || j < 0 || j >= c.order.length) return false;
+      [c.order[i], c.order[j]] = [c.order[j], c.order[i]]; st2.controlShow = c;
+    });
+    bindPaths(el);
     onAct(el, {
       ctlShow: () => setTimeout(() => Slideshow.show(), 50),
+      pvPrev: () => { pi--; draw(); }, pvNext: () => { pi++; draw(); },
+      up: d => move(d.k, -1), down: d => move(d.k, 1),
+      theme: d => App.mutate('مظهر الشاشات', st2 => { if (st2.rulesShow.theme === d.v) return false; st2.rulesShow.theme = d.v; }),
       ctlLook: () => {
         LS.set('screens_tab', 'rules'); App.render();
         setTimeout(() => { const h = U.$$('.card h3').find(x => /الشعار والمظهر/.test(x.textContent)); if (h) h.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
       },
     });
   },
+
 };
 Views.screens = el => {
   const t = ScreensHub.tab();

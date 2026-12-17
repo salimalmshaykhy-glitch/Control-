@@ -453,8 +453,42 @@ const Excel = {
 
 /* ======================= شاشة العرض الإحصائية (Idle Slideshow) ======================= */
 const Slideshow = {
-  IDLE_MS: 5 * 60 * 1000,
-  SLIDE_MS: 10 * 1000,
+  /** أنواع الشرائح بالترتيب الافتراضي */
+  KINDS: [
+    ['logo', 'الشعار', 'شعار المؤسسة كاملاً في وسط الشاشة (يُرفع من تبويب قواعد التصحيح)'],
+    ['correction', 'نسبة التصحيح', 'حلقة بنسبة المواد المنتهي تصحيحها'],
+    ['audit', 'نسبة التدقيق', 'حلقة بنسبة المواد المنتهي تدقيقها'],
+    ['record', 'نسبة الرصد', 'حلقة بنسبة المواد المنتهي رصدها'],
+    ['days', 'تقدم أيام الامتحانات', 'الأيام المنجزة من مجموع أيام الامتحانات مع نقطة لكل يوم'],
+    ['active', 'اللجان النشطة اليوم', 'عدد اللجان التي فيها امتحان اليوم'],
+    ['today', 'امتحانات اليوم', 'مواد اليوم لكل فترة ولكل صف مع أوقاتها'],
+    ['next', 'الامتحان القادم', 'أقرب يوم امتحان قادم ومواده'],
+    ['staffToday', 'المراقبون اليوم', 'عدد المراقبين الأساسيين والاحتياط والغياب اليوم'],
+    ['message', 'رسالة مخصصة', 'عنوان ونص تكتبهما بنفسك (تنبيه، تهنئة، تعليمات)'],
+  ],
+  defaults() {
+    return {
+      seconds: 10, idleMin: 5, title: '', showClock: true, showDate: true, showDots: true, showHint: true,
+      order: Slideshow.KINDS.map(k => k[0]),
+      on: { logo: true, correction: true, audit: true, record: true, days: true, active: true, today: true, next: true, staffToday: false, message: false },
+      msgTitle: 'تنبيه', msgText: '',
+    };
+  },
+  normalize(c) {
+    const d = Slideshow.defaults();
+    c = c && typeof c === 'object' ? c : {};
+    const out = Object.assign(d, c);
+    out.on = Object.assign(Slideshow.defaults().on, c.on || {});
+    const keys = Slideshow.KINDS.map(k => k[0]);
+    out.order = (Array.isArray(c.order) ? c.order.filter(k => keys.includes(k)) : []);
+    keys.forEach(k => { if (!out.order.includes(k)) out.order.push(k); });
+    out.seconds = Math.min(120, Math.max(3, Number(out.seconds) || 10));
+    out.idleMin = Math.min(120, Math.max(0, Number(out.idleMin) || 0));
+    return out;
+  },
+  cfg() { return Slideshow.normalize(App.state && App.state.controlShow); },
+  get IDLE_MS() { return Slideshow.cfg().idleMin * 60000; },
+  get SLIDE_MS() { return Slideshow.cfg().seconds * 1000; },
   idx: 0, timer: null, shownAt: 0, last: Date.now(),
 
   init() {
@@ -466,29 +500,87 @@ const Slideshow = {
     // الخروج من ملء الشاشة (Esc) يغلق شاشة العرض أيضاً
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && Slideshow.active()) Slideshow.hide(); });
     setInterval(() => {
-      if (!Slideshow.active() && Date.now() - Slideshow.last >= Slideshow.IDLE_MS && !U.$('.modal-backdrop') && !U.$('.scr-present') && !U.$('#shell').hidden) Slideshow.show();
+      if (!App.state) return;
+      const ms = Slideshow.IDLE_MS;
+      if (ms && !Slideshow.active() && Date.now() - Slideshow.last >= ms && !U.$('.modal-backdrop') && !U.$('.scr-present') && !U.$('.rs-play') && !U.$('#shell').hidden) Slideshow.show();
     }, 5000);
   },
   active() { return !U.$('#slideshow').hidden; },
 
+  /** الشرائح المفعّلة بالترتيب: [{k, name, html}] */
   slides() {
-    const st = App.state, C = App.ctx();
+    const st = App.state, C = App.ctx(), cfg = Slideshow.cfg();
     const S = Model.progressSummary(st);
     const today = U.today();
-    const done = C.examDates.filter(d => d < today || (st.days[d] && st.days[d].locked)).length;
-    const total = C.examDates.length;
-    const active = C.slotsOn(today).reduce((n, sl) => n + C.activeCommittees(sl.date, sl.period).length, 0);
-    // الشعار والمظهر والمراحل الظاهرة: نفس إعدادات «شاشة قواعد التصحيح»
     const R = st.rulesShow || {};
     const logo = R.logo || '';
-    return [].concat(logo && R.logoSlide !== false ? [`<img class="ss-logo" src="${logo}" alt="">`] : [], [
-      `<h2>نسبة التصحيح</h2>${UI.ring(S.correction, 320, null, 'var(--c1)', U.pct(S.cnt.correction.progress, S.n))}<p>${S.items.filter(i => i.stages.correction === 'done').length} من ${S.n} مادة</p>`],
-      R.showAudit === false ? [] : [`<h2>نسبة التدقيق</h2>${UI.ring(S.audit, 320, null, 'var(--c2)', U.pct(S.cnt.audit.progress, S.n))}<p>${S.items.filter(i => i.stages.audit === 'done').length} من ${S.n} مادة</p>`],
-      R.showRecord === false ? [] : [`<h2>نسبة الرصد</h2>${UI.ring(S.record, 320, null, 'var(--c3)', U.pct(S.cnt.record.progress, S.n))}<p>${S.items.filter(i => i.stages.record === 'done').length} من ${S.n} مادة</p>`], [
-      `<h2>تقدم أيام الامتحانات</h2>${UI.ring(U.pct(done, total), 260, done + '/' + total, 'var(--c4)')}
-        <div class="day-dots">${C.examDates.map(d => `<span class="${d < today || (st.days[d] && st.days[d].locked) ? 'done' : d === today ? 'today' : ''}"><i></i><small>${U.dateShort(d)}</small></span>`).join('')}</div>`,
-      `<h2>اللجان النشطة اليوم</h2><div class="big-num">${active}</div><p>${U.dateLabel(today)}</p>`,
-    ]);
+    const n = v => U.arNum(v);
+    const hm = t => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? n((Number(m[1]) % 12 || 12) + ':' + m[2]) : ''; };
+    const stage = (k, name, color) => `<h2>نسبة ${name}</h2>${UI.ring(S[k], 320, null, color, U.pct(S.cnt[k].progress, S.n))}<p>${n(S.items.filter(i => i.stages[k] === 'done').length)} من ${n(S.n)} مادة · جارٍ ${n(S.cnt[k].progress)}</p>`;
+    const examsBlock = date => {
+      const slots = C.slotsOn(date);
+      return `<div class="ss-ex">${slots.map(sl => {
+        const xs = st.exams.filter(x => x.date === date && Number(x.period) === Number(sl.period));
+        const a = xs.map(x => x.start).filter(Boolean).sort()[0], b = xs.map(x => x.end).filter(Boolean).sort().pop();
+        return `<div class="ss-exp"><div class="ss-exh"><b>${U.esc(C.periodName(sl.period))}</b>${a ? `<span>${hm(a)} – ${hm(b)}</span>` : ''}</div>
+          <div class="ss-exl">${xs.map(x => `<i><b>${U.esc(x.subject)}</b><small>${U.esc(x.grade)}</small></i>`).join('')}</div></div>`;
+      }).join('')}</div>`;
+    };
+    const make = {
+      logo: () => logo ? `<img class="ss-logo" src="${logo}" alt="">` : null,
+      correction: () => stage('correction', 'التصحيح', 'var(--c1)'),
+      audit: () => R.showAudit === false ? null : stage('audit', 'التدقيق', 'var(--c2)'),
+      record: () => R.showRecord === false ? null : stage('record', 'الرصد', 'var(--c3)'),
+      days: () => {
+        const done = C.examDates.filter(d => d < today || (st.days[d] && st.days[d].locked)).length, total = C.examDates.length;
+        if (!total) return null;
+        return `<h2>تقدم أيام الامتحانات</h2>${UI.ring(U.pct(done, total), 260, n(done) + '/' + n(total), 'var(--c4)')}
+          <div class="day-dots">${C.examDates.map(d => `<span class="${d < today || (st.days[d] && st.days[d].locked) ? 'done' : d === today ? 'today' : ''}"><i></i><small>${U.dateShort(d)}</small></span>`).join('')}</div>`;
+      },
+      active: () => {
+        const a = C.slotsOn(today).reduce((t, sl) => t + C.activeCommittees(sl.date, sl.period).length, 0);
+        return `<h2>اللجان النشطة اليوم</h2><div class="big-num">${n(a)}</div><p>${U.dateLabel(today)}</p>`;
+      },
+      today: () => C.slotsOn(today).length ? `<h2>امتحانات اليوم</h2><p class="ss-sub">${U.dateLabel(today)}</p>${examsBlock(today)}` : null,
+      next: () => {
+        const d = C.examDates.find(x => x > today);
+        if (!d) return null;
+        const days = Math.round((U.parse(d) - U.parse(today)) / 864e5);
+        return `<h2>الامتحان القادم</h2><p class="ss-sub">${U.dateLabel(d)} — ${days === 1 ? 'غداً' : 'بعد ' + n(days) + ' أيام'}</p>${examsBlock(d)}`;
+      },
+      staffToday: () => {
+        const slots = C.slotsOn(today);
+        if (!slots.length) return null;
+        let mains = 0, absent = 0, res = 0, act = 0;
+        slots.forEach(sl => {
+          C.activeCommittees(today, sl.period).forEach(c => Model.mains(st, today, sl.period, c.id).forEach(a => { mains++; if (a.absent) absent++; }));
+          Model.reserves(st, today, sl.period).forEach(r => { res++; if (r.activated) act++; });
+        });
+        const box = (v, l, cls) => `<div class="ss-k ${cls || ''}"><b>${n(v)}</b><span>${l}</span></div>`;
+        return `<h2>المراقبون اليوم</h2><div class="ss-kpis">${box(mains, 'مراقب أساسي')}${box(res, 'احتياط')}${box(act, 'نزل من الاحتياط', 'warn')}${box(absent, 'غياب', absent ? 'bad' : '')}</div>`;
+      },
+      message: () => (cfg.msgTitle || cfg.msgText) ? `<div class="ss-msg"><h2>${U.esc(cfg.msgTitle)}</h2>${cfg.msgText ? `<p>${U.esc(cfg.msgText).replace(/\n/g, '<br>')}</p>` : ''}</div>` : null,
+    };
+    const name = k => (Slideshow.KINDS.find(x => x[0] === k) || [])[1];
+    const out = cfg.order.filter(k => cfg.on[k] && make[k]).map(k => ({ k, name: name(k), html: make[k]() })).filter(x => x.html);
+    return out.length ? out : [{ k: 'active', name: name('active'), html: make.active() }];
+  },
+
+  /** تركيب الشاشة (يُستعمل للعرض وللمعاينة المصغرة) */
+  markup(idx) {
+    const st = App.state, cfg = Slideshow.cfg(), s = Slideshow.slides();
+    const i = ((idx % s.length) + s.length) % s.length, cur = s[i];
+    const R = st.rulesShow || {}, logo = R.logo || '', now = new Date(), isLogo = cur.k === 'logo';
+    const clock = cfg.showClock ? `<span dir="ltr" class="ss-clock">${U.arNum((now.getHours() % 12 || 12) + ':' + U.pad(now.getMinutes()))}</span>` : '';
+    const date = cfg.showDate ? `<span class="ss-date">${U.dateLabel(U.today())}</span>` : '';
+    return {
+      cls: 'slideshow' + (R.theme === 'light' ? ' lt' : ''),
+      html: (logo && R.watermark !== false && !isLogo ? `<div class="ss-wm"><img src="${logo}" alt=""></div>` : '') +
+        `<div class="ss-top"><span class="ss-title">${logo ? `<img src="${logo}" alt="">` : ''}${U.esc(cfg.title || st.header.title || 'نظام الكنترول')}</span><span class="ss-tr">${date}${clock}</span></div>
+        <div class="ss-slide ${isLogo ? 'ss-logo-s' : ''}">${cur.html}</div>
+        ${cfg.showDots ? `<div class="ss-dots">${s.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+        ${cfg.showHint ? '<div class="ss-hint">حرّك الفأرة أو المس الشاشة للعودة</div>' : ''}<div class="ss-copy">${U.esc(COPYRIGHT)}</div>`,
+    };
   },
 
   show() {
@@ -499,21 +591,13 @@ const Slideshow = {
     Slideshow.idx = 0;
     Slideshow.draw();
     clearInterval(Slideshow.timer);
-    Slideshow.timer = setInterval(() => { Slideshow.idx = (Slideshow.idx + 1) % Slideshow.slides().length; Slideshow.draw(); }, Slideshow.SLIDE_MS);
+    Slideshow.timer = setInterval(() => { Slideshow.idx++; Slideshow.draw(); }, Slideshow.SLIDE_MS);
     if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
   },
   draw() {
-    const el = U.$('#slideshow');
-    const s = Slideshow.slides();
-    if (Slideshow.idx >= s.length) Slideshow.idx = 0;
-    const now = new Date(), R = App.state.rulesShow || {}, logo = R.logo || '';
-    const isLogo = /class="ss-logo"/.test(s[Slideshow.idx]);
-    el.className = 'slideshow' + (R.theme === 'light' ? ' lt' : '');
-    el.innerHTML = (logo && R.watermark !== false && !isLogo ? `<div class="ss-wm"><img src="${logo}" alt=""></div>` : '') +
-      `<div class="ss-top"><span class="ss-title">${logo ? `<img src="${logo}" alt="">` : ''}${U.esc(App.state.header.title || 'نظام الكنترول')}</span><span dir="ltr">${U.pad(now.getHours())}:${U.pad(now.getMinutes())}</span></div>
-      <div class="ss-slide ${isLogo ? 'ss-logo-s' : ''}">${s[Slideshow.idx]}</div>
-      <div class="ss-dots">${s.map((_, i) => `<i class="${i === Slideshow.idx ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="ss-hint">حرّك الفأرة أو المس الشاشة للعودة</div><div class="ss-copy">${U.esc(COPYRIGHT)}</div>`;
+    const el = U.$('#slideshow'), m = Slideshow.markup(Slideshow.idx);
+    el.className = m.cls;
+    el.innerHTML = m.html;
   },
   hide() {
     clearInterval(Slideshow.timer);

@@ -62,6 +62,7 @@ const Model = {
     out.header = Object.assign(Model.defaults().header, st.header || {});
     out.screens = Object.assign(Model.defaults().screens, st.screens || {});
     out.rulesShow = typeof Rules !== 'undefined' ? Rules.normalize(st.rulesShow) : (st.rulesShow || {});
+    out.controlShow = typeof Slideshow !== 'undefined' ? Slideshow.normalize(st.controlShow) : (st.controlShow || {});
     out.security = Object.assign({ pinHash: '', pinSalt: '' }, st.security || {});
     ['committees', 'staff', 'exemptions', 'exams', 'assignments'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     ['days', 'progress', 'meta', 'slotOff'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
