@@ -1,4 +1,5 @@
 // كل الحسابات: الفاتورة، المخزون، الضريبة، كشف الحساب، لوحة الأرقام
+import { t } from './i18n.js';
 import { num, r3, inRange } from './util.js';
 import { TYPES, TYPE_KEYS, PAY_METHODS, sizeRank } from './schema.js';
 
@@ -143,13 +144,13 @@ export function statement(party, invoices, from, to) {
   const entries = [];
   invoices.forEach((inv) => {
     if (inv.partyId !== party.id || inv.type === 'quote') return;
-    const t = TYPES[inv.type];
+    const T = TYPES[inv.type];
     // الاتجاه: +1 يزيد الرصيد (مستحق على الطرف للزبون / مستحق للطرف للمورد)
     const invSign = inv.type === 'sale' || inv.type === 'purchase' ? 1 : -1;
     const k = inv.date + (inv.createdAt || '') + inv.id;
-    entries.push({ date: inv.date, key: k, kind: 'invoice', desc: t.label, ref: inv.number, invId: inv.id, amount: inv.total * invSign, order: 0 });
+    entries.push({ date: inv.date, key: k, kind: 'invoice', desc: T.label, ref: inv.number, invId: inv.id, amount: inv.total * invSign, order: 0 });
     (inv.payments || []).forEach((p) => {
-      const desc = invSign > 0 ? (isCustomer ? 'تحصيل' : 'دفعة للمورد') : isCustomer ? 'رد مبلغ للزبون' : 'استرداد من المورد';
+      const desc = invSign > 0 ? (isCustomer ? t('تحصيل') : t('دفعة للمورد')) : isCustomer ? t('رد مبلغ للزبون') : t('استرداد من المورد');
       const pd = p.date || inv.date;
       entries.push({ date: pd, key: pd === inv.date ? k : pd, kind: 'payment', desc: `${desc} — ${PAY_METHODS[p.method] || ''}`.replace(/ — $/, ''), ref: inv.number, invId: inv.id, amount: -num(p.amount) * invSign, order: 1, method: p.method });
     });

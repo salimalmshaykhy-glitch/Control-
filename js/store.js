@@ -1,4 +1,5 @@
 // قاعدة البيانات المحلية + المزامنة مع Google Apps Script
+import { t } from './i18n.js';
 import { num, r3, uid, today } from './util.js';
 import { SCHEMA, NUMERIC, BOOLEAN, DEFAULT_SETTINGS, TYPES, FLAVOR_EN, defaultItems } from './schema.js';
 import { computeInvoice } from './calc.js';
@@ -278,7 +279,7 @@ export function setConn(url, token) {
 }
 
 async function api(method, payload) {
-  if (!conn.url) throw new Error('لم يتم ضبط رابط Google Apps Script');
+  if (!conn.url) throw new Error(t('لم يتم ضبط رابط Google Apps Script'));
   let res;
   if (method === 'GET') {
     const u = new URL(conn.url);
@@ -290,8 +291,8 @@ async function api(method, payload) {
   }
   const text = await res.text();
   let data;
-  try { data = JSON.parse(text); } catch { throw new Error('استجابة غير متوقعة من السكربت — تأكد من النشر كـ Web App بصلاحية "Anyone"'); }
-  if (!data.ok) throw new Error(data.error || 'خطأ من الخادم');
+  try { data = JSON.parse(text); } catch { throw new Error(t('استجابة غير متوقعة من السكربت — تأكد من النشر كـ Web App بصلاحية "Anyone"')); }
+  if (!data.ok) throw new Error(data.error || t('خطأ من الخادم'));
   return data;
 }
 
@@ -318,7 +319,7 @@ export function syncNow(opts = {}) {
 }
 
 async function doSync({ quiet = false, pull = true, force = false } = {}) {
-  if (!navigator.onLine) { sync.error = 'لا يوجد اتصال بالإنترنت'; emit('sync'); return; }
+  if (!navigator.onLine) { sync.error = t('لا يوجد اتصال بالإنترنت'); emit('sync'); return; }
   sync.busy = true;
   sync.error = '';
   // الفحص الدوري الصامت لا يغيّر مؤشر الحالة إلا إذا كان هناك ما يُرسل
@@ -456,7 +457,7 @@ export function exportBackup() {
 
 export function importBackup(text) {
   const o = JSON.parse(text);
-  if (!o.db || !o.db.settings || !Array.isArray(o.db.items)) throw new Error('ملف غير صالح');
+  if (!o.db || !o.db.settings || !Array.isArray(o.db.items)) throw new Error(t('ملف غير صالح'));
   db = o.db;
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings };
   db.invoices.forEach((inv) => computeInvoice(inv));

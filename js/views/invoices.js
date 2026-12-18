@@ -1,6 +1,7 @@
 // سجل الفواتير: بحث وفلترة وتصدير
+import { t } from '../i18n.js';
 import * as store from '../store.js';
-import { TYPES, TYPE_KEYS, STATUS, PARTY_KINDS } from '../schema.js';
+import { TYPES, TYPE_KEYS, STATUS, PARTY_KINDS, partyLabel } from '../schema.js';
 import { $, $$, esc, money, fmtDate, options, r3, debounce } from '../util.js';
 import { invoiceCard } from './shared.js';
 import { exportExcel } from '../excel.js';
@@ -13,19 +14,19 @@ export function renderInvoices(el, { query }) {
 
   el.innerHTML = `
     <div class="page-head">
-      <h2>سجل الفواتير</h2>
-      <div class="row"><button class="btn ghost sm" id="reset">مسح الفلاتر</button><button class="btn soft sm desktop-only" id="xls">⬇︎ Excel</button></div>
+      <h2>${t('سجل الفواتير')}</h2>
+      <div class="row"><button class="btn ghost sm" id="reset">${t('مسح الفلاتر')}</button><button class="btn soft sm desktop-only" id="xls">⬇︎ Excel</button></div>
     </div>
     <div class="card">
       <div class="filters">
-        <input type="search" name="q" placeholder="🔍 رقم الفاتورة، الطرف، ملاحظة…" value="${esc(f.q)}" class="wide">
-        <select name="type"><option value="">كل الأنواع</option>${options(TYPE_KEYS.map((t) => [t, TYPES[t].label]), f.type)}</select>
-        <select name="status"><option value="">كل الحالات</option>${options([['due', 'عليها متبقٍ (غير مسدّدة + جزئية)'], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])], f.status)}</select>
-        <select name="party"><option value="">كل الأطراف</option>
-          ${['customer', 'supplier'].map((k) => `<optgroup label="${PARTY_KINDS[k].plural}">${options(parties.filter((p) => p.kind === k).map((p) => [p.id, p.name]), f.party)}</optgroup>`).join('')}
+        <input type="search" name="q" placeholder="${t('🔍 رقم الفاتورة، الطرف، ملاحظة…')}" value="${esc(f.q)}" class="wide">
+        <select name="type"><option value="">${t('كل الأنواع')}</option>${options(TYPE_KEYS.map((t) => [t, TYPES[t].label]), f.type)}</select>
+        <select name="status"><option value="">${t('كل الحالات')}</option>${options([['due', t('عليها متبقٍ (غير مسدّدة + جزئية)')], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])], f.status)}</select>
+        <select name="party"><option value="">${t('كل الأطراف')}</option>
+          ${['customer', 'supplier'].map((k) => `<optgroup label="${PARTY_KINDS[k].plural}">${options(parties.filter((p) => p.kind === k).map((p) => [p.id, partyLabel(p)]), f.party)}</optgroup>`).join('')}
         </select>
-        <input type="date" name="from" value="${esc(f.from)}" title="من تاريخ">
-        <input type="date" name="to" value="${esc(f.to)}" title="إلى تاريخ">
+        <input type="date" name="from" value="${esc(f.from)}" title="${t('من تاريخ')}">
+        <input type="date" name="to" value="${esc(f.to)}" title="${t('إلى تاريخ')}">
       </div>
     </div>
     <div id="sum"></div>
@@ -51,16 +52,16 @@ export function renderInvoices(el, { query }) {
     const list = filtered();
     const tot = list.reduce((a, i) => ({ total: a.total + i.total, paid: a.paid + i.paid, balance: a.balance + i.balance, vat: a.vat + i.vat }), { total: 0, paid: 0, balance: 0, vat: 0 });
     $('#sum', el).innerHTML = `<div class="sumbar">
-      <span>العدد: <b>${list.length}</b></span>
-      <span>الإجمالي: <b class="money">${money(tot.total)}</b></span>
-      <span>الضريبة: <b class="money">${money(tot.vat)}</b></span>
-      <span>المدفوع: <b class="money">${money(tot.paid)}</b></span>
-      <span>المتبقي: <b class="money">${money(tot.balance)}</b></span>
-      ${f.type ? '' : '<span class="muted">(مجموع أنواع مختلفة)</span>'}
+      <span>${t('العدد')}: <b>${list.length}</b></span>
+      <span>${t('الإجمالي')}: <b class="money">${money(tot.total)}</b></span>
+      <span>${t('الضريبة')}: <b class="money">${money(tot.vat)}</b></span>
+      <span>${t('المدفوع')}: <b class="money">${money(tot.paid)}</b></span>
+      <span>${t('المتبقي')}: <b class="money">${money(tot.balance)}</b></span>
+      ${f.type ? '' : t('<span class="muted">(مجموع أنواع مختلفة)</span>')}
     </div>`;
     $('#list', el).innerHTML = list.length
-      ? list.slice(0, limit).map(invoiceCard).join('') + (list.length > limit ? '<button class="btn ghost block" id="more">عرض المزيد</button>' : '')
-      : '<div class="card empty">لا توجد فواتير مطابقة.</div>';
+      ? list.slice(0, limit).map(invoiceCard).join('') + (list.length > limit ? t('<button class="btn ghost block" id="more">عرض المزيد</button>') : '')
+      : t('<div class="card empty">لا توجد فواتير مطابقة.</div>');
     $('#more', el)?.addEventListener('click', () => { limit += 100; draw(); });
   };
 
@@ -69,13 +70,13 @@ export function renderInvoices(el, { query }) {
   $('#reset', el).onclick = () => { sessionStorage.removeItem('inv-filter'); location.hash = '#/invoices?'; };
   $('#xls', el).onclick = () => {
     const list = filtered();
-    const rows = [['الرقم', 'النوع', 'التاريخ', 'الطرف', 'الرقم الضريبي', 'المجموع', 'الخصم', 'قبل الضريبة', 'الضريبة', 'الإجمالي', 'المدفوع', 'المتبقي', 'الحالة', 'ملاحظات']];
+    const rows = [[t('الرقم'), t('النوع'), t('التاريخ'), t('الطرف'), t('الرقم الضريبي'), t('المجموع'), t('الخصم'), t('قبل الضريبة'), t('الضريبة'), t('الإجمالي'), t('المدفوع'), t('المتبقي'), t('الحالة'), t('ملاحظات')]];
     list.forEach((i) => rows.push([i.number, TYPES[i.type].label, i.date, i.partyName, i.partyVat, i.gross, i.discount, i.net, i.vat, i.total, i.paid, i.balance, STATUS[i.status]?.label || '', i.notes]));
-    const lines = [['رقم الفاتورة', 'النوع', 'التاريخ', 'الطرف', 'الصنف', 'الحجم', 'الوحدة', 'الكمية', 'السعر', 'المبلغ', 'الخصم', 'الضريبة', 'الإجمالي']];
+    const lines = [[t('رقم الفاتورة'), t('النوع'), t('التاريخ'), t('الطرف'), t('الصنف'), t('الحجم'), t('الوحدة'), t('الكمية'), t('السعر'), t('المبلغ'), t('الخصم'), t('الضريبة'), t('الإجمالي')]];
     list.forEach((i) => i.lines.forEach((l) => lines.push([i.number, TYPES[i.type].label, i.date, i.partyName, l.name, l.size, l.unit, l.qty, l.price, l.gross, l.discount, l.vat, l.total])));
-    exportExcel(`سجل-الفواتير-${new Date().toISOString().slice(0, 10)}`, [
-      { name: 'الفواتير', rows },
-      { name: 'تفاصيل الأصناف', rows: lines, cols: { 7: 'int' } },
+    exportExcel(`${t('سجل-الفواتير')}-${new Date().toISOString().slice(0, 10)}`, [
+      { name: t('الفواتير'), rows },
+      { name: t('تفاصيل الأصناف'), rows: lines, cols: { 7: 'int' } },
     ]);
   };
   draw();

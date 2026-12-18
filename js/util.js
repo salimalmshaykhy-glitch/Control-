@@ -1,4 +1,5 @@
 // أدوات عامة: أرقام، تواريخ، عناصر واجهة
+import { t } from './i18n.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -101,7 +102,7 @@ export function openModal(title, bodyHtml, { wide = false } = {}) {
   root.innerHTML = `
     <div class="modal-backdrop" data-close></div>
     <div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">
-      <div class="modal-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="إغلاق">✕</button></div>
+      <div class="modal-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="${t('إغلاق')}">✕</button></div>
       <div class="modal-body">${bodyHtml}</div>
     </div>`;
   root.classList.add('open');
@@ -118,11 +119,11 @@ export function closeModal() {
   root.innerHTML = '';
 }
 
-export function confirmBox(message, okLabel = 'تأكيد') {
+export function confirmBox(message, okLabel = t('تأكيد')) {
   return new Promise((resolve) => {
-    const m = openModal('تأكيد', `
+    const m = openModal(t('تأكيد'), `
       <p class="confirm-msg">${esc(message)}</p>
-      <div class="actions"><button class="btn danger" data-ok>${esc(okLabel)}</button><button class="btn ghost" data-cancel>إلغاء</button></div>`);
+      <div class="actions"><button class="btn danger" data-ok>${esc(okLabel)}</button><button class="btn ghost" data-cancel>${t('إلغاء')}</button></div>`);
     $('[data-ok]', m).onclick = () => { closeModal(); resolve(true); };
     $('[data-cancel]', m).onclick = () => { closeModal(); resolve(false); };
   });

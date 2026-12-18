@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧾</text></svg>">
+  <script>if (localStorage.getItem('fawater_ui_lang') === 'en') { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }</script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -17,17 +18,17 @@
       <img id="brand-logo" alt="" hidden>
       <span id="brand-name">نظام الفواتير</span>
     </a>
-    <button id="sync-btn" class="sync" title="المزامنة مع Google Sheets">
+    <button id="sync-btn" class="sync" title="المزامنة مع Google Sheets" data-t-title="المزامنة مع Google Sheets">
       <span class="dot"></span><span class="sync-label">محلي</span>
     </button>
   </header>
 
-  <nav class="tabbar no-print" aria-label="التنقل الرئيسي">
-    <a href="#/" data-nav="home"><span class="ic">🏠</span><span>الرئيسية</span></a>
-    <a href="#/invoices" data-nav="invoices"><span class="ic">🧾</span><span>الفواتير</span></a>
-    <button id="new-btn" class="new-btn" aria-label="فاتورة جديدة"><span class="ic">＋</span><span>جديدة</span></button>
-    <a href="#/reports" data-nav="reports"><span class="ic">📊</span><span>التقارير</span></a>
-    <a href="#/more" data-nav="more"><span class="ic">⚙️</span><span>الإدارة</span></a>
+  <nav class="tabbar no-print" aria-label="التنقل الرئيسي" data-t-aria="التنقل الرئيسي">
+    <a href="#/" data-nav="home"><span class="ic">🏠</span><span data-t="الرئيسية">الرئيسية</span></a>
+    <a href="#/invoices" data-nav="invoices"><span class="ic">🧾</span><span data-t="الفواتير">الفواتير</span></a>
+    <button id="new-btn" class="new-btn" aria-label="فاتورة جديدة" data-t-aria="فاتورة جديدة"><span class="ic">＋</span><span data-t="جديدة">جديدة</span></button>
+    <a href="#/reports" data-nav="reports"><span class="ic">📊</span><span data-t="التقارير">التقارير</span></a>
+    <a href="#/more" data-nav="more"><span class="ic">⚙️</span><span data-t="الإدارة">الإدارة</span></a>
   </nav>
 
   <main id="view" class="view"></main>

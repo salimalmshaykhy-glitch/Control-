@@ -1,12 +1,12 @@
 // يعمل التطبيق دون إنترنت: الشبكة أولًا ثم النسخة المخزّنة.
 // طلبات Google Apps Script لا تُخزَّن أبدًا (المزامنة يديرها التطبيق نفسه).
-const CACHE = 'fawater-app-v1';
+const CACHE = 'fawater-app-v2';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './icons/icon-192.png',
   '../css/style.css', '../js/app.js', '../js/util.js', '../js/schema.js', '../js/store.js', '../js/calc.js', '../js/excel.js',
   '../js/views/shared.js', '../js/views/dashboard.js', '../js/views/invoices.js', '../js/views/invoice-form.js',
   '../js/views/invoice-view.js', '../js/views/items.js', '../js/views/parties.js', '../js/views/reports.js',
-  '../js/views/settings.js', '../js/views/mobile.js',
+  '../js/views/settings.js', '../js/views/mobile.js', '../js/i18n.js', '../js/i18n-en.js',
 ];
 
 self.addEventListener('install', (e) => {

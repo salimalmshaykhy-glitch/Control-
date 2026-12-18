@@ -295,6 +295,18 @@ body[data-mode=mobile] .desktop-only { display: none !important; }
   .view { padding: 1.4rem 1.5rem; }
 }
 
+
+/* ================= واجهة إنجليزية (من اليسار لليمين) ================= */
+html[dir="ltr"] .tbl th, html[dir="ltr"] .tbl td { text-align: left; }
+html[dir="ltr"] .tbl td.n, html[dir="ltr"] .tbl th.n { text-align: right; }
+html[dir="ltr"] .tbl td.c, html[dir="ltr"] .tbl th.c { text-align: center; }
+html[dir="ltr"] .inv-card .amt { text-align: right; }
+html[dir="ltr"] .menu-list a::after { content: '›'; }
+@media (min-width: 1000px) {
+  html[dir="ltr"] body { padding-right: 0; padding-left: 210px; }
+  html[dir="ltr"] .tabbar { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--line); }
+  html[dir="ltr"] .topbar { margin-right: 0; margin-left: -210px; padding-right: 1rem; padding-left: 1.2rem; }
+}
 /* ================= مستند الفاتورة (شاشة + طباعة A4) ================= */
 .doc-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }
 .doc-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: .5rem; }

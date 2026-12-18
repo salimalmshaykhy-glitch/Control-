@@ -1,4 +1,5 @@
 // الموجّه والتنقل
+import { t, locale, applyLang, isEn } from './i18n.js';
 import * as store from './store.js';
 import { $, $$, esc, openModal, closeModal, toast } from './util.js';
 import { TYPES, TYPE_KEYS } from './schema.js';
@@ -16,30 +17,30 @@ import { renderMobileHome, renderSetup, renderMobileSettings } from './views/mob
 const MOBILE = document.body.dataset.mode === 'mobile';
 
 const routes = {
-  '': { view: renderDashboard, nav: 'home', title: 'الرئيسية' },
-  invoices: { view: renderInvoices, nav: 'invoices', title: 'سجل الفواتير' },
-  new: { view: renderInvoiceForm, nav: '', title: 'فاتورة جديدة', form: true },
-  edit: { view: renderInvoiceForm, nav: '', title: 'تعديل فاتورة', form: true },
-  convert: { view: renderInvoiceForm, nav: '', title: 'تحويل عرض سعر', form: true },
-  invoice: { view: renderInvoiceView, nav: 'invoices', title: 'فاتورة' },
-  items: { view: renderItems, nav: 'more', title: 'الأصناف' },
-  parties: { view: renderParties, nav: 'more', title: 'الزبائن والموردون' },
-  reports: { view: renderReports, nav: 'reports', title: 'التقارير' },
-  statement: { view: renderStatement, nav: 'reports', title: 'كشف حساب' },
-  stock: { view: renderStock, nav: 'reports', title: 'المخزون' },
-  tax: { view: renderTax, nav: 'reports', title: 'التقرير الضريبي' },
-  settings: { view: renderSettings, nav: 'more', title: 'الإعدادات' },
-  more: { view: renderMore, nav: 'more', title: 'الإدارة' },
+  '': { view: renderDashboard, nav: 'home', title: t('الرئيسية') },
+  invoices: { view: renderInvoices, nav: 'invoices', title: t('سجل الفواتير') },
+  new: { view: renderInvoiceForm, nav: '', title: t('فاتورة جديدة'), form: true },
+  edit: { view: renderInvoiceForm, nav: '', title: t('تعديل فاتورة'), form: true },
+  convert: { view: renderInvoiceForm, nav: '', title: t('تحويل عرض سعر'), form: true },
+  invoice: { view: renderInvoiceView, nav: 'invoices', title: t('فاتورة') },
+  items: { view: renderItems, nav: 'more', title: t('الأصناف') },
+  parties: { view: renderParties, nav: 'more', title: t('الزبائن والموردون') },
+  reports: { view: renderReports, nav: 'reports', title: t('التقارير') },
+  statement: { view: renderStatement, nav: 'reports', title: t('كشف حساب') },
+  stock: { view: renderStock, nav: 'reports', title: t('المخزون') },
+  tax: { view: renderTax, nav: 'reports', title: t('التقرير الضريبي') },
+  settings: { view: renderSettings, nav: 'more', title: t('الإعدادات') },
+  more: { view: renderMore, nav: 'more', title: t('الإدارة') },
 };
 
 // شاشات تطبيق الهاتف: إنشاء الفواتير وتسجيل الدفعات وإضافة الزبائن والموردين
 const mobileRoutes = {
-  '': { view: renderMobileHome, nav: 'home', title: 'إدخال سريع' },
-  invoices: { ...routes.invoices, title: 'الفواتير' },
+  '': { view: renderMobileHome, nav: 'home', title: t('إدخال سريع') },
+  invoices: { ...routes.invoices, title: t('الفواتير') },
   new: routes.new, edit: routes.edit, convert: routes.convert, invoice: routes.invoice,
   parties: { ...routes.parties, nav: 'parties' },
-  settings: { view: renderMobileSettings, nav: 'settings', title: 'الاتصال' },
-  setup: { view: renderSetup, nav: 'settings', title: 'إعداد التطبيق', form: true },
+  settings: { view: renderMobileSettings, nav: 'settings', title: t('الاتصال') },
+  setup: { view: renderSetup, nav: 'settings', title: t('إعداد التطبيق'), form: true },
 };
 const table = MOBILE ? mobileRoutes : routes;
 
@@ -59,7 +60,7 @@ function render() {
   current = { ...r, route };
   closeModal();
   $$('.tabbar [data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === route.nav));
-  document.title = `${route.title} — ${store.settings().nameAr || (MOBILE ? 'إدخال الفواتير' : 'نظام الفواتير')}`;
+  document.title = `${route.title} — ${(isEn() && store.settings().nameEn) || store.settings().nameAr || (MOBILE ? t('إدخال الفواتير') : t('نظام الفواتير'))}`;
   const el = $('#view');
   el.innerHTML = '';
   el.scrollTop = 0;
@@ -68,7 +69,7 @@ function render() {
     route.view(el, r);
   } catch (e) {
     console.error(e);
-    el.innerHTML = `<div class="card empty">حدث خطأ أثناء عرض الصفحة: ${esc(e.message)}</div>`;
+    el.innerHTML = `<div class="card empty">${t('حدث خطأ أثناء عرض الصفحة')}: ${esc(e.message)}</div>`;
   }
 }
 
@@ -84,7 +85,7 @@ function refresh() {
 
 function updateBrand() {
   const s = store.settings();
-  $('#brand-name').textContent = s.nameAr || 'نظام الفواتير';
+  $('#brand-name').textContent = (isEn() && s.nameEn) || s.nameAr || (MOBILE ? t('إدخال الفواتير') : t('نظام الفواتير'));
   const img = $('#brand-logo');
   if (s.logo) { img.src = s.logo; img.hidden = false; } else img.hidden = true;
 }
@@ -93,20 +94,20 @@ function updateSync() {
   const { sync } = store;
   const btn = $('#sync-btn');
   const conn = store.getConn();
-  let state = 'local', label = 'محلي';
+  let state = 'local', label = t('محلي');
   if (conn.url) {
-    if (sync.busy) { state = 'busy'; label = 'مزامنة…'; }
-    else if (sync.error) { state = 'error'; label = 'غير متزامن'; }
-    else if (sync.pending) { state = 'pending'; label = `معلّق ${sync.pending}`; }
-    else { state = 'ok'; label = 'متزامن'; }
+    if (sync.busy) { state = 'busy'; label = t('مزامنة…'); }
+    else if (sync.error) { state = 'error'; label = t('غير متزامن'); }
+    else if (sync.pending) { state = 'pending'; label = `${t('معلّق')} ${sync.pending}`; }
+    else { state = 'ok'; label = t('متزامن'); }
   }
   btn.dataset.state = state;
   $('.sync-label', btn).textContent = label;
-  btn.title = sync.error || (sync.lastSync ? `آخر مزامنة: ${new Date(sync.lastSync).toLocaleString('ar-OM')}` : 'المزامنة مع Google Sheets');
+  btn.title = sync.error || (sync.lastSync ? `${t('آخر مزامنة')}: ${new Date(sync.lastSync).toLocaleString(locale())}` : t('المزامنة مع Google Sheets'));
 }
 
 function newInvoiceMenu() {
-  const m = openModal('إنشاء جديد', `
+  const m = openModal(t('إنشاء جديد'), `
     <div class="type-grid">
       ${TYPE_KEYS.map((t) => `<a class="type-tile ${TYPES[t].cls}" href="#/new/${t}"><b>${TYPES[t].label}</b><small>${TYPES[t].en}</small></a>`).join('')}
     </div>`);
@@ -122,11 +123,12 @@ store.onChange((what) => {
   if (what === 'settings' || what === 'all') updateBrand();
   refresh();
 });
+applyLang();
 window.addEventListener('hashchange', render);
 $('#new-btn').addEventListener('click', newInvoiceMenu);
 $('#sync-btn').addEventListener('click', async () => {
   if (!store.getConn().url) { location.hash = MOBILE ? '#/settings' : '#/settings?tab=sync'; return; }
-  try { await store.syncNow(); toast('تمت المزامنة مع Google Sheets'); }
+  try { await store.syncNow(); toast(t('تمت المزامنة مع Google Sheets')); }
   catch (e) { toast(e.message, 'err'); }
 });
 render();

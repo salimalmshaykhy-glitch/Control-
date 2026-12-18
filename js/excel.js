@@ -1,4 +1,5 @@
 // التصدير إلى Excel باستخدام SheetJS (يُحمَّل عند الحاجة) مع بديل CSV
+import { t, isEn } from './i18n.js';
 const SHEETJS = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 let loading;
 
@@ -8,7 +9,7 @@ function loadSheetJS() {
     const s = document.createElement('script');
     s.src = SHEETJS;
     s.onload = () => resolve(window.XLSX);
-    s.onerror = () => { loading = null; reject(new Error('تعذر تحميل مكتبة Excel')); };
+    s.onerror = () => { loading = null; reject(new Error(t('تعذر تحميل مكتبة Excel'))); };
     document.head.appendChild(s);
   });
   return loading;
@@ -35,7 +36,7 @@ export async function exportExcel(filename, sheets) {
       ws['!cols'] = rows[0].map((_, c) => ({ wch: Math.min(40, Math.max(10, ...rows.slice(0, 200).map((r) => String(r[c] ?? '').length + 2))) }));
       XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
     });
-    wb.Workbook = { Views: [{ RTL: true }] };
+    wb.Workbook = { Views: [{ RTL: !isEn() }] };
     XLSX.writeFile(wb, filename.endsWith('.xlsx') ? filename : filename + '.xlsx');
   } catch (e) {
     // بديل: CSV يفتحه Excel مع دعم العربية (BOM)

@@ -1,8 +1,9 @@
 // عرض الفاتورة وطباعتها A4
 import * as store from '../store.js';
 import { groupBySize } from '../calc.js';
-import { TYPES, TAX_STATUS, PAY_METHODS, STATUS, PARTY_KINDS, FLAVOR_EN, UNIT_EN, TAX_STATUS_EN, PAY_METHODS_EN, STATUS_EN, PARTY_EN, sizeEn } from '../schema.js';
+import { TYPES, TAX_STATUS_AR, PAY_METHODS_AR, STATUS, PARTY_KINDS, FLAVOR_EN, UNIT_EN, TAX_STATUS_EN, PAY_METHODS_EN, STATUS_EN, PARTY_EN, sizeEn } from '../schema.js';
 import { $, $$, esc, money, qtyFmt, fmtDate, toast, confirmBox, openModal, closeModal } from '../util.js';
+import { t, isEn } from '../i18n.js';
 import { typeBadge, statusBadge, docHeader, paymentModal } from './shared.js';
 
 function docTitle(inv) {
@@ -10,7 +11,7 @@ function docTitle(inv) {
   if (inv.type === 'sale' && inv.vatEnabled) return ['فاتورة ضريبية', 'Tax Invoice'];
   if (inv.type === 'sale_return' && inv.vatEnabled) return ['إشعار دائن — مرتجع مبيعات', 'Credit Note — Sales Return'];
   if (inv.type === 'purchase_return' && inv.vatEnabled) return ['إشعار مدين — مرتجع مشتريات', 'Debit Note — Purchase Return'];
-  return [T.label, T.en];
+  return [T.labelAr, T.en];
 }
 
 const SIGNS = {
@@ -45,7 +46,7 @@ export function invoiceDoc(inv, lang = 'ar') {
   const cols = 6 + (hasDisc ? 1 : 0) + (vat ? 2 : 0);
   const size = (x) => (en ? sizeEn(x) : x);
   const unit = (u) => (en ? UNIT_EN[u] || u : u);
-  const status = en ? STATUS_EN[inv.status] : STATUS[inv.status].label;
+  const status = en ? STATUS_EN[inv.status] : STATUS[inv.status].labelAr;
   const partyName = en ? party.nameEn || inv.partyName : inv.partyName;
   const partyAddr = en ? party.addressEn || party.address : party.address;
   let n = 0;
@@ -53,7 +54,7 @@ export function invoiceDoc(inv, lang = 'ar') {
   // الأعمدة الرقمية: المبلغ، [الخصم]، [الضريبة، الإجمالي]
   const numCells = (o) => `<td class="n">${money(o.gross)}</td>${hasDisc ? `<td class="n">${money(o.discount)}</td>` : ''}${vat ? `<td class="n">${money(o.vat)}</td><td class="n">${money(o.total)}</td>` : ''}`;
   const agg = (ls) => ({ gross: sum(ls, 'gross'), discount: sum(ls, 'discount'), vat: sum(ls, 'vat'), total: sum(ls, 'total') });
-  const taxNote = (l) => (vat && l.taxStatus !== 'standard' ? ` <small>(${en ? TAX_STATUS_EN[l.taxStatus] : TAX_STATUS[l.taxStatus]})</small>` : '');
+  const taxNote = (l) => (vat && l.taxStatus !== 'standard' ? ` <small>(${en ? TAX_STATUS_EN[l.taxStatus] : TAX_STATUS_AR[l.taxStatus]})</small>` : '');
 
   const body = groups.map((g) => `
     <tr class="grp"><td colspan="${cols}">${L('عبوة', 'Pack size')} ${esc(size(g.size))}</td></tr>
@@ -84,7 +85,7 @@ export function invoiceDoc(inv, lang = 'ar') {
     </div>
     <div class="d-info">
       <div class="box">
-        ${kv(PARTY_KINDS[T.party].label, PARTY_EN[T.party], esc(partyName))}
+        ${kv(PARTY_KINDS[T.party].labelAr, PARTY_EN[T.party], esc(partyName))}
         ${inv.partyVat || party.vatNo ? kv('الرقم الضريبي', 'VATIN', esc(inv.partyVat || party.vatNo), true) : ''}
         ${party.crNo ? kv('السجل التجاري', 'C.R. No', esc(party.crNo), true) : ''}
         ${party.phone ? kv('الهاتف', 'Tel', esc(party.phone), true) : ''}
@@ -115,7 +116,7 @@ export function invoiceDoc(inv, lang = 'ar') {
         ${inv.notes ? `<h4>${L('ملاحظات', 'Notes')}</h4><p style="margin:0 0 3mm;white-space:pre-wrap">${esc(inv.notes)}</p>` : ''}
         ${inv.payments.length ? `<h4>${L('الدفعات', 'Payments')}</h4>
           <table class="d-tbl"><thead><tr><th>${L('التاريخ', 'Date')}</th><th>${L('الطريقة', 'Method')}</th><th>${L('المرجع', 'Ref.')}</th><th>${L('المبلغ', 'Amount')}</th></tr></thead>
-          <tbody>${inv.payments.map((p) => `<tr><td class="c num">${fmtDate(p.date)}</td><td class="c">${(en ? PAY_METHODS_EN : PAY_METHODS)[p.method] || ''}</td><td class="c num">${esc(p.ref)}</td><td class="n">${money(p.amount)}</td></tr>`).join('')}</tbody></table>` : ''}
+          <tbody>${inv.payments.map((p) => `<tr><td class="c num">${fmtDate(p.date)}</td><td class="c">${(en ? PAY_METHODS_EN : PAY_METHODS_AR)[p.method] || ''}</td><td class="c num">${esc(p.ref)}</td><td class="n">${money(p.amount)}</td></tr>`).join('')}</tbody></table>` : ''}
         <p class="muted" style="font-size:9pt;margin-top:3mm">${L(`جميع المبالغ بالريال العُماني (${esc(cur)})`, 'All amounts in Omani Rial (OMR)')}</p>
       </div>
       <div class="d-totals">
@@ -136,12 +137,12 @@ export function invoiceDoc(inv, lang = 'ar') {
 const LANG_KEY = 'fawater_print_lang';
 /** اللغة المعروضة: آخر اختيار على هذا الجهاز، وإلا الإعداد العام */
 function currentLang() {
-  return localStorage.getItem(LANG_KEY) || (store.settings().printLang === 'en' ? 'en' : 'ar');
+  return localStorage.getItem(LANG_KEY) || (isEn() || store.settings().printLang === 'en' ? 'en' : 'ar');
 }
 
 export function renderInvoiceView(el, { args, query }) {
   const inv = store.getInvoice(args[0]);
-  if (!inv) { el.innerHTML = '<div class="card empty">الفاتورة غير موجودة. <a href="#/invoices">العودة للسجل</a></div>'; return; }
+  if (!inv) { el.innerHTML = `<div class="card empty">${t('الفاتورة غير موجودة.')} <a href="#/invoices">${t('العودة للسجل')}</a></div>`; return; }
   const isQuote = inv.type === 'quote';
   const conv = inv.convertedTo ? store.getInvoice(inv.convertedTo) : null;
 
@@ -150,16 +151,16 @@ export function renderInvoiceView(el, { args, query }) {
       <h2>${typeBadge(inv.type)} <span class="num">${esc(inv.number)}</span> ${statusBadge(inv.status)}</h2>
     </div>
     <div class="doc-actions">
-      <div class="seg" id="lang" title="لغة الفاتورة">
+      <div class="seg" id="lang" title="${t('لغة الفاتورة')}">
         <button data-l="ar">العربية</button><button data-l="en">English</button>
       </div>
-      <button class="btn" id="print">🖨️ طباعة / PDF</button>
-      <a class="btn ghost" href="#/edit/${inv.id}">✎ تعديل</a>
-      ${!isQuote && inv.balance > 0.0005 ? '<button class="btn soft" id="pay">＋ دفعة</button>' : ''}
-      ${isQuote && !conv ? `<a class="btn soft" href="#/convert/${inv.id}">↺ تحويل إلى فاتورة بيع</a>` : ''}
-      ${conv ? `<a class="btn soft" href="#/invoice/${conv.id}">الفاتورة ${esc(conv.number)}</a>` : ''}
+      <button class="btn" id="print">🖨️ ${t('طباعة / PDF')}</button>
+      <a class="btn ghost" href="#/edit/${inv.id}">✎ ${t('تعديل')}</a>
+      ${!isQuote && inv.balance > 0.0005 ? `<button class="btn soft" id="pay">＋ ${t('دفعة')}</button>` : ''}
+      ${isQuote && !conv ? `<a class="btn soft" href="#/convert/${inv.id}">↺ ${t('تحويل إلى فاتورة بيع')}</a>` : ''}
+      ${conv ? `<a class="btn soft" href="#/invoice/${conv.id}">${t('الفاتورة')} ${esc(conv.number)}</a>` : ''}
       <span class="spacer"></span>
-      <button class="btn ghost danger" id="del">حذف</button>
+      <button class="btn ghost danger" id="del">${t('حذف')}</button>
     </div>
     <div class="doc-scroll" id="doc"></div>`;
 
@@ -167,7 +168,7 @@ export function renderInvoiceView(el, { args, query }) {
   const showDoc = () => {
     $('#doc', el).innerHTML = invoiceDoc(inv, lang);
     $$('#lang button', el).forEach((b) => b.classList.toggle('on', b.dataset.l === lang));
-    $('#print', el).textContent = lang === 'en' ? '🖨️ Print / PDF (English)' : '🖨️ طباعة / PDF (عربي)';
+    $('#print', el).textContent = lang === 'en' ? `🖨️ ${t('طباعة / PDF')} (English)` : `🖨️ ${t('طباعة / PDF')} (${t('عربي')})`;
   };
   const setLang = (l) => { lang = l; localStorage.setItem(LANG_KEY, l); showDoc(); };
   $$('#lang button', el).forEach((b) => (b.onclick = () => setLang(b.dataset.l)));
@@ -175,10 +176,10 @@ export function renderInvoiceView(el, { args, query }) {
 
   /** نافذة اختيار لغة الطباعة */
   const askAndPrint = () => {
-    const m = openModal('لغة الطباعة', `
-      <p class="muted" style="margin-top:0">اختر نسخة الفاتورة التي تريد طباعتها أو حفظها PDF:</p>
+    const m = openModal(t('لغة الطباعة'), `
+      <p class="muted" style="margin-top:0">${t('اختر نسخة الفاتورة التي تريد طباعتها أو حفظها PDF:')}</p>
       <div class="type-grid" style="grid-template-columns:1fr 1fr">
-        <button class="type-tile t-sale" data-p="ar" style="font:inherit;cursor:pointer"><b>العربية</b><small>من اليمين لليسار</small></button>
+        <button class="type-tile t-sale" data-p="ar" style="font:inherit;cursor:pointer"><b>العربية</b><small>${t('من اليمين لليسار')}</small></button>
         <button class="type-tile t-quote" data-p="en" style="font:inherit;cursor:pointer" dir="ltr"><b>English</b><small>Left to right</small></button>
       </div>`);
     $$('[data-p]', m).forEach((b) => (b.onclick = () => {
@@ -191,12 +192,12 @@ export function renderInvoiceView(el, { args, query }) {
   $('#pay', el)?.addEventListener('click', () =>
     paymentModal(inv, null, (p) => {
       store.saveInvoice({ ...inv, payments: [...inv.payments, p] });
-      toast('تم تسجيل الدفعة');
+      toast(t('تم تسجيل الدفعة'));
     }));
   $('#del', el).onclick = async () => {
-    if (!(await confirmBox(`حذف ${TYPES[inv.type].label} ${inv.number} نهائيًا؟`, 'حذف'))) return;
+    if (!(await confirmBox(t('حذف {type} {no} نهائيًا؟', { type: TYPES[inv.type].label, no: inv.number }), t('حذف')))) return;
     store.deleteInvoice(inv.id);
-    toast('تم الحذف');
+    toast(t('تم الحذف'));
     location.hash = '#/invoices';
   };
 

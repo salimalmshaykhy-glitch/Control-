@@ -16,6 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/style.css">
+  <script>if (localStorage.getItem('fawater_ui_lang') === 'en') { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }</script>
 </head>
 <!-- تطبيق الهاتف: نفس الكود والبيانات، لكن بشاشات الإدخال فقط -->
 <body data-mode="mobile" data-sw="sw.js">
@@ -24,17 +25,17 @@
       <img id="brand-logo" alt="" hidden>
       <span id="brand-name">إدخال الفواتير</span>
     </a>
-    <button id="sync-btn" class="sync" title="المزامنة">
+    <button id="sync-btn" class="sync" title="المزامنة" data-t-title="المزامنة">
       <span class="dot"></span><span class="sync-label">محلي</span>
     </button>
   </header>
 
-  <nav class="tabbar no-print" aria-label="التنقل">
-    <a href="#/" data-nav="home"><span class="ic">🏠</span><span>الرئيسية</span></a>
-    <a href="#/invoices" data-nav="invoices"><span class="ic">🧾</span><span>الفواتير</span></a>
-    <button id="new-btn" class="new-btn" aria-label="فاتورة جديدة"><span class="ic">＋</span><span>جديدة</span></button>
-    <a href="#/parties?kind=customer" data-nav="parties"><span class="ic">👥</span><span>الزبائن</span></a>
-    <a href="#/settings" data-nav="settings"><span class="ic">☁️</span><span>الاتصال</span></a>
+  <nav class="tabbar no-print" aria-label="التنقل" data-t-aria="التنقل">
+    <a href="#/" data-nav="home"><span class="ic">🏠</span><span data-t="الرئيسية">الرئيسية</span></a>
+    <a href="#/invoices" data-nav="invoices"><span class="ic">🧾</span><span data-t="الفواتير">الفواتير</span></a>
+    <button id="new-btn" class="new-btn" aria-label="فاتورة جديدة" data-t-aria="فاتورة جديدة"><span class="ic">＋</span><span data-t="جديدة">جديدة</span></button>
+    <a href="#/parties?kind=customer" data-nav="parties"><span class="ic">👥</span><span data-t="الزبائن">الزبائن</span></a>
+    <a href="#/settings" data-nav="settings"><span class="ic">☁️</span><span data-t="الاتصال">الاتصال</span></a>
   </nav>
 
   <main id="view" class="view"></main>
