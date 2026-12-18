@@ -55,6 +55,10 @@ python3 -m http.server 8000
 
 > الرابط يحتوي الرمز السري؛ أرسله فقط لمن يُسمح له بالإدخال.
 
+**دليل مصوّر لأزرار التطبيق:** [docs/guide/phone-app-guide.pdf](docs/guide/phone-app-guide.pdf) (للطباعة أو الإرسال للموظفين)
+
+![أزرار تطبيق الهاتف](docs/guide/0-overview.jpg)
+
 ## النشر على GitHub Pages
 
 1. ادمج الفرع في `main`.

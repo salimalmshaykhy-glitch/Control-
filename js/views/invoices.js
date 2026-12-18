@@ -20,7 +20,7 @@ export function renderInvoices(el, { query }) {
       <div class="filters">
         <input type="search" name="q" placeholder="🔍 رقم الفاتورة، الطرف، ملاحظة…" value="${esc(f.q)}" class="wide">
         <select name="type"><option value="">كل الأنواع</option>${options(TYPE_KEYS.map((t) => [t, TYPES[t].label]), f.type)}</select>
-        <select name="status"><option value="">كل الحالات</option>${options(Object.entries(STATUS).map(([k, v]) => [k, v.label]), f.status)}</select>
+        <select name="status"><option value="">كل الحالات</option>${options([['due', 'عليها متبقٍ (غير مسدّدة + جزئية)'], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])], f.status)}</select>
         <select name="party"><option value="">كل الأطراف</option>
           ${['customer', 'supplier'].map((k) => `<optgroup label="${PARTY_KINDS[k].plural}">${options(parties.filter((p) => p.kind === k).map((p) => [p.id, p.name]), f.party)}</optgroup>`).join('')}
         </select>
@@ -39,7 +39,7 @@ export function renderInvoices(el, { query }) {
   const filtered = () => store.invoices()
     .filter((inv) =>
       (!f.type || inv.type === f.type) &&
-      (!f.status || inv.status === f.status) &&
+      (!f.status || inv.status === f.status || (f.status === 'due' && (inv.status === 'unpaid' || inv.status === 'partial'))) &&
       (!f.party || inv.partyId === f.party) &&
       (!f.from || inv.date >= f.from) &&
       (!f.to || inv.date <= f.to) &&

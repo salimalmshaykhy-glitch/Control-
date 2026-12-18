@@ -19,7 +19,7 @@ export function renderMobileHome(el) {
   const t = today();
   const d = dashboard(invs, t, t);
   const todays = invs.filter((i) => i.date === t).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-  const unpaidSales = invs.filter((i) => i.type === 'sale' && i.status !== 'paid').length;
+  const unpaidSales = invs.filter((i) => i.type === 'sale' && (i.status === 'unpaid' || i.status === 'partial')).length;
   const tile = (type, sub, wide = false) =>
     `<a href="#/new/${type}" class="${TYPES[type].cls} ${wide ? 'wide' : ''}"><span>＋ ${TYPES[type].label}</span><small>${sub}</small></a>`;
 
@@ -42,7 +42,7 @@ export function renderMobileHome(el) {
       ${tile('quote', 'لا يؤثر على المخزون')}
       ${tile('purchase', 'بضاعة داخلة من المورد')}
       ${tile('purchase_return', 'بضاعة أُعيدت للمورد')}
-      <a href="#/invoices?type=sale&status=unpaid" class="t-pret wide"><span>💰 تحصيل دفعة</span><small>${unpaidSales} فاتورة بيع غير مسدّدة بالكامل</small></a>
+      <a href="#/invoices?type=sale&status=due" class="t-pret wide"><span>💰 تحصيل دفعة</span><small>${unpaidSales} فاتورة بيع غير مسدّدة بالكامل</small></a>
     </div>
 
     <div class="kpis" style="grid-template-columns:1fr 1fr">
