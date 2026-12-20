@@ -463,7 +463,7 @@ Views.rules = el => {
         <div class="row-btns"><label class="btn">رفع شعار للشاشة<input type="file" accept="image/*" id="rs-logo-in" hidden></label>
           ${st.header && st.header.logo ? '<button class="btn ghost" data-act="logoHdr">استخدام شعار الترويسة</button>' : ''}
           ${cfg.logo ? '<button class="btn ghost" style="color:#b91c1c" data-act="logoDel">🗑 حذف الشعار</button>' : ''}</div>
-        <p class="muted small">${cfg.logoSlide ? 'يظهر الشعار كاملاً في منتصف الشاشة في أول شريحة' : 'يظهر الشعار كبيراً في عبارتي البداية والختام'}، وصغيراً في الشريط العلوي${cfg.watermark ? '، وخفيفاً جداً في خلفية كل الشرائح' : ''}. الصورة تظهر كاملة دون قص. ويُطبَّق هذا كله أيضاً على «شاشة العرض» الخاصة بالكنترول.</p>
+        <p class="muted small">${cfg.logoSlide ? 'يظهر الشعار كاملاً في منتصف الشاشة في أول شريحة' : 'يظهر الشعار كبيراً في عبارتي البداية والختام'}، وصغيراً في الشريط العلوي${cfg.watermark ? '، وخفيفاً جداً في خلفية كل الشرائح' : ''}. الصورة تظهر كاملة دون قص. إعدادات الإظهار والمظهر هنا خاصة بهذه الشاشة ولا تؤثر في «شاشة الكنترول» (تُستعمل صورة الشعار نفسها فقط).</p>
         <div class="rs-themes">
           <button class="rs-theme dk ${cfg.theme !== 'light' ? 'on' : ''}" data-act="theme" data-v="dark"><i></i>داكن أزرق</button>
           <button class="rs-theme lt ${cfg.theme === 'light' ? 'on' : ''}" data-act="theme" data-v="light"><i></i>فاتح عنابي (يناسب شعار المعهد)</button>
@@ -696,7 +696,7 @@ const ScreensHub = {
     const why = k => {
       if (!cfg.on[k]) return '';
       if (liveKeys.includes(k)) return '';
-      return { logo: 'لا يوجد شعار', audit: 'التدقيق مخفي من المراحل', record: 'الرصد مخفي من المراحل', today: 'لا امتحانات اليوم', next: 'لا امتحانات قادمة',
+      return { logo: 'لا يوجد شعار', today: 'لا امتحانات اليوم', next: 'لا امتحانات قادمة',
         staffToday: 'لا امتحانات اليوم', message: 'اكتب نص الرسالة', days: 'لا أيام امتحانات' }[k] || 'لا بيانات';
     };
     el.innerHTML = `
@@ -740,15 +740,13 @@ const ScreensHub = {
       </div>
       <div class="card"><h3>الشعار والمظهر</h3>
         <div class="rs-themes">
-          <button class="rs-theme dk ${R.theme !== 'light' ? 'on' : ''}" data-act="theme" data-v="dark"><i></i>داكن أزرق</button>
-          <button class="rs-theme lt ${R.theme === 'light' ? 'on' : ''}" data-act="theme" data-v="light"><i></i>فاتح عنابي</button>
+          <button class="rs-theme dk ${cfg.theme !== 'light' ? 'on' : ''}" data-act="theme" data-v="dark"><i></i>داكن أزرق</button>
+          <button class="rs-theme lt ${cfg.theme === 'light' ? 'on' : ''}" data-act="theme" data-v="light"><i></i>فاتح عنابي</button>
         </div>
         <div class="ctl-sws">${R.logo ? '' : '<span class="muted small">لا يوجد شعار بعد.</span>'}
-          <label class="rs-sw"><input type="checkbox" data-path="rulesShow.watermark" data-label="العلامة المائية" ${R.watermark !== false ? 'checked' : ''}><span></span><b>الشعار خفيفاً في الخلفية</b></label>
-          <label class="rs-sw"><input type="checkbox" data-path="rulesShow.showAudit" data-label="إظهار التدقيق" ${R.showAudit !== false ? 'checked' : ''}><span></span><b>مرحلة التدقيق</b></label>
-          <label class="rs-sw"><input type="checkbox" data-path="rulesShow.showRecord" data-label="إظهار الرصد" ${R.showRecord !== false ? 'checked' : ''}><span></span><b>مرحلة الرصد</b></label></div>
+          ${sw('watermark', cfg.watermark, 'الشعار خفيفاً في الخلفية')}</div>
         <button class="btn sm" data-act="ctlLook">🎨 رفع الشعار أو تغييره</button>
-        <p class="muted small">الشعار والمظهر والمراحل مشتركة مع «شاشة قواعد التصحيح».</p>
+        <p class="muted small">إعدادات هذه الشاشة (المظهر، العلامة المائية، الشرائح الظاهرة) مستقلة تماماً عن «شاشة قواعد التصحيح» ولا تتأثر بها. المشترك بينهما صورة الشعار المرفوعة فقط.</p>
       </div>
     </div>`;
     // المعاينة المصغرة (نفس الشاشة الحقيقية بمقياس مصغّر)
@@ -772,7 +770,7 @@ const ScreensHub = {
       ctlShow: () => setTimeout(() => Slideshow.show(), 50),
       pvPrev: () => { pi--; draw(); }, pvNext: () => { pi++; draw(); },
       up: d => move(d.k, -1), down: d => move(d.k, 1),
-      theme: d => App.mutate('مظهر الشاشات', st2 => { if (st2.rulesShow.theme === d.v) return false; st2.rulesShow.theme = d.v; }),
+      theme: d => App.mutate('مظهر شاشة الكنترول', st2 => { const c = Slideshow.normalize(st2.controlShow, st2.rulesShow); if (c.theme === d.v) return false; c.theme = d.v; st2.controlShow = c; }),
       ctlLook: () => {
         LS.set('screens_tab', 'rules'); App.render();
         setTimeout(() => { const h = U.$$('.card h3').find(x => /الشعار والمظهر/.test(x.textContent)); if (h) h.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);

@@ -472,12 +472,18 @@ const Slideshow = {
       order: Slideshow.KINDS.map(k => k[0]),
       on: { logo: true, correction: true, audit: true, record: true, days: true, active: true, today: true, next: true, staffToday: false, message: false },
       msgTitle: 'تنبيه', msgText: '',
+      theme: 'dark', watermark: true,
     };
   },
-  normalize(c) {
+  /** إعدادات شاشة الكنترول مستقلة تماماً عن شاشة قواعد التصحيح (الشعار المرفوع فقط مشترك) */
+  normalize(c, R) {
     const d = Slideshow.defaults();
     c = c && typeof c === 'object' ? c : {};
+    // أول مرة فقط: يُنسخ المظهر الحالي من شاشة القواعد ثم ينفصل عنها
+    if (R && c.theme === undefined) d.theme = R.theme === 'light' ? 'light' : 'dark';
+    if (R && c.watermark === undefined) d.watermark = R.watermark !== false;
     const out = Object.assign(d, c);
+    out.theme = out.theme === 'light' ? 'light' : 'dark'; out.watermark = out.watermark !== false;
     out.on = Object.assign(Slideshow.defaults().on, c.on || {});
     const keys = Slideshow.KINDS.map(k => k[0]);
     out.order = (Array.isArray(c.order) ? c.order.filter(k => keys.includes(k)) : []);
@@ -486,7 +492,7 @@ const Slideshow = {
     out.idleMin = Math.min(120, Math.max(0, Number(out.idleMin) || 0));
     return out;
   },
-  cfg() { return Slideshow.normalize(App.state && App.state.controlShow); },
+  cfg() { return Slideshow.normalize(App.state && App.state.controlShow, App.state && App.state.rulesShow); },
   get IDLE_MS() { return Slideshow.cfg().idleMin * 60000; },
   get SLIDE_MS() { return Slideshow.cfg().seconds * 1000; },
   idx: 0, timer: null, shownAt: 0, last: Date.now(),
@@ -529,8 +535,8 @@ const Slideshow = {
     const make = {
       logo: () => logo ? `<img class="ss-logo" src="${logo}" alt="">` : null,
       correction: () => stage('correction', 'التصحيح', 'var(--c1)'),
-      audit: () => R.showAudit === false ? null : stage('audit', 'التدقيق', 'var(--c2)'),
-      record: () => R.showRecord === false ? null : stage('record', 'الرصد', 'var(--c3)'),
+      audit: () => stage('audit', 'التدقيق', 'var(--c2)'),
+      record: () => stage('record', 'الرصد', 'var(--c3)'),
       days: () => {
         const done = C.examDates.filter(d => d < today || (st.days[d] && st.days[d].locked)).length, total = C.examDates.length;
         if (!total) return null;
@@ -574,8 +580,8 @@ const Slideshow = {
     const clock = cfg.showClock ? `<span dir="ltr" class="ss-clock">${U.arNum((now.getHours() % 12 || 12) + ':' + U.pad(now.getMinutes()))}</span>` : '';
     const date = cfg.showDate ? `<span class="ss-date">${U.dateLabel(U.today())}</span>` : '';
     return {
-      cls: 'slideshow' + (R.theme === 'light' ? ' lt' : ''),
-      html: (logo && R.watermark !== false && !isLogo ? `<div class="ss-wm"><img src="${logo}" alt=""></div>` : '') +
+      cls: 'slideshow' + (cfg.theme === 'light' ? ' lt' : ''),
+      html: (logo && cfg.watermark && !isLogo ? `<div class="ss-wm"><img src="${logo}" alt=""></div>` : '') +
         `<div class="ss-top"><span class="ss-title">${logo ? `<img src="${logo}" alt="">` : ''}${U.esc(cfg.title || st.header.title || 'نظام الكنترول')}</span><span class="ss-tr">${date}${clock}</span></div>
         <div class="ss-slide ${isLogo ? 'ss-logo-s' : ''}">${cur.html}</div>
         ${cfg.showDots ? `<div class="ss-dots">${s.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
