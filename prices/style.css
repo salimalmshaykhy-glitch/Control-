@@ -157,3 +157,16 @@ ol.steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; }
 .items > li.swipe::after { content: 'اسحب للحذف'; position: absolute; inset-inline-start: 16px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #fff; opacity: 0; }
 .items > li.half::after { opacity: 1; } .items > li.ready::after { content: 'اترك للحذف'; }
 @media (prefers-reduced-motion: reduce) { .items > li.swipe.settle, .items > li.swipe.settle > * { transition: none; } }
+/* الإصدار 5 */
+.opts { justify-content: space-between; margin-top: 8px; } .opts .link { color: #1d1712; }
+.tick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 500; } .tick input { width: 22px; height: 22px; accent-color: var(--green); margin: 0; }
+.budget { display: block; width: 100%; text-align: start; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.meter { display: block; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin-top: 6px; } .meter i { display: block; height: 100%; background: var(--green); } .meter i.over { background: var(--red); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .pair .stat { font-size: 34px; } .stat.good { color: var(--green-t); }
+.cols { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; direction: ltr; align-items: end; text-align: center; } .cols > div { display: grid; justify-items: center; gap: 4px; } .cols i { width: 24px; background: var(--ink); border-radius: 4px 4px 0 0; } .cols small { font-size: 13px; border-top: 1px solid var(--line); width: 100%; padding-top: 4px; } .cols .n { font-size: 15px; }
+#trend { width: 100%; display: block; direction: ltr; touch-action: pan-y; margin-top: 8px; } #trend text { font-size: 13px; fill: var(--mute); } #trend .grid { stroke: var(--line); } #trend .ln { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; } #trend circle { fill: var(--ink); stroke: var(--bg); stroke-width: 2; } #trend .low { fill: var(--green-t); } #trend .on { r: 7px; }
+.cam-box { position: relative; background: #000; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; } .cam-box video { width: 100%; height: 100%; object-fit: cover; } .cam-box i { position: absolute; inset: 28% 10%; border: 3px solid var(--tag); border-radius: 12px; }
+fieldset { border: 2px solid var(--line); border-radius: 14px; margin: 0; padding: 6px 12px 12px; display: grid; gap: 8px; } legend { font-weight: 700; padding-inline: 6px; }
+#packs-out .verdict { border-radius: 14px; } #packs-out .verdict h2 { font-size: 28px; }
+a.btn { text-decoration: none; }
+@media (max-width: 380px) { .seg button { font-size: 14px; } }

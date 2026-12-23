@@ -2,7 +2,8 @@
 import {
   UNITS, STALE_DAYS, today, num, validDate, searchProducts, ranking, history, storeName, byId, plan, spending, uid,
   ensureProduct, ensureStore, addPrice, addToList, findProduct, findStore,
-} from './core.js?v=4';
+} from './core.js?v=5';
+import { movers, nameOf, restock, savings } from './smart.js?v=5';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/';
 // عند نفاد الحصة المجانية لنموذج أو إيقافه ننتقل لما بعده
@@ -147,6 +148,7 @@ const TOOLS = [
   tool('price_history', 'كل الأسعار السابقة لمنتج واحد.', { product_id: S }, ['product_id']),
   tool('shopping_plan', 'قائمة الشراء الحالية وأين يُشترى كل غرض بأرخص سعر وتكلفة كل محل.'),
   tool('spending', 'مجموع المشتريات وتوزيعها على المحلات بين تاريخين YYYY-MM-DD.', { from: S, to: S }),
+  tool('insights', 'أغراض حان وقت شرائها حسب عادة المستخدم، وما ارتفع أو انخفض سعره، والتوفير هذا الشهر.'),
   tool('list_stores', 'أسماء المحلات المسجّلة.'),
   tool('add_to_list', 'أضف غرضًا إلى قائمة الشراء.', { product: S, qty: N }, ['product']),
   tool('record_price', 'سجّل سعرًا ذكره المستخدم صراحة. لا تستخدمها دون سعر ومحل واضحين.', {
@@ -156,7 +158,7 @@ const TOOLS = [
 
 const round = (n) => Math.round(n * 1000) / 1000;
 export function runTool(st, name, a = {}) {
-  const row = (p) => ({ store: storeName(st, p.storeId), price: p.price, size: p.size, unit: p.unit, date: p.date, bought: p.bought });
+  const row = (p) => ({ store: storeName(st, p.storeId), price: p.price, size: p.size, unit: p.unit, date: p.date, bought: p.bought, ...(p.offer && { temporary_offer: true }) });
   switch (name) {
     case 'search_products': {
       const all = searchProducts(st, a.query || '');
@@ -176,6 +178,14 @@ export function runTool(st, name, a = {}) {
       };
     }
     case 'spending': { const s = spending(st, validDate(a.from) && a.from, validDate(a.to) && a.to); return { ...s, total: round(s.total) }; }
+    case 'insights': {
+      const s = savings(st, today().slice(0, 8) + '01');
+      return {
+        restock: restock(st).slice(0, 15).map((r) => ({ name: nameOf(st, r.productId), usually_every_days: r.every, last_bought_days_ago: r.since })),
+        price_changes: movers(st).slice(0, 25).map((m) => ({ name: nameOf(st, m.productId), store: storeName(st, m.now.storeId), percent: Math.round(m.pct), from: m.old.price, to: m.now.price })),
+        month_saved_vs_other_stores_average: round(s.saved), month_could_have_saved_at_cheapest: round(s.missed),
+      };
+    }
     case 'list_stores': return { stores: st.stores.map((s) => s.name) };
     case 'add_to_list': {
       if (!String(a.product || '').trim()) return { error: 'اسم المنتج ناقص' };
