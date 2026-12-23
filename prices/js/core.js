@@ -12,19 +12,20 @@ export const CURRENCIES = {
   OMR: ['ر.ع', 3], SAR: ['ر.س', 2], AED: ['د.إ', 2], KWD: ['د.ك', 3], BHD: ['د.ب', 3], QAR: ['ر.ق', 2], EGP: ['ج.م', 2], USD: ['$', 2],
 };
 export const STALE_DAYS = 90;
+export const OFFER_DAYS = 14; // بعدها نفترض أن العرض المؤقت انتهى
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export function emptyState() {
   return {
     v: 1, rev: 0, stores: [], products: [], prices: [], receipts: [], list: [], chat: [], draft: null,
-    settings: { currency: 'OMR', key: '', currentStore: null },
+    settings: { currency: 'OMR', key: '', currentStore: null, budget: 0, lastBackup: '', snooze: '' },
   };
 }
 
 /* ---------- نص وأرقام وتواريخ ---------- */
 
-const latinDigits = (s) => String(s ?? '')
+export const latinDigits = (s) => String(s ?? '')
   .replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660)
   .replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0);
 
@@ -87,6 +88,7 @@ export function ensureProduct(st, name) {
   if (!p) { p = { id: uid(), name: name.trim(), aliases: [], at: Date.now() }; st.products.push(p); }
   return p;
 }
+export const findCode = (st, code) => st.products.find((p) => p.codes?.includes(code));
 export function searchProducts(st, q) {
   const words = norm(q).split(' ').filter(Boolean);
   const last = {}; // الأحدث أولًا، والغرض الجديد يظهر حتى قبل تسجيل سعره
@@ -111,7 +113,13 @@ export function ranking(st, productId, dim) {
   const h = history(st, productId);
   const d = dim || (h[0] && dimOf(h[0].unit));
   const seen = new Map();
-  for (const p of h) if (dimOf(p.unit) === d && !seen.has(p.storeId)) seen.set(p.storeId, p);
+  const expired = (p) => p.offer && daysAgo(p.date) > OFFER_DAYS;
+  for (const p of h) {
+    if (dimOf(p.unit) !== d) continue;
+    const cur = seen.get(p.storeId);
+    // عرض انتهى لا يمثل سعر المحل: نرجع إلى آخر سعر عادي إن وُجد
+    if (!cur || (expired(cur) && !p.offer)) seen.set(p.storeId, p);
+  }
   return [...seen.values()].map((p) => ({ ...p, up: unitPrice(p) })).sort((a, b) => a.up - b.up);
 }
 
@@ -170,8 +178,8 @@ export function plan(st) {
 
 /* ---------- التعديل ---------- */
 
-export function addPrice(st, { productId, storeId, price, size = 1, unit = 'pc', qty = 1, date = today(), bought = true, receiptId = null }) {
-  const p = { id: uid(), productId, storeId, price, size, unit, qty, date, bought, receiptId, at: Date.now() };
+export function addPrice(st, { productId, storeId, price, size = 1, unit = 'pc', qty = 1, date = today(), bought = true, offer = false, receiptId = null }) {
+  const p = { id: uid(), productId, storeId, price, size, unit, qty, date, bought, offer, receiptId, at: Date.now() };
   st.prices.push(p);
   return p;
 }
@@ -239,6 +247,7 @@ export function renameProduct(st, id, name) {
   const other = findProduct(st, name);
   if (!other || other === p) { p.name = name.trim(); return p; }
   other.aliases = [...new Set([...other.aliases, p.name, ...p.aliases])];
+  other.codes = [...new Set([...(other.codes || []), ...(p.codes || [])])];
   for (const x of st.prices) if (x.productId === id) x.productId = other.id;
   const had = st.list.some((l) => l.productId === other.id);
   st.list = had ? st.list.filter((l) => l.productId !== id) : st.list.map((l) => (l.productId === id ? { ...l, productId: other.id } : l));
@@ -304,6 +313,7 @@ export function importData(st, data) {
     let x = byId(st.products, p.id) || findProduct(st, p.name);
     if (!x) { x = { id: String(p.id), name: p.name, aliases: [], at: num(p.at) }; st.products.push(x); }
     x.aliases = [...new Set([...x.aliases, ...(Array.isArray(p.aliases) ? p.aliases.map(String) : [])])];
+    x.codes = [...new Set([...(x.codes || []), ...(Array.isArray(p.codes) ? p.codes.map(String).filter((c) => /^\d{8,14}$/.test(c)) : [])])];
     P[p.id] = x.id;
   }
   const recIds = new Set(st.receipts.map((r) => r.id));
@@ -316,7 +326,7 @@ export function importData(st, data) {
     if (ids.has(p.id) || !P[p.productId] || !S[p.storeId] || !UNITS[p.unit] || !(num(p.price) > 0) || !(num(p.size) > 0) || !validDate(p.date)) continue;
     st.prices.push({
       id: String(p.id), productId: P[p.productId], storeId: S[p.storeId], price: num(p.price), size: num(p.size), unit: p.unit,
-      qty: num(p.qty) || 1, date: p.date, bought: !!p.bought, receiptId: p.receiptId ? String(p.receiptId) : null, at: num(p.at),
+      qty: num(p.qty) || 1, date: p.date, bought: !!p.bought, offer: !!p.offer, receiptId: p.receiptId ? String(p.receiptId) : null, at: num(p.at),
     });
     added++;
   }
@@ -344,6 +354,11 @@ export function loadDemo(st) {
     st.products.push({ id: 'demo-p' + i, name, aliases: [] });
     ps.forEach(([s, price, d], j) => st.prices.push({
       id: `demo-r${i}-${j}`, productId: 'demo-p' + i, storeId: 'demo-s' + s, price, size, unit, qty: 1, date: ago(d), bought: true, receiptId: null, at: Date.now() - d * 864e5,
+    }));
+    // أسعار أقدم حتى تظهر حركة السعر في المثال
+    const [s, price, d] = ps[0];
+    [[33, 0.95], [66, 0.88]].forEach(([k, f]) => st.prices.push({
+      id: `demo-h${i}-${k}`, productId: 'demo-p' + i, storeId: 'demo-s' + s, price: Math.round(price * f * 100) / 100, size, unit, qty: 1, date: ago(d + k), bought: true, receiptId: null, at: Date.now() - (d + k) * 864e5,
     }));
   });
   [0, 1, 3, 4].forEach((i) => st.list.push({ id: 'demo-l' + i, productId: 'demo-p' + i, qty: 1, done: false }));
