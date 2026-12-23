@@ -87,3 +87,9 @@ test('الغرض الجديد يظهر أولًا قبل تسجيل سعره', (
   const st = C.emptyState(); C.loadDemo(st); st.prices.forEach((p) => { p.at -= 1000; }); C.ensureProduct(st, 'تمر');
   assert.equal(C.searchProducts(st, '')[0].name, 'تمر');
 });
+test('حذف غرض يحدّث فاتورته ويزيل الفاتورة الفارغة', () => {
+  const st = C.emptyState(); const i = (name, price) => ({ name, qty: 1, size: 1, unit: 'pc', price });
+  C.commitDraft(st, { storeName: 'سوق', date: C.today(), total: 0, items: [i('سكر', 1), i('شاي', 2)] });
+  C.deleteProduct(st, C.findProduct(st, 'سكر').id); near(st.receipts[0].total, 2);
+  C.deleteProduct(st, C.findProduct(st, 'شاي').id); assert.equal(st.receipts.length, 0); assert.equal(st.prices.length, 0); assert.equal(st.products.length, 0);
+});

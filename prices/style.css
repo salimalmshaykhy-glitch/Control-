@@ -142,3 +142,9 @@ ol.steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .notice.warn { background: var(--tag); color: var(--tag-ink); border-top: 2px solid #d9a900; }
 .price small { font-weight: 400; }
+.del { color: var(--mute); margin-inline-end: -10px; }
+.btn.danger { background: var(--red); color: #fff; }
+#log-body { flex: 1; display: flex; flex-direction: column; }
+.box { width: 26px; height: 26px; flex: none; border: 2px solid var(--mute); border-radius: 8px; display: grid; place-items: center; }
+.box svg { width: 18px; height: 18px; stroke-width: 3; }
+[aria-pressed=true] > .box { background: var(--red); border-color: var(--red); }
