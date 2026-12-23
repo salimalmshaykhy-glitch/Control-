@@ -1,6 +1,6 @@
-import * as C from './core.js';
-import { load, save } from './db.js';
-import { AiError, chat, readReceipt, testKey } from './ai.js';
+import * as C from './core.js?v=2';
+import { load, save } from './db.js?v=2';
+import { AiError, chat, readReceipt, testKey } from './ai.js?v=2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -69,15 +69,16 @@ function mutate(fn, msg, undoable) {
 
 /* ---------- النوافذ ---------- */
 
-let onPick = null;
+let onPick = null, onCancel = null, stay = null;
 function openSheet(title, body, focus) {
+  onCancel = null; stay = null;
   if (sheet.contains(toastEl)) document.body.append(toastEl);
   sheet.innerHTML = `<div class="in"><div class="head"><h2>${esc(title)}</h2><button class="icon" data-act="close" aria-label="إغلاق">${icon('x')}</button></div>${body}</div>`;
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
   if (focus) $(focus, sheet)?.focus();
 }
-sheet.addEventListener('close', () => { if (sheet.contains(toastEl)) document.body.append(toastEl); });
+sheet.addEventListener('close', () => { const c = onCancel; onCancel = null; c?.(); if (sheet.contains(toastEl)) document.body.append(toastEl); });
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 
 /** قائمة اختيار مع بحث وإضافة اسم جديد. */
@@ -94,6 +95,7 @@ function pick(title, hint, find, cb, value = '') {
   q.addEventListener('input', draw);
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('button', out)?.click(); });
   draw();
+  return draw;
 }
 const findStores = (q) => st.stores.filter((s) => C.norm(s.name).includes(C.norm(q)));
 const pickStore = (cb) => pick('أي محل؟', 'ابحث أو اكتب اسم محل جديد', findStores, cb);
@@ -101,12 +103,15 @@ const pickStore = (cb) => pick('أي محل؟', 'ابحث أو اكتب اسم �
 /* ---------- الشاشات ---------- */
 
 const head = (title, extra = '') => `<header><div class="row"><h1>${title}</h1><button class="icon" data-act="go" data-to="settings" aria-label="الإعدادات">${icon('gear')}</button></div>${extra}</header>`;
-const demoNote = () => (C.hasDemo(st) ? '<div class="notice"><span>هذه أسعار مثال للتجربة.</span><button class="link" data-act="clear-demo">احذفها وابدأ</button></div>' : '');
+const draftNote = () => (st.draft?.items.length ? `<div class="notice warn"><span><b>فاتورة غير محفوظة</b> فيها ${count(st.draft.items.length, 'غرض واحد', 'غرضان', 'أغراض', 'غرضًا')}.</span><button class="link" data-act="resume">أكملها واحفظ</button></div>` : '');
+const demoNote = () => draftNote() + (C.hasDemo(st) ? '<div class="notice"><span>هذه أسعار مثال للتجربة.</span><button class="link" data-act="clear-demo">احذفها وابدأ</button></div>' : '');
+/** سطر سعر مسجّل، يُفتح للتعديل. */
+const entryRow = (p, sub) => `<li><button class="hit" data-act="entry" data-id="${esc(p.id)}"><span><b>${esc(pname(p.productId))}</b><small>${sub}${p.bought ? '' : '، لم أشترِه'}</small></span><span class="price n">${fix(p.price * p.qty)}<small>${p.qty !== 1 ? `${short(p.qty)} × ` : ''}${pack(p)}</small></span></button></li>`;
 const ART = '<svg class="art" viewBox="0 0 240 190" aria-hidden="true"><g transform="rotate(-8 80 90)"><rect x="14" y="40" width="120" height="112" rx="8" fill="#c8201f"/><circle cx="74" cy="56" r="6" fill="#fff"/><text x="74" y="115" text-anchor="middle" font-family="Lalezar" font-size="46" fill="#fff">3.2</text></g><path d="M74 58C70 20 100 8 120 4" fill="none" stroke="#8d7f70" stroke-width="3"/><g transform="rotate(7 160 110)"><rect x="98" y="52" width="130" height="122" rx="8" fill="#d9a900"/><rect x="98" y="46" width="130" height="122" rx="8" fill="#ffcf1a"/><circle cx="163" cy="63" r="6" fill="#fff"/><text x="163" y="128" text-anchor="middle" font-family="Lalezar" font-size="56" fill="#1d1712">2.9</text><path d="M122 144h82" stroke="#1d1712" stroke-width="4"/></g><path d="M170 58C172 30 150 10 120 4" fill="none" stroke="#8d7f70" stroke-width="3"/></svg>';
 
 function productRow(p) {
   const r = C.ranking(st, p.id), b = r[0];
-  return `<li><button class="hit" data-act="choose" data-id="${esc(p.id)}"><span><b>${esc(p.name)}</b><small>${b ? `الأرخص: ${esc(sname(b.storeId))}، ${when(b.date)}` : 'لا سعر مسجّل بعد'}</small></span>${b ? `<span class="price n">${fix(b.price)}<small>${pack(b)}</small></span>` : ''}</button></li>`;
+  return `<li><button class="hit" data-act="choose" data-id="${esc(p.id)}"><span><b>${esc(p.name)}</b><small>${b ? `الأرخص: ${esc(sname(b.storeId))}، ${when(b.date)}` : 'اضغط لكتابة سعره'}</small></span>${b ? `<span class="price n">${fix(b.price)}<small>${pack(b)}</small></span>` : ''}</button></li>`;
 }
 
 function rankHtml(productId, dim) {
@@ -142,10 +147,10 @@ const V = {};
 V.check = () => {
   const f = ui.form, s = C.byId(st.stores, st.settings.currentStore);
   const top = head('وين أرخص؟', `<button class="here" data-act="set-store">${icon('pin')}${s ? `أنت في ${esc(s.name)}` : 'حدد المحل الذي أنت فيه'}${icon('down')}</button>
-    <div class="search"><input id="q" type="search" placeholder="ابحث عن غرض" aria-label="ابحث عن غرض" autocomplete="off" enterkeyhint="search" value="${esc(f.productId ? pname(f.productId) : ui.q)}">${f.productId ? `<button class="icon" data-act="clear-form" aria-label="غرض آخر">${icon('x')}</button>` : ''}</div>`);
+    <div class="search"><input id="q" type="search" placeholder="اكتب اسم الغرض" aria-label="اكتب اسم الغرض" autocomplete="off" enterkeyhint="go" value="${esc(f.productId ? pname(f.productId) : ui.q)}">${f.productId ? `<button class="icon" data-act="clear-form" aria-label="غرض آخر">${icon('x')}</button>` : ''}</div>`);
   if (f.productId) {
     return top + `<div class="tagcard"><div class="card">
-      <div class="big"><input id="f-price" data-f="price" inputmode="decimal" autocomplete="off" aria-label="السعر أمامك" placeholder="${fix(0)}" value="${esc(f.price)}"><span>${cur()[0]}</span></div>
+      <div class="big"><input id="f-price" data-f="price" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="السعر أمامك" placeholder="${fix(0)}" value="${esc(f.price)}"><span>${cur()[0]}</span></div>
       <div class="size"><label class="f">حجم العبوة<input id="f-size" data-f="size" inputmode="decimal" value="${esc(f.size)}"></label><label class="f">الوحدة${unitSelect(f.unit, 'id="f-unit" data-f="unit"')}</label><label class="f">كم عبوة؟<input id="f-qty" data-f="qty" inputmode="decimal" value="${esc(f.qty)}"></label></div>
     </div></div>
     <div id="verdict">${verdictHtml()}</div>
@@ -153,14 +158,17 @@ V.check = () => {
     ${st.prices.some((p) => p.productId === f.productId) ? `<section><h2>آخر سعر في كل محل</h2>${rankHtml(f.productId)}<button class="link" data-act="product" data-id="${esc(f.productId)}">السجل الكامل</button></section>` : ''}`;
   }
   if (!st.products.length) {
-    return top + `<div id="results"><div class="empty">${ART}<h2>أدخل أول فاتورة</h2><p>صوّرها وسيقرأ الوكيل الأغراض والأسعار، أو اكتب اسم غرض في الأعلى.</p><button class="btn y" data-act="scan">${icon('cam')}صوّر فاتورة</button><button class="btn o" data-act="demo">جرّب بأسعار مثال</button></div></div>`;
+    return top + draftNote() + `<div id="results"><div class="empty">${ART}<h2>أدخل أول فاتورة</h2><p>صوّرها وسيقرأ الوكيل الأغراض والأسعار، أو اكتب اسم غرض في الأعلى.</p><button class="btn y" data-act="scan">${icon('cam')}صوّر فاتورة</button><button class="btn o" data-act="demo">جرّب بأسعار مثال</button></div></div>`;
   }
   return top + demoNote() + `<div id="results">${resultsHtml()}</div>`;
 };
 function resultsHtml() {
   const q = ui.q.trim(), hits = C.searchProducts(st, q).slice(0, 60);
-  const add = C.norm(q) && !C.findProduct(st, q) ? `<li><button class="hit" data-act="choose-new"><span><b>أضف «${esc(q)}»</b><small>غرض جديد</small></span>${icon('plus')}</button></li>` : '';
-  return `<section>${q ? '' : '<h2>آخر ما سجّلته</h2>'}<ul class="items">${hits.map(productRow).join('')}${add}</ul></section>`;
+  const add = C.norm(q) && !C.findProduct(st, q) ? `<li><button class="hit" data-act="choose-new"><span><b>أضف «${esc(q)}»</b><small>غرض جديد، ثم اكتب سعره</small></span>${icon('plus')}</button></li>` : '';
+  const now = q ? [] : st.prices.filter((p) => p.date === C.today()).sort((a, b) => b.at - a.at);
+  const sum = now.reduce((a, p) => a + (p.bought ? p.price * p.qty : 0), 0);
+  return (now.length ? `<section><div class="grp"><h2>سجّلته اليوم</h2><span>${money(sum)}</span></div><ul class="items">${now.slice(0, 10).map((p) => entryRow(p, esc(sname(p.storeId)))).join('')}</ul>${now.length > 10 ? `<button class="link" data-act="all-today">اعرض الكل (${now.length})</button>` : ''}</section>` : '')
+    + `<section>${q ? '' : '<h2>كل الأغراض</h2>'}<ul class="items">${add}${hits.map(productRow).join('')}</ul></section>`;
 }
 
 V.list = () => {
@@ -171,8 +179,8 @@ V.list = () => {
   const full = p.stores.filter((s) => s.count === p.knownCount);
   const best1 = full[0];
   return top + demoNote()
-    + (p.groups.length ? `<section><h2>اشترِ كل غرض من أرخص محل</h2>${p.groups.map((g) => `<div class="grp"><h3>${esc(sname(g.storeId))}</h3><span>${money(g.total)}</span></div><ul class="items">${g.rows.map((r) => li(r.item, r.cost)).join('')}</ul>`).join('')}</section>` : '')
     + (p.unknown.length ? `<section><h2>بلا سعر سابق</h2><ul class="items">${p.unknown.map((r) => li(r.item)).join('')}</ul></section>` : '')
+    + (p.groups.length ? `<section><h2>اشترِ كل غرض من أرخص محل</h2>${p.groups.map((g) => `<div class="grp"><h3>${esc(sname(g.storeId))}</h3><span>${money(g.total)}</span></div><ul class="items">${g.rows.map((r) => li(r.item, r.cost)).join('')}</ul>`).join('')}</section>` : '')
     + (p.stores.length > 1 ? `<section><h2>أو من محل واحد</h2><p class="mute">${p.groups.length === 1 ? `كل الأغراض أرخص في ${esc(sname(p.groups[0].storeId))}.` : best1 ? `التوزيع على المحلات يكلّف ${moneyT(p.total)}، ويوفّر ${moneyT(best1.total - p.total)} عن ${esc(sname(best1.storeId))} وحده.` : 'لا يوجد محل واحد فيه سعر لكل الأغراض.'}</p><ol class="rank">${p.stores.map((s) => `<li><span><b>${esc(sname(s.storeId))}</b><small>${s.count === p.knownCount ? 'فيه كل الأغراض' : `فيه سعر ${s.count} من ${p.knownCount}`}</small></span><span class="price n">${fix(s.total)}</span></li>`).join('')}</ol></section>` : '')
     + (done.length ? `<section><div class="row"><h2 class="grow">اشتريته</h2><button class="link" data-act="list-clear">امسح المشترى</button></div><ul class="items">${done.map((i) => li(i)).join('')}</ul></section>` : '');
 };
@@ -189,9 +197,9 @@ function logBody() {
   }
   if (ui.seg === 'receipts') {
     const from = C.today().slice(0, 8) + '01', m = C.spending(st, from);
-    const rs = [...st.receipts].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.at - a.at));
+    const rs = C.purchases(st);
     return `<section><small>مشترياتك هذا الشهر (${cur()[0]})</small><span class="n stat">${fix(m.total)}</span>${m.stores.map((s) => `<div class="row"><span class="grow">${esc(s.store)}</span><span class="n">${fix(s.sum)}</span></div>`).join('')}</section>
-      <section><div class="row"><h2 class="grow">الفواتير</h2><button class="link" data-act="manual">أدخل فاتورة يدويًا</button></div>${rs.length ? `<ul class="items">${rs.slice(0, 200).map((r) => `<li><button class="hit" data-act="receipt" data-id="${esc(r.id)}"><span><b>${esc(sname(r.storeId))}</b><small><span class="n">${r.date}</span>، ${count(st.prices.filter((p) => p.receiptId === r.id).length, 'غرض واحد', 'غرضان', 'أغراض', 'غرضًا')}</small></span><span class="price n">${fix(r.total)}</span></button></li>`).join('')}</ul>` : '<p class="mute">ستظهر هنا كل فاتورة تصوّرها أو تدخلها.</p>'}</section>`;
+      <section><div class="row"><h2 class="grow">كل المشتريات</h2><button class="link" data-act="manual">أدخل فاتورة يدويًا</button></div>${rs.length ? `<ul class="items">${rs.slice(0, 200).map((r) => `<li><button class="hit" data-act="group" data-id="${esc(r.key)}"><span><b>${esc(sname(r.storeId))}</b><small><span class="n">${r.date}</span>، ${r.receipt ? 'فاتورة فيها ' : ''}${count(r.rows.length, 'غرض واحد', 'غرضان', 'أغراض', 'غرضًا')}</small></span><span class="price n">${fix(r.total)}</span></button></li>`).join('')}</ul>` : '<p class="mute">سيظهر هنا كل غرض تسجّله وكل فاتورة.</p>'}</section>`;
   }
   const wins = {};
   for (const p of st.products) { const r = C.ranking(st, p.id); if (r.length > 1) wins[r[0].storeId] = (wins[r[0].storeId] || 0) + 1; }
@@ -353,7 +361,7 @@ async function exportBackup() {
 function productSheet(id) {
   const p = C.byId(st.products, id), h = C.history(st, id);
   openSheet(p.name, `<div class="row"><button class="btn y" data-act="choose" data-id="${esc(id)}">قارن سعرًا</button><button class="btn o" data-act="to-list" data-id="${esc(id)}">أضف للقائمة</button></div>
-    ${h.length ? `<div><h2>آخر سعر في كل محل</h2>${rankHtml(id)}</div><div><h2>كل ما سُجّل</h2><ul class="items">${h.slice(0, 100).map((x) => `<li><span class="hit"><span><b>${esc(sname(x.storeId))}</b><small><span class="n">${x.date}</span>، ${pack(x)}${x.bought ? '' : '، لم أشترِه'}</small></span><span class="price n">${fix(x.price)}</span></span><button class="icon" data-act="price-del" data-id="${esc(x.id)}" aria-label="حذف هذا السعر">${icon('trash')}</button></li>`).join('')}</ul></div>` : '<p class="mute">لا أسعار بعد.</p>'}
+    ${h.length ? `<div><h2>آخر سعر في كل محل</h2>${rankHtml(id)}</div><div><h2>كل ما سُجّل</h2><small>اضغط أي سعر لتعديله أو حذفه.</small><ul class="items">${h.slice(0, 100).map((x) => `<li><button class="hit" data-act="entry" data-id="${esc(x.id)}"><span><b>${esc(sname(x.storeId))}</b><small><span class="n">${x.date}</span>، ${pack(x)}${x.bought ? '' : '، لم أشترِه'}</small></span><span class="price n">${fix(x.price)}</span></button></li>`).join('')}</ul></div>` : '<p class="mute">لا أسعار بعد.</p>'}
     <form data-rename="product" data-id="${esc(id)}" class="row"><label class="f grow">الاسم<input id="rename" value="${esc(p.name)}"></label><button class="btn o" style="flex:none;align-self:end">غيّر</button></form><small>إذا كتبت اسم غرض آخر مسجّل فسيُدمج السجلان.</small>
     <button class="btn r" data-act="product-del" data-id="${esc(id)}">احذف الغرض وأسعاره</button>`);
 }
@@ -362,11 +370,15 @@ const A = {
   go: (d) => { if (sheet.open) sheet.close(); toastEl.hidden = true; go(d.to); },
   close: () => sheet.close(),
   undo: () => { const u = toastEl._undo; toastEl.hidden = true; if (sheet.open) sheet.close(); u?.(); },
-  pick: (d) => { const cb = onPick; sheet.close(); cb(d.id ? { id: d.id, name: '' } : { name: d.name }); },
+  pick: (d) => {
+    const cb = onPick, x = d.id ? { id: d.id, name: '' } : { name: d.name };
+    if (stay) { cb(x); const q = $('#pick-q'); q.value = ''; stay(); q.focus(); return; }
+    onCancel = null; sheet.close(); cb(x);
+  },
   scan: () => scanSheet(),
   shoot: () => { sheet.close(); $('#photo').click(); },
   gallery: () => { sheet.close(); $('#files').click(); },
-  resume: () => { sheet.close(); go('review'); },
+  resume: () => { if (sheet.open) sheet.close(); go('review'); },
   manual: () => {
     if (sheet.open) sheet.close();
     const s = C.byId(st.stores, st.settings.currentStore);
@@ -392,10 +404,21 @@ const A = {
       view.scrollTop = 0;
     };
     if (st.settings.currentStore) done();
-    else pickStore((x) => { st.settings.currentStore = x.id || C.ensureStore(st, x.name).id; done(); });
+    else {
+      pickStore((x) => { st.settings.currentStore = x.id || C.ensureStore(st, x.name).id; done(); });
+      onCancel = () => toast('لم يُحفظ السعر بعد. اختر المحل ليُحفظ.');
+    }
   },
 
-  'list-add': () => pick('أضف للقائمة', 'ابحث أو اكتب غرضًا جديدًا', (q) => C.searchProducts(st, q), (x) => mutate(() => C.addToList(st, x.id || C.ensureProduct(st, x.name).id), 'أُضيف إلى القائمة')),
+  'list-add': () => { // تبقى مفتوحة لإضافة عدة أغراض متتالية
+    const draw = pick('أضف للقائمة', 'اكتب اسم الغرض ثم أضفه', (q) => C.searchProducts(st, q), (x) => {
+      const id = x.id || C.ensureProduct(st, x.name).id;
+      mutate(() => C.addToList(st, id));
+      $('#pick-done').textContent = `في القائمة الآن: ${st.list.filter((l) => !l.done).map((l) => pname(l.productId)).reverse().join('، ')}`;
+    });
+    $('#pick-q').insertAdjacentHTML('afterend', '<p id="pick-done" class="good" role="status"></p>');
+    stay = draw;
+  },
   'to-list': (d) => { sheet.close(); mutate(() => C.addToList(st, d.id), 'أُضيف إلى القائمة'); },
   tick: (d) => mutate(() => { const l = C.byId(st.list, d.id); l.done = !l.done; }),
   qty: (d) => {
@@ -408,19 +431,23 @@ const A = {
 
   seg: (d) => { ui.seg = d.k; render(); view.scrollTop = 0; },
   product: (d) => productSheet(d.id),
-  'price-del': (d) => {
-    const pid = C.byId(st.prices, d.id).productId;
-    mutate(() => { st.prices = st.prices.filter((p) => p.id !== d.id); }, 'حُذف السعر', true);
-    productSheet(pid);
+  'price-del': (d) => { sheet.close(); mutate(() => C.deletePrice(st, d.id), 'حُذف السعر', true); },
+  entry: (d) => {
+    const p = C.byId(st.prices, d.id), field = (k, n, v) => `<label class="f">${n}<input id="e-${k}" inputmode="decimal" value="${v}"></label>`;
+    openSheet(pname(p.productId), `<form id="edit" data-id="${esc(p.id)}" style="display:grid;gap:14px"><div class="two">${field('price', `سعر العبوة (${cur()[0]})`, fix(p.price))}${field('qty', 'كم عبوة؟', short(p.qty))}${field('size', 'حجم العبوة', short(p.size))}<label class="f">الوحدة${unitSelect(p.unit, 'id="e-unit"')}</label>
+      ${p.receiptId ? '' : `<label class="f">المحل<select id="e-store">${st.stores.map((s) => `<option value="${esc(s.id)}"${s.id === p.storeId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label><label class="f">التاريخ<input id="e-date" type="date" max="${C.today()}" value="${esc(p.date)}"></label>`}</div>
+      <button class="btn y">احفظ التعديل</button></form>
+      <div class="row"><button class="btn o" data-act="product" data-id="${esc(p.productId)}">السجل الكامل</button><button class="btn r" data-act="price-del" data-id="${esc(p.id)}">احذف</button></div>`);
   },
+  'all-today': () => { ui.seg = 'receipts'; go('log'); view.scrollTop = 0; },
   'product-del': (d) => {
     sheet.close();
     if (ui.form.productId === d.id) ui.form = freshForm();
     mutate(() => C.deleteProduct(st, d.id), 'حُذف الغرض وأسعاره', true);
   },
-  receipt: (d) => {
-    const r = C.byId(st.receipts, d.id), ps = st.prices.filter((p) => p.receiptId === r.id);
-    openSheet(sname(r.storeId), `<p><span class="n">${r.date}</span>، ${moneyT(r.total)}</p><ul class="items">${ps.map((p) => `<li><button class="hit" data-act="product" data-id="${esc(p.productId)}"><span><b>${esc(pname(p.productId))}</b><small>${pack(p)} × ${short(p.qty)}</small></span><span class="price n">${fix(p.price * p.qty)}</span></button></li>`).join('')}</ul><button class="btn r" data-act="receipt-del" data-id="${esc(r.id)}">احذف الفاتورة وأسعارها</button>`);
+  group: (d) => {
+    const r = C.purchases(st).find((g) => g.key === d.id);
+    openSheet(sname(r.storeId), `<p><span class="n">${r.date}</span>، ${moneyT(r.total)}</p><ul class="items">${r.rows.map((p) => entryRow(p, 'اضغط للتعديل')).join('')}</ul>${r.receipt ? `<button class="btn r" data-act="receipt-del" data-id="${esc(r.key)}">احذف الفاتورة وأسعارها</button>` : ''}`);
   },
   'receipt-del': (d) => { sheet.close(); mutate(() => C.deleteReceipt(st, d.id), 'حُذفت الفاتورة', true); },
   store: (d) => {
@@ -468,6 +495,18 @@ document.addEventListener('click', (e) => {
   if (b) { e.preventDefault(); A[b.dataset.act](b.dataset); }
 });
 
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  if (e.target.id === 'f-price') { e.preventDefault(); A['save-price']({ bought: '1' }); }
+  else if (e.target.id === 'q' && !ui.form.productId && C.norm(ui.q)) {
+    e.preventDefault();
+    const p = C.findProduct(st, ui.q);
+    if (p) choose(p.id);
+    else if (!C.searchProducts(st, ui.q).length) A['choose-new']();
+    else e.target.blur(); // نخفي لوحة المفاتيح ليختار من النتائج
+  }
+});
+
 let saveT;
 document.addEventListener('input', (e) => {
   const t = e.target;
@@ -509,6 +548,18 @@ document.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;
   if (f.id === 'ask') ask($('#ask-q').value);
+  else if (f.id === 'edit') {
+    const patch = { price: C.num($('#e-price').value), qty: C.num($('#e-qty').value), size: C.num($('#e-size').value), unit: $('#e-unit').value };
+    if (!(patch.price > 0 && patch.qty > 0 && patch.size > 0)) { toast('اكتب السعر والعدد والحجم'); return; }
+    if ($('#e-store')) {
+      patch.storeId = $('#e-store').value;
+      const date = $('#e-date').value;
+      if (!C.validDate(date) || date > C.today()) { toast('التاريخ غير صحيح'); return; }
+      patch.date = date;
+    }
+    sheet.close();
+    mutate(() => C.editPrice(st, f.dataset.id, patch), 'حُفظ التعديل', true);
+  }
   else if (f.dataset.rename) {
     const name = $('#rename').value.trim();
     if (!C.norm(name)) return;

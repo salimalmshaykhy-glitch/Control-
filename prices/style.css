@@ -139,3 +139,6 @@ dialog .head { display: flex; align-items: center; gap: 8px; } dialog .head h2 {
 #toast span { flex: 1; } #toast button { color: var(--tag); font-weight: 700; padding-inline: 8px; }
 ol.steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .paper::after { animation: none; top: 45%; } }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.notice.warn { background: var(--tag); color: var(--tag-ink); border-top: 2px solid #d9a900; }
+.price small { font-weight: 400; }

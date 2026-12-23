@@ -84,12 +84,13 @@ export function findProduct(st, name) {
 }
 export function ensureProduct(st, name) {
   let p = findProduct(st, name);
-  if (!p) { p = { id: uid(), name: name.trim(), aliases: [] }; st.products.push(p); }
+  if (!p) { p = { id: uid(), name: name.trim(), aliases: [], at: Date.now() }; st.products.push(p); }
   return p;
 }
 export function searchProducts(st, q) {
   const words = norm(q).split(' ').filter(Boolean);
-  const last = {};
+  const last = {}; // الأحدث أولًا، والغرض الجديد يظهر حتى قبل تسجيل سعره
+  for (const p of st.products) last[p.id] = p.at || 0;
   for (const p of st.prices) if (!last[p.productId] || p.at > last[p.productId]) last[p.productId] = p.at;
   return st.products
     .map((p) => ({ p, hay: norm([p.name, ...p.aliases].join(' ')), name: norm(p.name) }))
@@ -192,6 +193,37 @@ export function commitDraft(st, d) {
   st.draft = null;
   return rec;
 }
+/**
+ * كل ما سُجّل مجمّعًا: الفواتير، والأغراض المفردة حسب اليوم والمحل.
+ * هكذا يظهر كل غرض في السجل مهما كانت طريقة تسجيله.
+ */
+export function purchases(st) {
+  const groups = new Map(st.receipts.map((r) => [r.id, { key: r.id, receipt: r, storeId: r.storeId, date: r.date, at: r.at, total: r.total, rows: [] }]));
+  for (const p of st.prices) {
+    let g = groups.get(p.receiptId);
+    if (!g) {
+      const key = `${p.date}|${p.storeId}`;
+      g = groups.get(key) || { key, receipt: null, storeId: p.storeId, date: p.date, at: 0, total: 0, rows: [] };
+      groups.set(key, g);
+      if (p.bought) g.total += p.price * p.qty;
+      g.at = Math.max(g.at, p.at);
+    }
+    g.rows.push(p);
+  }
+  return [...groups.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.at - a.at));
+}
+
+/** ينفّذ تعديلًا على سعر، ويحدّث مجموع فاتورته إن كان مساويًا لمجموع أغراضها. */
+function keepTotal(st, price, change) {
+  const r = byId(st.receipts, price.receiptId);
+  const sum = () => st.prices.filter((p) => p.receiptId === r.id).reduce((a, p) => a + p.price * p.qty, 0);
+  const matched = r && Math.abs(r.total - sum()) < 0.005;
+  change();
+  if (matched) r.total = sum();
+}
+export const editPrice = (st, id, patch) => { const p = byId(st.prices, id); keepTotal(st, p, () => Object.assign(p, patch)); };
+export const deletePrice = (st, id) => keepTotal(st, byId(st.prices, id), () => { st.prices = st.prices.filter((p) => p.id !== id); });
+
 export const draftTotal = (d) => d.items.reduce((a, i) => a + i.price * i.qty, 0);
 export const duplicateReceipt = (st, d) => st.receipts.find((r) => r.storeId === d.storeId && r.date === d.date
   && Math.abs(r.total - (d.total || draftTotal(d))) < 0.002);
@@ -265,7 +297,7 @@ export function importData(st, data) {
   }
   for (const p of arr(data.products)) if (named(p)) {
     let x = byId(st.products, p.id) || findProduct(st, p.name);
-    if (!x) { x = { id: String(p.id), name: p.name, aliases: [] }; st.products.push(x); }
+    if (!x) { x = { id: String(p.id), name: p.name, aliases: [], at: num(p.at) }; st.products.push(x); }
     x.aliases = [...new Set([...x.aliases, ...(Array.isArray(p.aliases) ? p.aliases.map(String) : [])])];
     P[p.id] = x.id;
   }
