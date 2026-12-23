@@ -73,3 +73,17 @@ test('أدوات الوكيل', () => {
   assert.ok(runTool(st, 'record_price', { product: 'أرز بسمتي', store: 'الواحة' }).error); assert.equal(st.prices.length, 1);
   assert.ok(runTool(st, 'record_price', { product: 'أرز بسمتي', store: 'سوق', price: 2 }).ok); assert.equal(st.prices[1].size, 5);
 });
+test('المشتريات تشمل الأغراض المفردة، وتعديل السعر يحدّث مجموع الفاتورة', () => {
+  const { st, a, b, p } = setup();
+  C.addPrice(st, { productId: p.id, storeId: a.id, price: 2, qty: 2 }); C.addPrice(st, { productId: p.id, storeId: a.id, price: 9, bought: false });
+  const r = C.commitDraft(st, { storeId: b.id, date: C.today(), total: 0, items: [{ name: 'سكر', qty: 1, size: 1, unit: 'pc', price: 1 }, { name: 'شاي', qty: 1, size: 1, unit: 'pc', price: 2 }] });
+  const g = C.purchases(st); assert.equal(g.length, 2);
+  const loose = g.find((x) => !x.receipt); assert.equal(loose.rows.length, 2); near(loose.total, 4);
+  const row = st.prices.find((x) => x.receiptId === r.id); C.editPrice(st, row.id, { price: 5 }); near(r.total, 7);
+  C.deletePrice(st, row.id); near(r.total, 2);
+  r.total = 10; C.editPrice(st, st.prices.find((x) => x.receiptId === r.id).id, { price: 3 }); near(r.total, 10);
+});
+test('الغرض الجديد يظهر أولًا قبل تسجيل سعره', () => {
+  const st = C.emptyState(); C.loadDemo(st); st.prices.forEach((p) => { p.at -= 1000; }); C.ensureProduct(st, 'تمر');
+  assert.equal(C.searchProducts(st, '')[0].name, 'تمر');
+});
