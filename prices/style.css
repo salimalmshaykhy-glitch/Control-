@@ -170,3 +170,5 @@ fieldset { border: 2px solid var(--line); border-radius: 14px; margin: 0; paddin
 #packs-out .verdict { border-radius: 14px; } #packs-out .verdict h2 { font-size: 28px; }
 a.btn { text-decoration: none; }
 @media (max-width: 380px) { .seg button { font-size: 14px; } }
+header .addcode { width: 100%; margin-top: 10px; background: #1d1712; color: #fff; }
+.codes { display: inline-flex; align-items: center; gap: 8px; color: #1d1712; }

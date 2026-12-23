@@ -1,8 +1,8 @@
-import * as C from './core.js?v=5';
-import { load, save } from './db.js?v=5';
-import { AiError, chat, readReceipt, testKey } from './ai.js?v=5';
-import * as X from './smart.js?v=5';
-import { canonical, lookup, startScan, validCode } from './scan.js?v=5';
+import * as C from './core.js?v=6';
+import { load, save } from './db.js?v=6';
+import { AiError, chat, readReceipt, testKey } from './ai.js?v=6';
+import * as X from './smart.js?v=6';
+import { canonical, lookup, startScan, validCode } from './scan.js?v=6';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -169,12 +169,13 @@ const V = {};
 V.check = () => {
   const f = ui.form, s = C.byId(st.stores, st.settings.currentStore);
   const top = head('وين أرخص؟', `<button class="here" data-act="set-store">${icon('pin')}${s ? `أنت في ${esc(s.name)}` : 'حدد المحل الذي أنت فيه'}${icon('down')}</button>
-    <div class="search"><input id="q" type="search" placeholder="اكتب اسم الغرض" aria-label="اكتب اسم الغرض" autocomplete="off" enterkeyhint="go" value="${esc(f.productId ? pname(f.productId) : ui.q)}">${f.productId ? `<button class="icon" data-act="clear-form" aria-label="غرض آخر">${icon('x')}</button>` : `<button class="icon" data-act="barcode" aria-label="امسح الباركود">${icon('bar')}</button>`}</div>`);
+    <div class="search"><input id="q" type="search" placeholder="اكتب اسم الغرض" aria-label="اكتب اسم الغرض" autocomplete="off" enterkeyhint="go" value="${esc(f.productId ? pname(f.productId) : ui.q)}">${f.productId ? `<button class="icon" data-act="clear-form" aria-label="غرض آخر">${icon('x')}</button>` : `<button class="icon" data-act="barcode" aria-label="امسح الباركود">${icon('bar')}</button>`}</div>${f.productId ? '' : `<button class="btn addcode" data-act="barcode">${icon('bar')}إضافة باركود</button>`}`);
   if (f.productId) {
     return top + `<div class="tagcard"><div class="card">
       <div class="big"><input id="f-price" data-f="price" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="السعر أمامك" placeholder="${fix(0)}" value="${esc(f.price)}"><span>${cur()[0]}</span></div>
       <div class="size"><label class="f">حجم العبوة<input id="f-size" data-f="size" inputmode="decimal" value="${esc(f.size)}"></label><label class="f">الوحدة${unitSelect(f.unit, 'id="f-unit" data-f="unit"')}</label><label class="f">كم عبوة؟<input id="f-qty" data-f="qty" inputmode="decimal" value="${esc(f.qty)}"></label></div>
       <div class="row opts"><label class="tick"><input type="checkbox" id="f-offer"${f.offer ? ' checked' : ''}>عرض مؤقت</label><button class="link" data-act="packs">أي عبوة أوفر؟</button></div>
+      <button class="link codes" data-act="barcode" data-id="${esc(f.productId)}">${icon('bar')}${C.byId(st.products, f.productId)?.codes?.length ? 'إضافة باركود آخر' : 'إضافة باركود'}</button>
     </div></div>
     <div id="verdict">${verdictHtml()}</div>
     <section><div class="row"><button class="btn" data-act="save-price" data-bought="1">اشتريته</button><button class="btn o" data-act="save-price" data-bought="">سجّل السعر فقط</button></div></section>
@@ -422,6 +423,7 @@ function productSheet(id) {
   const p = C.byId(st.products, id), h = C.history(st, id);
   openSheet(p.name, `<div class="row"><button class="btn y" data-act="choose" data-id="${esc(id)}">قارن سعرًا</button><button class="btn o" data-act="to-list" data-id="${esc(id)}">أضف للقائمة</button></div>
     ${h.length ? `<div><h2>آخر سعر في كل محل</h2>${rankHtml(id)}</div>${trendHtml(id)}<div><h2>كل ما سُجّل</h2><small>اضغط أي سعر لتعديله أو حذفه.</small><ul class="items">${h.slice(0, 100).map((x) => `<li><button class="hit" data-act="entry" data-id="${esc(x.id)}"><span><b>${esc(sname(x.storeId))}</b><small><span class="n">${x.date}</span>، ${pack(x)}${x.bought ? '' : '، لم أشترِه'}</small></span><span class="price n">${fix(x.price)}</span></button></li>`).join('')}</ul></div>` : '<p class="mute">لا أسعار بعد.</p>'}
+    <div><h2>الباركود</h2>${p.codes?.length ? `<ul class="items">${p.codes.map((c) => `<li><span class="grow n" style="text-align:end">${esc(c)}</span><button class="icon del" data-act="code-del" data-id="${esc(id)}" data-code="${esc(c)}" aria-label="حذف الباركود ${esc(c)}">${icon('trash')}</button></li>`).join('')}</ul>` : '<p class="mute">اربط باركود المنتج بهذا الغرض لتجده بالمسح.</p>'}<button class="btn o" style="width:100%;margin-top:8px" data-act="barcode" data-id="${esc(id)}">${icon('bar')}إضافة باركود</button></div>
     <form data-rename="product" data-id="${esc(id)}" class="row"><label class="f grow">الاسم<input id="rename" value="${esc(p.name)}"></label><button class="btn o" style="flex:none;align-self:end">غيّر</button></form><small>إذا كتبت اسم غرض آخر مسجّل فسيُدمج السجلان.</small>
     <button class="btn r" data-act="product-del" data-id="${esc(id)}">احذف الغرض وأسعاره</button>`);
   drawTrend(id);
@@ -455,10 +457,11 @@ function drawTrend(id) {
 }
 
 /* الباركود */
-let stopScan = null;
+let stopScan = null, target = null; // target: غرض مسجّل نربط به الباركود
 const endScan = () => { stopScan?.(); stopScan = null; };
-async function barcodeSheet() {
-  openSheet('امسح الباركود', `<div class="cam-box"><video id="cam" playsinline muted></video><i></i></div><p id="cam-msg" class="mute" role="status">وجّه الكاميرا إلى الباركود.</p><form id="code-form" class="row"><label class="f grow">أو اكتب الرقم<input id="code" inputmode="numeric" dir="ltr" autocomplete="off"></label><button class="btn o" style="flex:none;align-self:end">ابحث</button></form>`);
+async function barcodeSheet(id = null) {
+  target = id;
+  openSheet('إضافة باركود', `${id ? `<p>للغرض: <b>${esc(pname(id))}</b></p>` : ''}<div class="cam-box"><video id="cam" playsinline muted></video><i></i></div><p id="cam-msg" class="mute" role="status">وجّه الكاميرا إلى الباركود.</p><form id="code-form" class="row"><label class="f grow">أو اكتب الرقم<input id="code" inputmode="numeric" dir="ltr" autocomplete="off"></label><button class="btn o" style="flex:none;align-self:end">ابحث</button></form>`);
   const video = $('#cam');
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera');
@@ -470,8 +473,21 @@ async function barcodeSheet() {
     $('#cam-msg').textContent = e.name === 'NotAllowedError' ? 'لم يُسمح باستخدام الكاميرا. اسمح بها من إعدادات المتصفح، أو اكتب الرقم.' : 'الكاميرا غير متاحة هنا. اكتب الرقم المطبوع تحت الباركود.';
   }
 }
+function linkCode(id, code) {
+  mutate(() => {
+    for (const p of st.products) if (p.codes) p.codes = p.codes.filter((c) => c !== code);
+    const p = C.byId(st.products, id);
+    p.codes = [...(p.codes || []), code];
+  }, `أُضيف الباركود إلى ${pname(id)}`, true);
+}
 async function onCode(code) {
   const known = C.findCode(st, code);
+  if (target) {
+    if (known && known.id !== target) {
+      openSheet('الباركود مسجّل لغرض آخر', `<p>هذا الباركود مربوط بـ «${esc(known.name)}».</p><button class="btn y" data-act="code-link" data-code="${esc(code)}">انقله إلى «${esc(pname(target))}»</button><button class="btn o" data-act="close">اتركه كما هو</button>`);
+    } else { sheet.close(); if (known) toast('هذا الباركود مضاف لهذا الغرض من قبل'); else linkCode(target, code); }
+    return;
+  }
   if (known) { sheet.close(); choose(known.id); return; }
   openSheet('منتج جديد', '<p role="status">يبحث عن اسم المنتج…</p>');
   const mark = $('.in', sheet), f = await lookup(code);
@@ -580,7 +596,12 @@ const A = {
     }
   },
 
-  barcode: () => barcodeSheet(),
+  barcode: (d) => barcodeSheet(d.id),
+  'code-link': (d) => { sheet.close(); linkCode(target, d.code); },
+  'code-del': (d) => {
+    sheet.close();
+    mutate(() => { const p = C.byId(st.products, d.id); p.codes = p.codes.filter((c) => c !== d.code); }, 'حُذف الباركود', true);
+  },
   packs: () => packsSheet(),
   summary: () => { ui.seg = 'summary'; go('log'); view.scrollTop = 0; },
   snooze: () => mutate(() => { st.settings.snooze = C.today(); }),
