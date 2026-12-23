@@ -1,6 +1,6 @@
-import * as C from './core.js?v=2';
-import { load, save } from './db.js?v=2';
-import { AiError, chat, readReceipt, testKey } from './ai.js?v=2';
+import * as C from './core.js?v=4';
+import { load, save } from './db.js?v=4';
+import { AiError, chat, readReceipt, testKey } from './ai.js?v=4';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -8,7 +8,7 @@ const view = $('#view'), sheet = $('#sheet'), toastEl = $('#toast');
 
 let st = C.emptyState();
 const freshForm = () => ({ productId: null, price: '', size: '1', unit: 'pc', qty: '1' });
-const ui = { page: 'check', q: '', form: freshForm(), seg: 'products', logQ: '', busy: null, thinking: false };
+const ui = { page: 'check', q: '', form: freshForm(), seg: 'products', logQ: '', busy: null, thinking: false, picked: null };
 
 /* ---------- أدوات عرض ---------- */
 
@@ -105,13 +105,14 @@ const pickStore = (cb) => pick('أي محل؟', 'ابحث أو اكتب اسم �
 const head = (title, extra = '') => `<header><div class="row"><h1>${title}</h1><button class="icon" data-act="go" data-to="settings" aria-label="الإعدادات">${icon('gear')}</button></div>${extra}</header>`;
 const draftNote = () => (st.draft?.items.length ? `<div class="notice warn"><span><b>فاتورة غير محفوظة</b> فيها ${count(st.draft.items.length, 'غرض واحد', 'غرضان', 'أغراض', 'غرضًا')}.</span><button class="link" data-act="resume">أكملها واحفظ</button></div>` : '');
 const demoNote = () => draftNote() + (C.hasDemo(st) ? '<div class="notice"><span>هذه أسعار مثال للتجربة.</span><button class="link" data-act="clear-demo">احذفها وابدأ</button></div>' : '');
+const delBtn = (act, id, name) => `<button class="icon del" data-act="${act}" data-id="${esc(id)}" aria-label="حذف ${esc(name)}">${icon('trash')}</button>`;
 /** سطر سعر مسجّل، يُفتح للتعديل. */
-const entryRow = (p, sub) => `<li><button class="hit" data-act="entry" data-id="${esc(p.id)}"><span><b>${esc(pname(p.productId))}</b><small>${sub}${p.bought ? '' : '، لم أشترِه'}</small></span><span class="price n">${fix(p.price * p.qty)}<small>${p.qty !== 1 ? `${short(p.qty)} × ` : ''}${pack(p)}</small></span></button></li>`;
+const entryRow = (p, sub) => `<li><button class="hit" data-act="entry" data-id="${esc(p.id)}"><span><b>${esc(pname(p.productId))}</b><small>${sub}${p.bought ? '' : '، لم أشترِه'}</small></span><span class="price n">${fix(p.price * p.qty)}<small>${p.qty !== 1 ? `${short(p.qty)} × ` : ''}${pack(p)}</small></span></button>${delBtn('price-del', p.id, pname(p.productId))}</li>`;
 const ART = '<svg class="art" viewBox="0 0 240 190" aria-hidden="true"><g transform="rotate(-8 80 90)"><rect x="14" y="40" width="120" height="112" rx="8" fill="#c8201f"/><circle cx="74" cy="56" r="6" fill="#fff"/><text x="74" y="115" text-anchor="middle" font-family="Lalezar" font-size="46" fill="#fff">3.2</text></g><path d="M74 58C70 20 100 8 120 4" fill="none" stroke="#8d7f70" stroke-width="3"/><g transform="rotate(7 160 110)"><rect x="98" y="52" width="130" height="122" rx="8" fill="#d9a900"/><rect x="98" y="46" width="130" height="122" rx="8" fill="#ffcf1a"/><circle cx="163" cy="63" r="6" fill="#fff"/><text x="163" y="128" text-anchor="middle" font-family="Lalezar" font-size="56" fill="#1d1712">2.9</text><path d="M122 144h82" stroke="#1d1712" stroke-width="4"/></g><path d="M170 58C172 30 150 10 120 4" fill="none" stroke="#8d7f70" stroke-width="3"/></svg>';
 
-function productRow(p) {
+function productRow(p, act = 'choose') {
   const r = C.ranking(st, p.id), b = r[0];
-  return `<li><button class="hit" data-act="choose" data-id="${esc(p.id)}"><span><b>${esc(p.name)}</b><small>${b ? `الأرخص: ${esc(sname(b.storeId))}، ${when(b.date)}` : 'اضغط لكتابة سعره'}</small></span>${b ? `<span class="price n">${fix(b.price)}<small>${pack(b)}</small></span>` : ''}</button></li>`;
+  return `<li><button class="hit" data-act="${act}" data-id="${esc(p.id)}"><span><b>${esc(p.name)}</b><small>${b ? `الأرخص: ${esc(sname(b.storeId))}، ${when(b.date)}` : 'اضغط لكتابة سعره'}</small></span>${b ? `<span class="price n">${fix(b.price)}<small>${pack(b)}</small></span>` : ''}</button>${delBtn('product-ask', p.id, p.name)}</li>`;
 }
 
 function rankHtml(productId, dim) {
@@ -162,13 +163,14 @@ V.check = () => {
   }
   return top + demoNote() + `<div id="results">${resultsHtml()}</div>`;
 };
+const swipeHint = () => (st.settings.swiped ? '' : '<p class="mute">اسحب الغرض إلى اليسار لحذفه.</p>');
 function resultsHtml() {
   const q = ui.q.trim(), hits = C.searchProducts(st, q).slice(0, 60);
   const add = C.norm(q) && !C.findProduct(st, q) ? `<li><button class="hit" data-act="choose-new"><span><b>أضف «${esc(q)}»</b><small>غرض جديد، ثم اكتب سعره</small></span>${icon('plus')}</button></li>` : '';
   const now = q ? [] : st.prices.filter((p) => p.date === C.today()).sort((a, b) => b.at - a.at);
   const sum = now.reduce((a, p) => a + (p.bought ? p.price * p.qty : 0), 0);
   return (now.length ? `<section><div class="grp"><h2>سجّلته اليوم</h2><span>${money(sum)}</span></div><ul class="items">${now.slice(0, 10).map((p) => entryRow(p, esc(sname(p.storeId)))).join('')}</ul>${now.length > 10 ? `<button class="link" data-act="all-today">اعرض الكل (${now.length})</button>` : ''}</section>` : '')
-    + `<section>${q ? '' : '<h2>كل الأغراض</h2>'}<ul class="items">${add}${hits.map(productRow).join('')}</ul></section>`;
+    + `<section>${q ? '' : '<h2>كل الأغراض</h2>' + swipeHint()}<ul class="items">${add}${hits.map((p) => productRow(p)).join('')}</ul></section>`;
 }
 
 V.list = () => {
@@ -193,7 +195,12 @@ V.log = () => {
 function logBody() {
   if (ui.seg === 'products') {
     const h = C.searchProducts(st, ui.logQ);
-    return `<section>${h.length ? `<ul class="items">${h.slice(0, 200).map((p) => productRow(p).replace('data-act="choose"', 'data-act="product"')).join('')}</ul>${h.length > 200 ? '<small>اكتب في البحث لعرض البقية.</small>' : ''}` : '<p class="mute">لا يوجد غرض بهذا الاسم.</p>'}</section>`;
+    const sel = ui.picked, shown = h.slice(0, 200);
+    const bar = !h.length ? '' : sel
+      ? `<div class="row"><button class="link" data-act="sel-all">${shown.every((p) => sel.has(p.id)) ? 'ألغِ تحديد الكل' : 'حدد الكل'}</button><span class="grow"></span><button class="link" data-act="sel-off">إلغاء</button></div>`
+      : '<div class="row"><h2 class="grow">كل الأغراض</h2><button class="link" data-act="sel-on">حذف عدة أغراض</button></div>' + swipeHint();
+    const pickRow = (p) => `<li><button class="hit" data-act="sel" data-id="${esc(p.id)}" aria-pressed="${sel.has(p.id)}"><i class="box">${sel.has(p.id) ? icon('check') : ''}</i><span class="grow"><b>${esc(p.name)}</b></span></button></li>`;
+    return `<section>${bar}${h.length ? `<ul class="items">${shown.map((p) => (sel ? pickRow(p) : productRow(p, 'product'))).join('')}</ul>${h.length > 200 ? '<small>اكتب في البحث لعرض البقية.</small>' : ''}` : `<p class="mute">${ui.logQ ? 'لا يوجد غرض بهذا الاسم.' : 'لا أغراض بعد. سجّل أول غرض من شاشة الأسعار.'}</p>`}</section>${sel ? `<div class="bar"><button class="btn danger" style="width:100%" data-act="sel-del"${sel.size ? '' : ' disabled'}>${sel.size ? `احذف ${count(sel.size, 'غرضًا واحدًا', 'غرضين', 'أغراض', 'غرضًا')}` : 'اختر ما تريد حذفه'}</button></div>` : ''}`;
   }
   if (ui.seg === 'receipts') {
     const from = C.today().slice(0, 8) + '01', m = C.spending(st, from);
@@ -366,8 +373,24 @@ function productSheet(id) {
     <button class="btn r" data-act="product-del" data-id="${esc(id)}">احذف الغرض وأسعاره</button>`);
 }
 
+/* حذف الأغراض: ما له أسعار سابقة يحتاج تأكيدًا، وكل حذف يمكن التراجع عنه */
+let pending = [];
+function removeProducts(ids) {
+  if (sheet.open) sheet.close();
+  if (ids.includes(ui.form.productId)) ui.form = freshForm();
+  ui.picked = null;
+  mutate(() => ids.forEach((id) => C.deleteProduct(st, id)), ids.length === 1 ? `حُذف ${pname(ids[0])}` : `حُذف ${count(ids.length, '', 'غرضان', 'أغراض', 'غرضًا')}`, true);
+}
+function askRemove(ids) {
+  const n = st.prices.filter((p) => ids.includes(p.productId)).length;
+  if (!n && ids.length === 1) return removeProducts(ids);
+  pending = ids;
+  const what = ids.length === 1 ? `«${pname(ids[0])}»` : count(ids.length, '', 'غرضين', 'أغراض', 'غرضًا');
+  openSheet(`حذف ${what}؟`, `<p>${n ? `سيُحذف معه ${count(n, 'سعر واحد مسجّل', 'سعران مسجّلان', 'أسعار مسجّلة', 'سعرًا مسجّلًا')}، فلن تظهر في المقارنة ولا في المشتريات.` : 'لا أسعار مسجّلة لها.'}</p><div class="row"><button class="btn danger" data-act="remove-yes">احذف</button><button class="btn o" data-act="close">إلغاء</button></div>`);
+}
+
 const A = {
-  go: (d) => { if (sheet.open) sheet.close(); toastEl.hidden = true; go(d.to); },
+  go: (d) => { if (sheet.open) sheet.close(); toastEl.hidden = true; ui.picked = null; go(d.to); },
   close: () => sheet.close(),
   undo: () => { const u = toastEl._undo; toastEl.hidden = true; if (sheet.open) sheet.close(); u?.(); },
   pick: (d) => {
@@ -429,9 +452,9 @@ const A = {
   'list-del': (d) => mutate(() => { st.list = st.list.filter((l) => l.id !== d.id); }, 'حُذف من القائمة', true),
   'list-clear': () => mutate(() => { st.list = st.list.filter((l) => !l.done); }, 'مُسح ما اشتريته', true),
 
-  seg: (d) => { ui.seg = d.k; render(); view.scrollTop = 0; },
+  seg: (d) => { ui.picked = null; ui.seg = d.k; render(); view.scrollTop = 0; },
   product: (d) => productSheet(d.id),
-  'price-del': (d) => { sheet.close(); mutate(() => C.deletePrice(st, d.id), 'حُذف السعر', true); },
+  'price-del': (d) => { if (sheet.open) sheet.close(); mutate(() => C.deletePrice(st, d.id), 'حُذف السعر', true); },
   entry: (d) => {
     const p = C.byId(st.prices, d.id), field = (k, n, v) => `<label class="f">${n}<input id="e-${k}" inputmode="decimal" value="${v}"></label>`;
     openSheet(pname(p.productId), `<form id="edit" data-id="${esc(p.id)}" style="display:grid;gap:14px"><div class="two">${field('price', `سعر العبوة (${cur()[0]})`, fix(p.price))}${field('qty', 'كم عبوة؟', short(p.qty))}${field('size', 'حجم العبوة', short(p.size))}<label class="f">الوحدة${unitSelect(p.unit, 'id="e-unit"')}</label>
@@ -440,14 +463,26 @@ const A = {
       <div class="row"><button class="btn o" data-act="product" data-id="${esc(p.productId)}">السجل الكامل</button><button class="btn r" data-act="price-del" data-id="${esc(p.id)}">احذف</button></div>`);
   },
   'all-today': () => { ui.seg = 'receipts'; go('log'); view.scrollTop = 0; },
-  'product-del': (d) => {
+  'product-del': (d) => removeProducts([d.id]),
+  'product-ask': (d) => askRemove([d.id]),
+  'group-del': (d) => {
+    const g = C.purchases(st).find((x) => x.key === d.id);
     sheet.close();
-    if (ui.form.productId === d.id) ui.form = freshForm();
-    mutate(() => C.deleteProduct(st, d.id), 'حُذف الغرض وأسعاره', true);
+    mutate(() => g.rows.forEach((p) => C.deletePrice(st, p.id)), 'حُذفت الأغراض من السجل', true);
   },
+  'sel-on': () => { ui.picked = new Set(); render(); },
+  'sel-off': () => { ui.picked = null; render(); },
+  sel: (d) => { if (!ui.picked.delete(d.id)) ui.picked.add(d.id); render(); },
+  'sel-all': () => {
+    const ids = C.searchProducts(st, ui.logQ).slice(0, 200).map((p) => p.id), all = ids.every((id) => ui.picked.has(id));
+    ids.forEach((id) => (all ? ui.picked.delete(id) : ui.picked.add(id)));
+    render();
+  },
+  'sel-del': () => askRemove([...ui.picked]),
+  'remove-yes': () => removeProducts(pending),
   group: (d) => {
     const r = C.purchases(st).find((g) => g.key === d.id);
-    openSheet(sname(r.storeId), `<p><span class="n">${r.date}</span>، ${moneyT(r.total)}</p><ul class="items">${r.rows.map((p) => entryRow(p, 'اضغط للتعديل')).join('')}</ul>${r.receipt ? `<button class="btn r" data-act="receipt-del" data-id="${esc(r.key)}">احذف الفاتورة وأسعارها</button>` : ''}`);
+    openSheet(sname(r.storeId), `<p><span class="n">${r.date}</span>، ${moneyT(r.total)}</p><ul class="items">${r.rows.map((p) => entryRow(p, 'اضغط للتعديل')).join('')}</ul>${r.receipt ? `<button class="btn r" data-act="receipt-del" data-id="${esc(r.key)}">احذف الفاتورة وأسعارها</button>` : `<button class="btn r" data-act="group-del" data-id="${esc(r.key)}">احذف كل هذه الأغراض</button>`}`);
   },
   'receipt-del': (d) => { sheet.close(); mutate(() => C.deleteReceipt(st, d.id), 'حُذفت الفاتورة', true); },
   store: (d) => {
@@ -506,6 +541,60 @@ document.addEventListener('keydown', (e) => {
     else e.target.blur(); // نخفي لوحة المفاتيح ليختار من النتائج
   }
 });
+
+/* السحب إلى اليسار للحذف: يحمرّ الغرض مع الإصبع، ولا يُحذف إلا إذا تجاوز الحد عند رفعه */
+let sw = null, swallowClick = false;
+function swipeDelete(li) {
+  const del = $('.del', li), hit = $('.hit', li);
+  if (del?.dataset.act === 'price-del') return () => A['price-del'](del.dataset);
+  if (del) return () => removeProducts([del.dataset.id]);
+  if (hit?.dataset.act === 'group') return () => A[C.byId(st.receipts, hit.dataset.id) ? 'receipt-del' : 'group-del'](hit.dataset);
+  return null;
+}
+view.addEventListener('pointerdown', (e) => {
+  swallowClick = false;
+  if (sw || !e.isPrimary || e.button) return;
+  const li = e.target.closest('#results li, #log-body .items li'), run = li && swipeDelete(li);
+  if (run) sw = { li, run, id: e.pointerId, x: e.clientX, y: e.clientY, on: false, p: 0 };
+});
+view.addEventListener('pointermove', (e) => {
+  if (!sw || e.pointerId !== sw.id || sw.out) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { sw = null; return; } // تمرير عادي
+    if (dx > -10) return;
+    sw.on = true;
+    sw.li.classList.add('swipe');
+    sw.li.setPointerCapture(sw.id);
+  }
+  const x = Math.min(0, dx + 10), p = Math.min(1, -x / (sw.li.offsetWidth * 0.4));
+  if (p === 1 && sw.p < 1) navigator.vibrate?.(12);
+  sw.p = p;
+  sw.li.style.setProperty('--x', `${x}px`);
+  sw.li.style.setProperty('--p', `${Math.round(p * 100)}%`);
+  sw.li.classList.toggle('half', p > 0.45);
+  sw.li.classList.toggle('ready', p === 1);
+});
+function swipeEnd(e) {
+  if (!sw || e.pointerId !== sw.id || sw.out) return;
+  const s = sw;
+  if (!s.on) { sw = null; return; }
+  swallowClick = true;
+  s.li.classList.add('settle');
+  if (e.type === 'pointerup' && s.p === 1) {
+    s.out = true;
+    s.li.style.setProperty('--x', '-110%');
+    setTimeout(() => { sw = null; st.settings.swiped = true; s.run(); }, 180);
+  } else {
+    sw = null;
+    s.li.style.setProperty('--x', '0px'); s.li.style.setProperty('--p', '0%');
+    s.li.classList.remove('half', 'ready');
+    setTimeout(() => s.li.classList.remove('swipe', 'settle'), 180);
+  }
+}
+view.addEventListener('pointerup', swipeEnd);
+view.addEventListener('pointercancel', swipeEnd);
+view.addEventListener('click', (e) => { if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
 let saveT;
 document.addEventListener('input', (e) => {

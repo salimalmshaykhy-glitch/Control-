@@ -1,5 +1,5 @@
 // التخزين على الجهاز في IndexedDB: سجل واحد فيه كل الحالة.
-import { emptyState } from './core.js?v=2';
+import { emptyState } from './core.js?v=4';
 
 const open = () => new Promise((ok, no) => {
   const r = indexedDB.open('arkhas', 1);

@@ -222,7 +222,12 @@ function keepTotal(st, price, change) {
   if (matched) r.total = sum();
 }
 export const editPrice = (st, id, patch) => { const p = byId(st.prices, id); keepTotal(st, p, () => Object.assign(p, patch)); };
-export const deletePrice = (st, id) => keepTotal(st, byId(st.prices, id), () => { st.prices = st.prices.filter((p) => p.id !== id); });
+export function deletePrice(st, id) {
+  const { receiptId } = byId(st.prices, id);
+  keepTotal(st, byId(st.prices, id), () => { st.prices = st.prices.filter((p) => p.id !== id); });
+  // فاتورة لم يبقَ فيها شيء لا معنى لبقائها
+  if (receiptId && !st.prices.some((p) => p.receiptId === receiptId)) st.receipts = st.receipts.filter((r) => r.id !== receiptId);
+}
 
 export const draftTotal = (d) => d.items.reduce((a, i) => a + i.price * i.qty, 0);
 export const duplicateReceipt = (st, d) => st.receipts.find((r) => r.storeId === d.storeId && r.date === d.date
@@ -241,8 +246,8 @@ export function renameProduct(st, id, name) {
   return other;
 }
 export function deleteProduct(st, id) {
+  for (const p of history(st, id)) deletePrice(st, p.id);
   st.products = st.products.filter((p) => p.id !== id);
-  st.prices = st.prices.filter((p) => p.productId !== id);
   st.list = st.list.filter((l) => l.productId !== id);
 }
 export function renameStore(st, id, name) {

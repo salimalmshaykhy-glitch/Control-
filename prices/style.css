@@ -142,3 +142,18 @@ ol.steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .notice.warn { background: var(--tag); color: var(--tag-ink); border-top: 2px solid #d9a900; }
 .price small { font-weight: 400; }
+.del { color: var(--mute); margin-inline-end: -10px; }
+.btn.danger { background: var(--red); color: #fff; }
+#log-body { flex: 1; display: flex; flex-direction: column; }
+.box { width: 26px; height: 26px; flex: none; border: 2px solid var(--mute); border-radius: 8px; display: grid; place-items: center; }
+.box svg { width: 18px; height: 18px; stroke-width: 3; }
+[aria-pressed=true] > .box { background: var(--red); border-color: var(--red); }
+/* السحب للحذف */
+#results li, #log-body .items li { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.items > li.swipe { position: relative; overflow: hidden; margin-inline: -16px; padding-inline: 16px; background: color-mix(in srgb, var(--red) var(--p, 0%), var(--bg)); }
+.items > li.swipe > * { transform: translateX(var(--x, 0)); }
+.items > li.swipe.settle, .items > li.swipe.settle > * { transition: transform .18s ease-out, background-color .18s; }
+.items > li.half, .items > li.half * { color: #fff; }
+.items > li.swipe::after { content: 'اسحب للحذف'; position: absolute; inset-inline-start: 16px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #fff; opacity: 0; }
+.items > li.half::after { opacity: 1; } .items > li.ready::after { content: 'اترك للحذف'; }
+@media (prefers-reduced-motion: reduce) { .items > li.swipe.settle, .items > li.swipe.settle > * { transition: none; } }
