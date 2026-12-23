@@ -1,5 +1,5 @@
 // تحليل السجل: مواعيد الشراء، حركة الأسعار، التوفير، الأقسام. منطق خالص بلا واجهة.
-import { byId, dimOf, daysAgo, history, norm, num, today, unitPrice } from './core.js?v=5';
+import { byId, dimOf, daysAgo, history, norm, num, today, unitPrice } from './core.js?v=6';
 
 /* ---------- أقسام المحل ---------- */
 

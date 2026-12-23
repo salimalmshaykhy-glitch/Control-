@@ -2,8 +2,8 @@
 import {
   UNITS, STALE_DAYS, today, num, validDate, searchProducts, ranking, history, storeName, byId, plan, spending, uid,
   ensureProduct, ensureStore, addPrice, addToList, findProduct, findStore,
-} from './core.js?v=5';
-import { movers, nameOf, restock, savings } from './smart.js?v=5';
+} from './core.js?v=6';
+import { movers, nameOf, restock, savings } from './smart.js?v=6';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/';
 // عند نفاد الحصة المجانية لنموذج أو إيقافه ننتقل لما بعده
