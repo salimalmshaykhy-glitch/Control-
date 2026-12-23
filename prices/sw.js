@@ -1,7 +1,7 @@
 // يعمل التطبيق دون إنترنت: الشبكة أولًا ثم النسخة المخزّنة. طلبات Gemini لا تُعترض ولا تُخزّن.
 const PREFIX = 'arkhas-';
-const CACHE = PREFIX + 'v3';
-const SHELL = ['./', './style.css?v=3', './manifest.webmanifest', './js/app.js?v=3', './js/core.js?v=3', './js/db.js?v=3', './js/ai.js?v=3', './icons/icon-192.png'];
+const CACHE = PREFIX + 'v4';
+const SHELL = ['./', './style.css?v=4', './manifest.webmanifest', './js/app.js?v=4', './js/core.js?v=4', './js/db.js?v=4', './js/ai.js?v=4', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

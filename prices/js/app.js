@@ -1,6 +1,6 @@
-import * as C from './core.js?v=3';
-import { load, save } from './db.js?v=3';
-import { AiError, chat, readReceipt, testKey } from './ai.js?v=3';
+import * as C from './core.js?v=4';
+import { load, save } from './db.js?v=4';
+import { AiError, chat, readReceipt, testKey } from './ai.js?v=4';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -163,13 +163,14 @@ V.check = () => {
   }
   return top + demoNote() + `<div id="results">${resultsHtml()}</div>`;
 };
+const swipeHint = () => (st.settings.swiped ? '' : '<p class="mute">اسحب الغرض إلى اليسار لحذفه.</p>');
 function resultsHtml() {
   const q = ui.q.trim(), hits = C.searchProducts(st, q).slice(0, 60);
   const add = C.norm(q) && !C.findProduct(st, q) ? `<li><button class="hit" data-act="choose-new"><span><b>أضف «${esc(q)}»</b><small>غرض جديد، ثم اكتب سعره</small></span>${icon('plus')}</button></li>` : '';
   const now = q ? [] : st.prices.filter((p) => p.date === C.today()).sort((a, b) => b.at - a.at);
   const sum = now.reduce((a, p) => a + (p.bought ? p.price * p.qty : 0), 0);
   return (now.length ? `<section><div class="grp"><h2>سجّلته اليوم</h2><span>${money(sum)}</span></div><ul class="items">${now.slice(0, 10).map((p) => entryRow(p, esc(sname(p.storeId)))).join('')}</ul>${now.length > 10 ? `<button class="link" data-act="all-today">اعرض الكل (${now.length})</button>` : ''}</section>` : '')
-    + `<section>${q ? '' : '<h2>كل الأغراض</h2>'}<ul class="items">${add}${hits.map((p) => productRow(p)).join('')}</ul></section>`;
+    + `<section>${q ? '' : '<h2>كل الأغراض</h2>' + swipeHint()}<ul class="items">${add}${hits.map((p) => productRow(p)).join('')}</ul></section>`;
 }
 
 V.list = () => {
@@ -197,7 +198,7 @@ function logBody() {
     const sel = ui.picked, shown = h.slice(0, 200);
     const bar = !h.length ? '' : sel
       ? `<div class="row"><button class="link" data-act="sel-all">${shown.every((p) => sel.has(p.id)) ? 'ألغِ تحديد الكل' : 'حدد الكل'}</button><span class="grow"></span><button class="link" data-act="sel-off">إلغاء</button></div>`
-      : '<div class="row"><h2 class="grow">كل الأغراض</h2><button class="link" data-act="sel-on">حذف عدة أغراض</button></div>';
+      : '<div class="row"><h2 class="grow">كل الأغراض</h2><button class="link" data-act="sel-on">حذف عدة أغراض</button></div>' + swipeHint();
     const pickRow = (p) => `<li><button class="hit" data-act="sel" data-id="${esc(p.id)}" aria-pressed="${sel.has(p.id)}"><i class="box">${sel.has(p.id) ? icon('check') : ''}</i><span class="grow"><b>${esc(p.name)}</b></span></button></li>`;
     return `<section>${bar}${h.length ? `<ul class="items">${shown.map((p) => (sel ? pickRow(p) : productRow(p, 'product'))).join('')}</ul>${h.length > 200 ? '<small>اكتب في البحث لعرض البقية.</small>' : ''}` : `<p class="mute">${ui.logQ ? 'لا يوجد غرض بهذا الاسم.' : 'لا أغراض بعد. سجّل أول غرض من شاشة الأسعار.'}</p>`}</section>${sel ? `<div class="bar"><button class="btn danger" style="width:100%" data-act="sel-del"${sel.size ? '' : ' disabled'}>${sel.size ? `احذف ${count(sel.size, 'غرضًا واحدًا', 'غرضين', 'أغراض', 'غرضًا')}` : 'اختر ما تريد حذفه'}</button></div>` : ''}`;
   }
@@ -540,6 +541,60 @@ document.addEventListener('keydown', (e) => {
     else e.target.blur(); // نخفي لوحة المفاتيح ليختار من النتائج
   }
 });
+
+/* السحب إلى اليسار للحذف: يحمرّ الغرض مع الإصبع، ولا يُحذف إلا إذا تجاوز الحد عند رفعه */
+let sw = null, swallowClick = false;
+function swipeDelete(li) {
+  const del = $('.del', li), hit = $('.hit', li);
+  if (del?.dataset.act === 'price-del') return () => A['price-del'](del.dataset);
+  if (del) return () => removeProducts([del.dataset.id]);
+  if (hit?.dataset.act === 'group') return () => A[C.byId(st.receipts, hit.dataset.id) ? 'receipt-del' : 'group-del'](hit.dataset);
+  return null;
+}
+view.addEventListener('pointerdown', (e) => {
+  swallowClick = false;
+  if (sw || !e.isPrimary || e.button) return;
+  const li = e.target.closest('#results li, #log-body .items li'), run = li && swipeDelete(li);
+  if (run) sw = { li, run, id: e.pointerId, x: e.clientX, y: e.clientY, on: false, p: 0 };
+});
+view.addEventListener('pointermove', (e) => {
+  if (!sw || e.pointerId !== sw.id || sw.out) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { sw = null; return; } // تمرير عادي
+    if (dx > -10) return;
+    sw.on = true;
+    sw.li.classList.add('swipe');
+    sw.li.setPointerCapture(sw.id);
+  }
+  const x = Math.min(0, dx + 10), p = Math.min(1, -x / (sw.li.offsetWidth * 0.4));
+  if (p === 1 && sw.p < 1) navigator.vibrate?.(12);
+  sw.p = p;
+  sw.li.style.setProperty('--x', `${x}px`);
+  sw.li.style.setProperty('--p', `${Math.round(p * 100)}%`);
+  sw.li.classList.toggle('half', p > 0.45);
+  sw.li.classList.toggle('ready', p === 1);
+});
+function swipeEnd(e) {
+  if (!sw || e.pointerId !== sw.id || sw.out) return;
+  const s = sw;
+  if (!s.on) { sw = null; return; }
+  swallowClick = true;
+  s.li.classList.add('settle');
+  if (e.type === 'pointerup' && s.p === 1) {
+    s.out = true;
+    s.li.style.setProperty('--x', '-110%');
+    setTimeout(() => { sw = null; st.settings.swiped = true; s.run(); }, 180);
+  } else {
+    sw = null;
+    s.li.style.setProperty('--x', '0px'); s.li.style.setProperty('--p', '0%');
+    s.li.classList.remove('half', 'ready');
+    setTimeout(() => s.li.classList.remove('swipe', 'settle'), 180);
+  }
+}
+view.addEventListener('pointerup', swipeEnd);
+view.addEventListener('pointercancel', swipeEnd);
+view.addEventListener('click', (e) => { if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
 let saveT;
 document.addEventListener('input', (e) => {
