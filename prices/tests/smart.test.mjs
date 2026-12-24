@@ -61,3 +61,17 @@ test('الباركود والعرض يبقيان في النسخة الاحتي�
   const n = C.emptyState(); C.importData(n, JSON.parse(JSON.stringify(C.exportData(st)))); assert.equal(C.findCode(n, '5449000000996').name, 'حليب'); assert.equal(n.prices[0].offer, true);
   const q = C.ensureProduct(n, 'لبن'); C.renameProduct(n, p, 'لبن'); assert.equal(C.findCode(n, '5449000000996'), q);
 });
+test('أقسام أشهر الأغراض', () => {
+  const want = { dairy: 'لبن المراعي|جبنة كرافت|بيض|زبدة|روب|زبادي', fresh: 'طماطم|بصل|بطاطس|موز|خيار|ليمون', meat: 'دجاج طازج|لحم غنم|سمك|روبيان', dry: 'أرز|سكر|طحين|معكرونة|عدس|شوفان', drink: 'ماء|شاي|قهوة|عصير مانجو|بيبسي', clean: 'صابون غسيل|كلوركس|مناديل|أكياس قمامة', care: 'شامبو|معجون أسنان|مزيل عرق', can: 'زيت زيتون|تونة|كاتشب|معجون طماطم', snack: 'شيبس|بسكويت|شوكولاتة|تمر', bread: 'خبز|كرواسون|توست', frozen: 'دجاج مجمد|آيسكريم', baby: 'حفاضات' };
+  for (const [c, names] of Object.entries(want)) for (const n of names.split('|')) assert.equal(X.category(n).id, c, n);
+});
+test('اختيار المستخدم يغلب التصنيف التلقائي ويبقى في النسخة والدمج', () => {
+  const { st, a, p } = setup(); assert.equal(X.catOf(st.products[0]).id, 'dairy'); st.products[0].cat = 'drink'; C.addPrice(st, { productId: p, storeId: a, price: 2 });
+  assert.equal(X.catOf(st.products[0]).id, 'drink'); assert.equal(X.byCategory(st, '2000-01-01')[0].cat.id, 'drink');
+  const n = C.emptyState(); C.importData(n, JSON.parse(JSON.stringify(C.exportData(st)))); assert.equal(n.products[0].cat, 'drink');
+  assert.equal(X.catOf({ name: 'حليب', cat: 'zzz' }).id, 'dairy');
+});
+test('البحث باسم القسم', () => {
+  for (const [q, c] of [['ألبان', 'dairy'], ['الالبان', 'dairy'], ['خضار', 'fresh'], ['فواكه', 'fresh'], ['منظفات', 'clean'], ['لحوم', 'meat']]) assert.ok(X.matchCategories(q).some((x) => x.id === c), q);
+  assert.equal(X.matchCategories('').length, 0);
+});

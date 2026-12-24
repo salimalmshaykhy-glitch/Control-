@@ -191,7 +191,8 @@ export function commitDraft(st, d) {
   const rec = { id: uid(), storeId: store.id, date: d.date, total: d.total || draftTotal(d), at: Date.now() };
   st.receipts.push(rec);
   for (const i of items) {
-    const p = byId(st.products, i.productId) || ensureProduct(st, i.name);
+    const old = byId(st.products, i.productId) || findProduct(st, i.name), p = old || ensureProduct(st, i.name);
+    if (!old && i.cat) p.cat = i.cat;
     // نص الفاتورة يصبح اسمًا بديلًا، فيُعرف المنتج تلقائيًا في المرة القادمة
     if (i.raw && !findProduct(st, i.raw)) p.aliases.push(i.raw);
     addPrice(st, { productId: p.id, storeId: store.id, price: i.price, size: i.size, unit: i.unit, qty: i.qty, date: d.date, receiptId: rec.id });
@@ -248,6 +249,7 @@ export function renameProduct(st, id, name) {
   if (!other || other === p) { p.name = name.trim(); return p; }
   other.aliases = [...new Set([...other.aliases, p.name, ...p.aliases])];
   other.codes = [...new Set([...(other.codes || []), ...(p.codes || [])])];
+  other.cat ||= p.cat;
   for (const x of st.prices) if (x.productId === id) x.productId = other.id;
   const had = st.list.some((l) => l.productId === other.id);
   st.list = had ? st.list.filter((l) => l.productId !== id) : st.list.map((l) => (l.productId === id ? { ...l, productId: other.id } : l));
@@ -314,6 +316,7 @@ export function importData(st, data) {
     if (!x) { x = { id: String(p.id), name: p.name, aliases: [], at: num(p.at) }; st.products.push(x); }
     x.aliases = [...new Set([...x.aliases, ...(Array.isArray(p.aliases) ? p.aliases.map(String) : [])])];
     x.codes = [...new Set([...(x.codes || []), ...(Array.isArray(p.codes) ? p.codes.map(String).filter((c) => /^\d{8,14}$/.test(c)) : [])])];
+    if (!x.cat && /^[a-z]{2,10}$/.test(p.cat || '')) x.cat = p.cat;
     P[p.id] = x.id;
   }
   const recIds = new Set(st.receipts.map((r) => r.id));

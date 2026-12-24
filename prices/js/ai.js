@@ -2,8 +2,8 @@
 import {
   UNITS, STALE_DAYS, today, num, validDate, searchProducts, ranking, history, storeName, byId, plan, spending, uid,
   ensureProduct, ensureStore, addPrice, addToList, findProduct, findStore,
-} from './core.js?v=6';
-import { movers, nameOf, restock, savings } from './smart.js?v=6';
+} from './core.js?v=7';
+import { CATEGORIES, catOf, movers, nameOf, restock, savings } from './smart.js?v=7';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/';
 // عند نفاد الحصة المجانية لنموذج أو إيقافه ننتقل لما بعده
@@ -87,8 +87,9 @@ const SCHEMA = {
         properties: {
           raw: { type: 'string' }, name: { type: 'string' }, product_id: { type: 'string' },
           qty: { type: 'number' }, size: { type: 'number' }, unit: { type: 'string', enum: Object.keys(UNITS) }, price: { type: 'number' },
+          category: { type: 'string', enum: CATEGORIES.map((c) => c.id) },
         },
-        required: ['raw', 'name', 'product_id', 'qty', 'size', 'unit', 'price'],
+        required: ['raw', 'name', 'product_id', 'qty', 'size', 'unit', 'price', 'category'],
       },
     },
   },
@@ -107,6 +108,7 @@ export async function readReceipt(st, files) {
 - المنتجات الموزونة: size=1 و unit=kg و qty=الوزن و price=سعر الكيلو.
 - qty: عدد العبوات. price: ما دُفع فعلًا للعبوة الواحدة بعد الخصم وشاملًا الضريبة، فيكون price × qty مساويًا لإجمالي البند.
 - product_id: معرّف المنتج نفسه من القائمة أدناه (النوع والعلامة نفسهما وإن اختلف الحجم)، وإلا فنص فارغ. لا تخمّن.
+- category: قسم المنتج في المحل: ${CATEGORIES.map((c) => `${c.id}=${c.name}`).join('، ')}.
 - تجاهل المجاميع والضريبة والدفع والباقي كبنود. لا تخترع بندًا أو رقمًا لا تراه.
 - إن لم تكن الصورة فاتورة أو كانت غير مقروءة فاجعل is_receipt=false و items فارغة.
 محلات معروفة:\n${stores || 'لا يوجد'}\nمنتجات معروفة:\n${known || 'لا يوجد'}`;
@@ -134,6 +136,7 @@ export function toDraft(st, d) {
       return {
         id: uid(), raw, name: p?.name || String(i.name || raw).trim(), productId: p?.id || null,
         qty: num(i.qty) || 1, size: num(i.size) || 1, unit: UNITS[i.unit] ? i.unit : 'pc', price: num(i.price),
+        ...(CATEGORIES.some((c) => c.id === i.category) && { cat: i.category }),
       };
     }),
   };
@@ -144,7 +147,7 @@ export function toDraft(st, d) {
 const S = { type: 'string' }, N = { type: 'number' };
 const tool = (name, description, properties = {}, required = []) => ({ name, description, parametersJsonSchema: { type: 'object', properties, required } });
 const TOOLS = [
-  tool('search_products', 'ابحث في المنتجات المسجّلة وأرجع آخر سعر في كل محل من الأرخص للأغلى. نص فارغ يعيد أحدث المنتجات.', { query: S }, ['query']),
+  tool('search_products', 'ابحث في المنتجات المسجّلة وأرجع آخر سعر في كل محل من الأرخص للأغلى. نص فارغ يعيد أحدث المنتجات. استخدم category لأغراض قسم كامل.', { query: S, category: { type: 'string', enum: CATEGORIES.map((c) => c.id), description: CATEGORIES.map((c) => `${c.id}=${c.name}`).join('، ') } }, ['query']),
   tool('price_history', 'كل الأسعار السابقة لمنتج واحد.', { product_id: S }, ['product_id']),
   tool('shopping_plan', 'قائمة الشراء الحالية وأين يُشترى كل غرض بأرخص سعر وتكلفة كل محل.'),
   tool('spending', 'مجموع المشتريات وتوزيعها على المحلات بين تاريخين YYYY-MM-DD.', { from: S, to: S }),
@@ -161,8 +164,8 @@ export function runTool(st, name, a = {}) {
   const row = (p) => ({ store: storeName(st, p.storeId), price: p.price, size: p.size, unit: p.unit, date: p.date, bought: p.bought, ...(p.offer && { temporary_offer: true }) });
   switch (name) {
     case 'search_products': {
-      const all = searchProducts(st, a.query || '');
-      return { count: all.length, products: all.slice(0, 25).map((p) => ({ id: p.id, name: p.name, prices: ranking(st, p.id).map((r) => ({ ...row(r), price_per_kg_l_or_piece: round(r.up) })) })) };
+      const all = searchProducts(st, a.query || '').filter((p) => !a.category || catOf(p).id === a.category);
+      return { count: all.length, products: all.slice(0, 25).map((p) => ({ id: p.id, name: p.name, category: catOf(p).name, prices: ranking(st, p.id).map((r) => ({ ...row(r), price_per_kg_l_or_piece: round(r.up) })) })) };
     }
     case 'price_history': {
       const p = byId(st.products, a.product_id);
