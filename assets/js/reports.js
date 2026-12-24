@@ -77,9 +77,10 @@ Views.progress = el => {
       const order = STATUS.map(x => x[0]);
       d.v = order[(order.indexOf(it.stages[d.stage]) + 1) % order.length];
       const stageName = STAGES.find(s => s[0] === d.stage)[1];
-      App.mutate(`${stageName} ${it.subject} (${it.grade}): ${STATUS.find(s => s[0] === d.v)[1]}`, st => {
-        st.progress[d.key] = Object.assign({ correction: 'none', audit: 'none', record: 'none' }, st.progress[d.key] || {}, { [d.stage]: d.v });
-      });
+      const before = it.stages, after = Model.stageChain(Object.assign({}, before, { [d.stage]: d.v }), d.stage);
+      const auto = STAGES.filter(([k]) => k !== d.stage && after[k] !== before[k]).map(([k, l]) => `${l}: ${STATUS.find(s => s[0] === after[k])[1]}`);
+      App.mutate(`${stageName} ${it.subject} (${it.grade}): ${STATUS.find(s => s[0] === d.v)[1]}`, st => { st.progress[d.key] = after; })
+        .then(ok => { if (ok && auto.length) UI.toast('ضُبط تلقائياً — ' + auto.join('، '), 'ok'); });
     },
     endCorr: async d => {
       const it = S.items.find(x => x.key === d.key);

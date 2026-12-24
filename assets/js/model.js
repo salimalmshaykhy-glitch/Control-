@@ -291,9 +291,18 @@ const Model = {
       if (x.date < map[key].date) map[key].date = x.date;
     });
     return Object.values(map).map(it => {
-      it.stages = Object.assign({ correction: 'none', audit: 'none', record: 'none' }, st.progress[it.key] || {});
+      it.stages = Model.stageChain(Object.assign({ correction: 'none', audit: 'none', record: 'none' }, st.progress[it.key] || {}));
       return it;
     }).sort((a, b) => (a.date + a.grade).localeCompare(b.date + b.grade));
+  },
+
+  /** تسلسل المراحل البديهي: تصحيح ← تدقيق ← رصد. بدء مرحلة أو إنهاؤها يعني أن كل ما قبلها منتهٍ.
+   *  ks: المرحلة التي غُيّرت (اختياري) فتُعاد المراحل بعدها إلى «لم يبدأ» إن لم تعد منتهية. */
+  stageChain(s, ks) {
+    const K = ['correction', 'audit', 'record'], o = Object.assign({}, s);
+    if (ks) { const i = K.indexOf(ks); if (o[ks] !== 'done') K.slice(i + 1).forEach(k => { o[k] = 'none'; }); }
+    for (let i = K.length - 1; i > 0; i--) if (o[K[i]] && o[K[i]] !== 'none') K.slice(0, i).forEach(k => { o[k] = 'done'; });
+    return o;
   },
 
   /** يضبط إعفاء فرد في يوم/فترة. days = أيام الجدول المعروضة، periods = أرقام الفترات.
