@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>حديد: سجل التمرين والجسم</title>
+<meta name="claude:search" content="Arabic fitness tracker for bodybuilding and cardio. A person logs sets and reps with a rest timer, follows training programs, records runs and rides, tracks weight trend, body measurements, body fat and lean mass, and counts calories and macros. Blue bands with a loaded barbell drawn in competition plate colours,, a muscle map, and rotating 3D figures that demonstrate each exercise. Similar to a gym log, workout tracker, calorie counter or 1RM and plate calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="سجل تمارين كمال الأجسام والكارديو والوزن والقياسات والتغذية، يعمل على الجوال وبدون إنترنت.">
+<meta name="theme-color" content="#1f45e0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+ <a class="brand" href="#today"><svg viewBox="0 0 44 28" aria-hidden="true"><path d="M0 12h44v4H0z" fill="#fff"/><rect x="5" y="6" width="4" height="16" rx="1.5" fill="#18a05a"/><rect x="10" y="0" width="6" height="28" rx="2" fill="#ffd21f"/><rect x="28" y="0" width="6" height="28" rx="2" fill="#ffd21f"/><rect x="35" y="6" width="4" height="16" rx="1.5" fill="#18a05a"/></svg>حديد</a>
+ <nav id="nav" aria-label="الأقسام"></nav>
+ <a class="me" href="#profile">ملفي</a>
+</header>
+<div id="demo" class="demo" hidden><span>هذه بيانات تجريبية للعرض.</span><button type="button" data-a="start">ابدأ ببياناتي</button></div>
+<main id="main" tabindex="-1"><noscript>يحتاج الموقع إلى تفعيل JavaScript.</noscript></main>
+<div id="rest" class="rest" role="timer" hidden></div>
+<div id="toast" class="toast" role="status"></div>
+<dialog id="dlg"></dialog>
+<script src="data.js"></script>
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
