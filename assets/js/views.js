@@ -848,7 +848,7 @@ Views.exams = el => {
     </details>
     ${g ? `
       <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : `<span class="err">لا توجد لجان لهذا الصف بعد.</span> <button class="btn primary sm" data-act="mkComm">+ إنشاء لجان «${U.esc(g)}» الآن</button> <small class="muted">— الامتحانات المدخلة ترتبط بها تلقائياً.</small>`}</p>
-      ${rows.length ? `<div class="ex-legend"><span class="ex-st done">✓ انتهى <b>${U.arNum(nSt('done'))}</b></span><span class="ex-st live">● جارٍ الآن <b>${U.arNum(nSt('live'))}</b></span><span class="ex-st today">اليوم <b>${U.arNum(nSt('today'))}</b></span><span class="ex-st next">القادم</span><span class="ex-st">متبقٍ <b>${U.arNum(rows.length - nSt('done') - nSt('live'))}</b></span></div>` : ''}
+      ${rows.length ? `<div class="ex-legend"><button class="ex-st done" data-act="exGo" data-k="done">✓ انتهى <b>${U.arNum(nSt('done'))}</b></button>${nSt('live') ? `<button class="ex-st live" data-act="exGo" data-k="live">● جارٍ الآن <b>${U.arNum(nSt('live'))}</b></button>` : ''}${nSt('today') ? `<button class="ex-st today" data-act="exGo" data-k="today">اليوم <b>${U.arNum(nSt('today'))}</b></button>` : ''}${nSt('next') ? `<button class="ex-st next" data-act="exGo" data-k="next">القادم ↓</button>` : ''}<span class="ex-st">متبقٍ <b>${U.arNum(rows.length - nSt('done') - nSt('live'))}</b></span></div>` : ''}
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>يبدأ</th><th>مدة الامتحان</th><th>ينتهي</th><th title="المعلمون الذين يدرّسون هذه المادة لهذا الصف حسب صفحة الكادر">معلمو المادة</th><th title="عدد المراقبين في كل لجنة لهذا الامتحان فقط">المراقبون لكل لجنة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
       ${rows.map(x => { const w = warn(x), sx = stOf(x); return `<tr class="ex-p${Number(x.period) || 1} ${w.length ? 'warn-row' : ''} ${sx ? 'ex-' + sx : ''}">
         <td>${exTile(x.date)}<input type="date" data-path="exams#${x.id}.date" data-label="تاريخ امتحان ${val(x.subject)}" value="${val(x.date)}"></td>
@@ -875,6 +875,14 @@ Views.exams = el => {
       ${HELP_SUBJECTS}`
     : emptyState('أضف صفاً (أو عرّف اللجان أولاً لتظهر صفوفها هنا).', '<button class="btn primary" data-act="newGrade">+ صف جديد</button>')}
   </div>`;
+  // الانتقال إلى الامتحان الحالي/القادم: تلقائياً عند فتح الصفحة على الهاتف، وبالضغط على شارات الملخص
+  const exGo = (k, smooth) => {
+    const r = el.querySelector(k ? `tbody tr.ex-${k}` : 'tbody tr.ex-live, tbody tr.ex-today, tbody tr.ex-next');
+    if (!r) return;
+    r.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+    r.classList.remove('ex-flash'); void r.offsetWidth; r.classList.add('ex-flash');
+  };
+  if (!App.params._exGo && el.querySelector('tbody tr.ex-done') && matchMedia('(max-width: 760px)').matches) { App.params._exGo = 1; requestAnimationFrame(() => exGo('', false)); }
   bindPaths(el);
   const addExam = async grade => {
     const last = st.exams.filter(x => C.sameGrade(x.grade, grade)).map(x => x.date).sort().pop();
@@ -896,6 +904,7 @@ Views.exams = el => {
     });
   };
   onAct(el, {
+    exGo: d => exGo(d.k, true),
     tab: d => { App.params.grade = d.g; App.render(); },
     mkComm: () => createCommittees(g),
     split: d => splitExams(g, d.d, Number(d.p)),
