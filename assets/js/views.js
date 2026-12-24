@@ -827,6 +827,8 @@ Views.exams = el => {
     if (!x.start || !x.end || U.minutesBetween(x.start, x.end) <= 0) w.push('مدة الامتحان غير محددة');
     return w;
   };
+  const stOf = ExamStatus.of(rows);
+  const nSt = k => rows.filter(x => stOf(x) === k).length;
   el.innerHTML = `
   <div class="card">
     <div class="toolbar">
@@ -846,12 +848,13 @@ Views.exams = el => {
     </details>
     ${g ? `
       <p>لجان هذا الصف (ترتبط تلقائياً): ${comms.length ? comms.map(c => `<span class="tag">${U.committeeName(c.num)}</span>`).join(' ') : `<span class="err">لا توجد لجان لهذا الصف بعد.</span> <button class="btn primary sm" data-act="mkComm">+ إنشاء لجان «${U.esc(g)}» الآن</button> <small class="muted">— الامتحانات المدخلة ترتبط بها تلقائياً.</small>`}</p>
+      ${rows.length ? `<div class="ex-legend"><span class="ex-st done">✓ انتهى <b>${U.arNum(nSt('done'))}</b></span><span class="ex-st live">● جارٍ الآن <b>${U.arNum(nSt('live'))}</b></span><span class="ex-st today">اليوم <b>${U.arNum(nSt('today'))}</b></span><span class="ex-st next">القادم</span><span class="ex-st">متبقٍ <b>${U.arNum(rows.length - nSt('done') - nSt('live'))}</b></span></div>` : ''}
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl edit"><thead><tr><th>التاريخ</th><th>اليوم</th><th>الفترة</th><th>المادة</th><th>يبدأ</th><th>مدة الامتحان</th><th>ينتهي</th><th title="المعلمون الذين يدرّسون هذه المادة لهذا الصف حسب صفحة الكادر">معلمو المادة</th><th title="عدد المراقبين في كل لجنة لهذا الامتحان فقط">المراقبون لكل لجنة</th><th>أيام التصحيح</th><th></th><th></th></tr></thead><tbody>
-      ${rows.map(x => { const w = warn(x); return `<tr class="ex-p${Number(x.period) || 1} ${w.length ? 'warn-row' : ''}">
+      ${rows.map(x => { const w = warn(x), sx = stOf(x); return `<tr class="ex-p${Number(x.period) || 1} ${w.length ? 'warn-row' : ''} ${sx ? 'ex-' + sx : ''}">
         <td>${exTile(x.date)}<input type="date" data-path="exams#${x.id}.date" data-label="تاريخ امتحان ${val(x.subject)}" value="${val(x.date)}"></td>
         <td>${U.isDate(x.date) ? U.dayName(x.date) : ''}</td>
         <td><select class="w-per" data-type="number" data-path="exams#${x.id}.period" data-label="فترة امتحان ${val(x.subject)}">${C.periods.concat(Number(x.period) > C.periods.length ? [{ id: x.period, name: C.periodName(x.period) }] : []).map(p => `<option value="${p.id}" ${Number(p.id) === Number(x.period) ? 'selected' : ''}>${U.esc(p.name)}</option>`).join('')}</select></td>
-        <td><input class="w-subj" data-path="exams#${x.id}.subject" data-label="مادة امتحان" value="${val(x.subject)}"></td>
+        <td><input class="w-subj" data-path="exams#${x.id}.subject" data-label="مادة امتحان" value="${val(x.subject)}">${sx ? `<span class="ex-st ${sx}">${ExamStatus.LABEL[sx]}</span>` : ''}</td>
         <td><input type="time" class="w-time" data-x-start="${x.id}" value="${val(x.start)}"></td>
         <td>${durSelect(x)}</td>
         <td class="dur-cell" dir="ltr">${x.start && x.end ? U.esc(x.end) : '<span class="muted">—</span>'}</td>
@@ -1024,3 +1027,35 @@ Views.planning = el => {
   </div>`;
 };
 
+
+/** حالة الامتحان بحسب الوقت الحالي: done انتهى، live جارٍ الآن، today اليوم ولم يبدأ، next اليوم القادم */
+const ExamStatus = {
+  LABEL: { done: '✓ انتهى', live: '● جارٍ الآن', today: 'اليوم', next: 'القادم' },
+  nowHM() { const n = new Date(); return U.pad(n.getHours()) + ':' + U.pad(n.getMinutes()); },
+  of(rows) {
+    const today = U.today(), hm = ExamStatus.nowHM();
+    const nextDate = rows.map(x => x.date).filter(d => U.isDate(d) && d > today).sort()[0];
+    return x => {
+      if (!U.isDate(x.date)) return '';
+      if (x.date < today) return 'done';
+      if (x.date === today) {
+        if (x.end && hm >= x.end) return 'done';
+        if (x.start && hm >= x.start) return 'live';
+        return 'today';
+      }
+      return x.date === nextDate ? 'next' : '';
+    };
+  },
+  sig() { const st = App.state; if (!st) return ''; const f = ExamStatus.of(st.exams); return st.exams.map(f).join(','); },
+};
+// تحديث تلوين جدول الامتحانات تلقائياً كل دقيقة عند تغيّر الحالة (دون مقاطعة الكتابة)
+(() => {
+  let last = '';
+  setInterval(() => {
+    if (App.view !== 'exams' || !App.state) { last = ''; return; }
+    const s = ExamStatus.sig();
+    if (!last) { last = s; return; }
+    const a = document.activeElement;
+    if (s !== last && !(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) && !document.querySelector('.modal-back, .modal')) { last = s; App.render(); }
+  }, 60000);
+})();
