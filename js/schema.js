@@ -42,6 +42,7 @@ export const PAY_METHODS_AR = { cash: 'نقدًا', transfer: 'تحويل بنك
 export const TAX_STATUS = localizedFlat(TAX_STATUS_AR);
 
 export const PRICE_MODES = localizedFlat({
+  notice: 'الضريبة للعلم فقط (5% من المجموع، لا تُضاف إليه)',
   exclusive: 'الأسعار غير شاملة للضريبة (تُضاف فوقها)',
   inclusive: 'الأسعار شاملة للضريبة (تُستخرج منها)',
 });
@@ -93,7 +94,7 @@ export const DEFAULT_SETTINGS = {
   currency: 'ر.ع.',
   vatEnabled: true,
   vatRate: 5,
-  priceMode: 'exclusive',
+  priceMode: 'notice',
   numberPad: 4,
   ...Object.fromEntries(TYPE_KEYS.flatMap((t) => [[`prefix_${t}`, TYPES[t].prefix], [`start_${t}`, 1]])),
 };

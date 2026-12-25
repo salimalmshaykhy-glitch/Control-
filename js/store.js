@@ -26,6 +26,7 @@ export function init() {
     db = { settings: { ...DEFAULT_SETTINGS }, items: defaultItems(), parties: [], invoices: [] };
     persist();
   }
+  const existed = db.invoices.length > 0 || db.parties.length > 0 || !!db.settings.nameAr;
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings };
   try { queue = JSON.parse(localStorage.getItem(Q_KEY)) || []; } catch { queue = []; }
   try { conn = { ...conn, ...JSON.parse(localStorage.getItem(CONN_KEY)) }; } catch { /* */ }
@@ -36,6 +37,10 @@ export function init() {
   } catch { /* */ }
   sync.pending = queue.length;
   fillEnglishNames();
+  // مرة واحدة على جهاز فيه بيانات سابقة: الضريبة "للعلم فقط" ولا تُضاف إلى المجموع
+  if (existed && !db.settings.vatNoticeSet) {
+    saveSettings(db.settings.priceMode === 'exclusive' ? { priceMode: 'notice', vatNoticeSet: true } : { vatNoticeSet: true });
+  }
 
   window.addEventListener('online', () => syncNow());
   // مزامنة تلقائية: فحص سريع لرقم النسخة كل 20 ثانية، وسحب البيانات فقط عند وجود تغيير من جهاز آخر

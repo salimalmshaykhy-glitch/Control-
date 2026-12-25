@@ -11,6 +11,8 @@ export function computeInvoice(inv) {
   const enabled = !!inv.vatEnabled;
   const rate = enabled ? num(inv.vatRate) / 100 : 0;
   const inclusive = inv.priceMode === 'inclusive';
+  // notice: تُحسب الضريبة على المجموع وتُعرض للعلم فقط، ولا تُضاف إلى الإجمالي المستحق
+  const notice = inv.priceMode === 'notice';
   const lines = (inv.lines || []).filter((l) => num(l.qty) !== 0);
 
   let gross = 0;
@@ -57,7 +59,7 @@ export function computeInvoice(inv) {
   inv.vat = r3(t.vat);
   inv.net = r3(t.netStandard + t.netZero + t.netExempt + t.netNoVat);
   if (inclusive) inv.net = r3(after_total(gross, disc) - inv.vat); // الإجمالي = المبلغ المدفوع بالضبط
-  inv.total = r3(inv.net + inv.vat);
+  inv.total = notice ? inv.net : r3(inv.net + inv.vat);
   inv.paid = r3((inv.payments || []).reduce((s, p) => s + num(p.amount), 0));
   inv.balance = r3(inv.total - inv.paid);
   inv.status = statusOf(inv);

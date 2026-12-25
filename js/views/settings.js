@@ -17,7 +17,7 @@ export function renderMore(el) {
       <a href="#/parties?kind=supplier"><span class="ic">🚚</span><div>${t('الموردون')}<small>${t('{n} مورد', { n: store.parties('supplier').length })}</small></div></a>
     </div>
     <div class="menu-list">
-      <a href="#/settings?tab=tax"><span class="ic">🧮</span><div>${t('الضريبة')}<small>${s.vatEnabled ? `${t('مفعّلة')} ${s.vatRate}% — ${s.priceMode === 'inclusive' ? t('شاملة') : t('غير شاملة')}` : t('غير مفعّلة')}</small></div></a>
+      <a href="#/settings?tab=tax"><span class="ic">🧮</span><div>${t('الضريبة')}<small>${s.vatEnabled ? `${t('مفعّلة')} ${s.vatRate}% — ${s.priceMode === 'notice' ? t('للعلم فقط') : s.priceMode === 'inclusive' ? t('شاملة') : t('غير شاملة')}` : t('غير مفعّلة')}</small></div></a>
       <a href="#/settings?tab=numbering"><span class="ic">#️⃣</span><div>${t('ترقيم الفواتير')}<small>${t('البادئات وأرقام البداية')}</small></div></a>
       <a href="#/settings?tab=sync"><span class="ic">☁️</span><div>${t('الربط مع Google Sheets')}<small>${store.getConn().url ? t('مربوط') : t('غير مربوط — البيانات محفوظة على هذا الجهاز فقط')}</small></div></a>
       <a href="#/settings?tab=backup"><span class="ic">💾</span><div>${t('النسخ الاحتياطي')}<small>${t('تصدير واستيراد ملف JSON')}</small></div></a>

@@ -35,9 +35,6 @@ const SIGN_OURS = {
   purchase_return: [['المسلِّم', 'Delivered by'], ['المحاسب', 'Accountant']],
 };
 
-/** أقصى عدد أسطر في عمود واحد قبل التحويل إلى جدولين متجاورين */
-const SINGLE_MAX = 26;
-
 /** اسم الصنف بالإنجليزية: من قائمة الأصناف، ثم القاموس، ثم الاسم العربي */
 function itemNameEn(l) {
   const it = store.getItem(l.itemId);
@@ -55,11 +52,14 @@ export function invoiceDoc(inv, lang = 'ar') {
   const party = store.getParty(inv.partyId) || {};
   const [tAr, tEn] = docTitle(inv);
   const vat = !!inv.vatEnabled;
+  // notice: الضريبة تُكتب كتنبيه منفصل ولا تُضاف إلى المجموع
+  const notice = vat && inv.priceMode === 'notice';
+  const lineVat = vat && !notice;
   const cur = s.currency || 'ر.ع.';
   const groups = groupBySize(inv.lines);
   const src = inv.sourceId ? store.getInvoice(inv.sourceId) : null;
   const hasDisc = inv.discount > 0;
-  const cols = 6 + (hasDisc ? 1 : 0) + (vat ? 2 : 0);
+  const cols = 6 + (hasDisc ? 1 : 0) + (lineVat ? 2 : 0);
   const size = (x) => (en ? sizeEn(x) : x);
   const unit = (u) => (en ? UNIT_EN[u] || u : u);
   const status = en ? STATUS_EN[inv.status] : STATUS[inv.status].labelAr;
@@ -68,7 +68,7 @@ export function invoiceDoc(inv, lang = 'ar') {
   let n = 0;
   const sum = (ls, k) => ls.reduce((a, l) => a + (+l[k] || 0), 0);
   // الأعمدة الرقمية: المبلغ، [الخصم]، [الضريبة، الإجمالي]
-  const numCells = (o) => `<td class="n">${money(o.gross)}</td>${hasDisc ? `<td class="n">${money(o.discount)}</td>` : ''}${vat ? `<td class="n">${money(o.vat)}</td><td class="n">${money(o.total)}</td>` : ''}`;
+  const numCells = (o) => `<td class="n">${money(o.gross)}</td>${hasDisc ? `<td class="n">${money(o.discount)}</td>` : ''}${lineVat ? `<td class="n">${money(o.vat)}</td><td class="n">${money(o.total)}</td>` : ''}`;
   const agg = (ls) => ({ gross: sum(ls, 'gross'), discount: sum(ls, 'discount'), vat: sum(ls, 'vat'), total: sum(ls, 'total') });
   const taxNote = (l) => (vat && l.taxStatus !== 'standard' ? ` <small>(${en ? TAX_STATUS_EN[l.taxStatus] : TAX_STATUS_AR[l.taxStatus]})</small>` : '');
 
@@ -87,33 +87,35 @@ export function invoiceDoc(inv, lang = 'ar') {
 
   const totalQty = groups.reduce((a, g) => a + g.qty, 0);
   const simple = (s.invoiceLayout || 'simple') !== 'detailed';
-  // جدول الأصناف: عمود واحد حتى SINGLE_MAX سطرًا، ثم جدولان متجاوران (حتى ~56 سطرًا في صفحة A4)
+  const vatNotice = notice ? `<div class="vat-notice"><b>⚠️ ${L('تنبيه ضريبي', 'VAT notice')}</b>
+      <span>${L(`ضريبة القيمة المضافة ${inv.vatRate}% على المجموع`, `VAT ${inv.vatRate}% on the total`)}: <b class="num">${money(inv.vat)}</b> ${en ? 'OMR' : esc(cur)}</span>
+      <small>${L('للعلم فقط — غير مضافة إلى المجموع', 'For information only — not added to the total')}</small></div>` : '';
+  const noticeTotals = () => `
+        ${tr('المجموع', 'Total', money(inv.gross) + (inv.discount ? '' : ` <small>${en ? 'OMR' : esc(cur)}</small>`), inv.discount ? '' : 'big')}
+        ${inv.discount ? tr('الخصم', 'Discount', '-' + money(inv.discount)) + tr('الإجمالي بعد الخصم', 'Total after discount', money(inv.total) + ` <small>${en ? 'OMR' : esc(cur)}</small>`, 'big') : ''}
+        ${inv.type !== 'quote' ? tr('المدفوع', 'Paid', money(inv.paid)) + tr('المتبقي', 'Balance Due', money(inv.balance)) : ''}`;
+  const payLines = inv.payments.length ? `<div class="pay-lines"><b>${L('الدفعات', 'Payments')}:</b> ${inv.payments.map((p) => `<span><span class="num">${fmtDate(p.date)}</span> ${(en ? PAY_METHODS_EN : PAY_METHODS_AR)[p.method] || ''}${p.ref ? ` (${esc(p.ref)})` : ''} <b class="num">${money(p.amount)}</b></span>`).join(' · ')}</div>` : '';
+  // جدول الأصناف: عمود واحد بالطول (حتى 30 صنفًا في صفحة A4)
   const lineName = (l) => `${esc(en ? itemNameEn(l) : l.name)} ${esc(size(l.size))}${l.unit && l.unit !== 'كرتون' ? ` <small>(${esc(unit(l.unit))})</small>` : ''}${taxNote(l)}`;
-  const itemsTable = (parts) => {
-    const two = parts.length > 1;
-    let k = 0;
-    const tbl = (ls, foot) => `<table class="d-tbl d-simple ${two ? 'half' : ''}">
+  const itemsTable = () => `<table class="d-tbl d-simple">
       <thead><tr>
-        <th class="w-no">${L('م', '#')}</th><th>${L('الصنف', 'Product')}</th><th class="w-q">${L('الكمية', two ? 'Qty' : 'Quantity')}</th>
-        <th class="w-p">${L(two ? 'السعر' : 'سعر الوحدة', two ? 'Price' : 'Unit Price')}</th><th class="w-v">${L('القيمة', 'Value')}</th>
+        <th class="w-no">${L('م', '#')}</th><th>${L('الصنف', 'Product')}</th><th class="w-q">${L('الكمية', 'Quantity')}</th>
+        <th class="w-p">${L('سعر الوحدة', 'Unit Price')}</th><th class="w-v">${L('القيمة', 'Value')}</th>
       </tr></thead>
-      <tbody>${ls.map((l) => `<tr><td class="c">${++k}</td><td>${lineName(l)}</td><td class="c">${qtyFmt(l.qty)}</td><td class="n">${money(l.price)}</td><td class="n">${money(l.gross)}</td></tr>`).join('')}</tbody>
-      ${foot ? `<tfoot><tr class="sub"><td></td><td>${L('إجمالي الكمية', 'Total Quantity')}</td><td class="c">${qtyFmt(totalQty)}</td><td></td><td class="n">${money(inv.gross)}</td></tr></tfoot>` : ''}
+      <tbody>${inv.lines.map((l, k) => `<tr><td class="c">${k + 1}</td><td>${lineName(l)}</td><td class="c">${qtyFmt(l.qty)}</td><td class="n">${money(l.price)}</td><td class="n">${money(l.gross)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr class="sub"><td></td><td>${L('إجمالي الكمية', 'Total Quantity')}</td><td class="c">${qtyFmt(totalQty)}</td><td></td><td class="n">${money(inv.gross)}</td></tr></tfoot>
     </table>`;
-    if (!two) return tbl(parts[0], true);
-    return `<div class="d-cols">${tbl(parts[0])}${tbl(parts[1])}</div>
-      <div class="d-qty-bar"><span>${L('عدد الأصناف', 'Lines')}: <b class="num">${inv.lines.length}</b></span><span>${L('إجمالي الكمية', 'Total Quantity')}: <b class="num">${qtyFmt(totalQty)}</b></span><span>${L('المجموع', 'Subtotal')}: <b class="num">${money(inv.gross)}</b></span></div>`;
-  };
+
   const payList = inv.payments.length ? `<h4>${L('الدفعات', 'Payments')}</h4>
           <table class="d-tbl"><thead><tr><th>${L('التاريخ', 'Date')}</th><th>${L('الطريقة', 'Method')}</th><th>${L('المرجع', 'Ref.')}</th><th>${L('المبلغ', 'Amount')}</th></tr></thead>
           <tbody>${inv.payments.map((p) => `<tr><td class="c num">${fmtDate(p.date)}</td><td class="c">${(en ? PAY_METHODS_EN : PAY_METHODS_AR)[p.method] || ''}</td><td class="c num">${esc(p.ref)}</td><td class="n">${money(p.amount)}</td></tr>`).join('')}</tbody></table>` : '';
   const tr = (ar, e, v, cls = '') => `<div class="tr ${cls}"><span>${en ? e : `${ar}<span class="en">${e}</span>`}</span><b class="num">${v}</b></div>`;
   const kv = (ar, e, v, num = false) => `<div class="kv"><b>${L(ar, e)}:</b><span${num ? ' class="num"' : ''}>${v}</span></div>`;
-  const priceNote = vat ? (inv.priceMode === 'inclusive' ? L('الأسعار شاملة للضريبة', 'Prices include VAT') : L('الأسعار غير شاملة للضريبة', 'Prices exclude VAT')) : '';
+  const priceNote = notice ? L('الضريبة للعلم فقط — غير مضافة للمجموع', 'VAT for information only — not added') : vat ? (inv.priceMode === 'inclusive' ? L('الأسعار شاملة للضريبة', 'Prices include VAT') : L('الأسعار غير شاملة للضريبة', 'Prices exclude VAT')) : '';
 
   // الفاتورة الطويلة تمتد على أكثر من صفحة؛ القصيرة تُثبّت على صفحة A4 واحدة
-  const rowsCount = (simple && inv.lines.length > SINGLE_MAX ? Math.ceil(inv.lines.length / 2) : inv.lines.length) + (simple ? 0 : groups.length * 2) + inv.payments.length + (inv.notes ? 3 : 0);
-  return `<div class="doc ${simple ? 'simple' : ''} ${en ? 'doc-en' : ''} ${rowsCount > (simple ? 30 : 26) ? 'long' : ''}" dir="${en ? 'ltr' : 'rtl'}" lang="${lang}">
+  const rowsCount = inv.lines.length + (simple ? 0 : groups.length * 2) + inv.payments.length + (inv.notes ? 3 : 0);
+  return `<div class="doc ${simple ? 'simple' : ''} ${en ? 'doc-en' : ''} ${rowsCount > (simple ? 32 : 26) ? 'long' : ''}" dir="${en ? 'ltr' : 'rtl'}" lang="${lang}">
     ${docHeader(lang, simple)}
     ${simple ? `<div class="d-meta">
       <div class="t">${en ? tEn : `${tAr}<small>${tEn}</small>`}</div>
@@ -153,26 +155,26 @@ export function invoiceDoc(inv, lang = 'ar') {
     </div>`}
 
     ${simple ? `
-    ${itemsTable(inv.lines.length > SINGLE_MAX ? [inv.lines.slice(0, Math.ceil(inv.lines.length / 2)), inv.lines.slice(Math.ceil(inv.lines.length / 2))] : [inv.lines])}
+    ${itemsTable()}
 
     <div class="d-bottom">
       <div class="d-notes">
-        ${vat ? `<div class="vat-box">
+        ${notice ? vatNotice : vat ? `<div class="vat-box">
           <div><span>${L('المبلغ الخاضع للضريبة', 'Taxable Amount')}</span><b class="num">${money(inv.net)}</b></div>
           <div><span>${L('نسبة الضريبة', 'VAT Rate')}</span><b class="num">${inv.vatRate}%</b></div>
           <div class="hl"><span>${L('قيمة الضريبة', 'VAT Amount')}</span><b class="num">${money(inv.vat)}</b></div>
         </div>` : ''}
         ${inv.notes ? `<h4>${L('ملاحظات', 'Notes')}</h4><p style="margin:0 0 2mm;white-space:pre-wrap">${esc(inv.notes)}</p>` : ''}
-        ${payList}
+        ${payLines}
         <p class="muted" style="font-size:9pt;margin:2mm 0 0">${L(`جميع المبالغ بالريال العُماني (${esc(cur)})`, 'All amounts in Omani Rial (OMR)')}</p>
       </div>
-      <div class="d-totals">
+      <div class="d-totals">${notice ? noticeTotals() : `
         ${tr(inv.priceMode === 'inclusive' && vat ? 'المجموع (شامل الضريبة)' : 'المجموع', inv.priceMode === 'inclusive' && vat ? 'Subtotal (incl. VAT)' : 'Subtotal', money(inv.gross))}
         ${inv.discount ? tr('الخصم', 'Discount', '-' + money(inv.discount)) : ''}
         ${vat && r3(inv.net) !== r3(inv.gross) ? tr('المجموع قبل الضريبة', 'Total before VAT', money(inv.net)) : ''}
         ${vat ? tr(`ضريبة القيمة المضافة ${inv.vatRate}%`, `VAT ${inv.vatRate}%`, '+ ' + money(inv.vat), 'vat') : ''}
         ${tr(vat ? 'الإجمالي شامل الضريبة' : 'الإجمالي', vat ? 'Grand Total incl. VAT' : 'Grand Total', money(inv.total) + ` <small>${en ? 'OMR' : esc(cur)}</small>`, 'big')}
-        ${inv.type !== 'quote' ? tr('المدفوع', 'Paid', money(inv.paid)) + tr('المتبقي', 'Balance Due', money(inv.balance)) : ''}
+        ${inv.type !== 'quote' ? tr('المدفوع', 'Paid', money(inv.paid)) + tr('المتبقي', 'Balance Due', money(inv.balance)) : ''}`}
       </div>
     </div>
 
@@ -185,7 +187,7 @@ export function invoiceDoc(inv, lang = 'ar') {
         <th style="width:8mm">${L('م', '#')}</th><th>${L('الصنف', 'Item')}</th><th style="width:16mm">${L('الوحدة', 'Unit')}</th><th style="width:16mm">${L('الكمية', 'Qty')}</th>
         <th style="width:20mm">${L('السعر', 'Unit Price')}</th><th style="width:24mm">${L('المبلغ', 'Amount')}</th>
         ${hasDisc ? `<th style="width:20mm">${L('الخصم', 'Discount')}</th>` : ''}
-        ${vat ? `<th style="width:20mm">${L('الضريبة', 'VAT')}</th><th style="width:24mm">${L('الإجمالي', 'Total')}</th>` : ''}
+        ${lineVat ? `<th style="width:20mm">${L('الضريبة', 'VAT')}</th><th style="width:24mm">${L('الإجمالي', 'Total')}</th>` : ''}
       </tr></thead>
       <tbody>${body}</tbody>
       <tfoot><tr class="sub"><td></td><td colspan="2">${L('المجموع', 'Total')}</td><td class="c">${qtyFmt(totalQty)}</td><td></td>${numCells(inv)}</tr></tfoot>
@@ -193,17 +195,18 @@ export function invoiceDoc(inv, lang = 'ar') {
 
     <div class="d-bottom">
       <div class="d-notes">
+        ${vatNotice}
         ${inv.notes ? `<h4>${L('ملاحظات', 'Notes')}</h4><p style="margin:0 0 3mm;white-space:pre-wrap">${esc(inv.notes)}</p>` : ''}
         ${payList}
         <p class="muted" style="font-size:9pt;margin-top:3mm">${L(`جميع المبالغ بالريال العُماني (${esc(cur)})`, 'All amounts in Omani Rial (OMR)')}</p>
       </div>
-      <div class="d-totals">
+      <div class="d-totals">${notice ? noticeTotals() : `
         ${tr('المجموع', 'Subtotal', money(inv.gross))}
         ${inv.discount ? tr('الخصم', 'Discount', '-' + money(inv.discount)) : ''}
         ${vat ? tr('المجموع قبل الضريبة', 'Taxable Amount', money(inv.net)) : ''}
         ${vat ? tr(`ضريبة القيمة المضافة ${inv.vatRate}%`, en ? `VAT ${inv.vatRate}%` : 'VAT', money(inv.vat)) : ''}
         ${tr(vat ? 'الإجمالي شامل الضريبة' : 'الإجمالي', en ? (vat ? 'Total incl. VAT (OMR)' : 'Total (OMR)') : 'Total', money(inv.total), 'big')}
-        ${inv.type !== 'quote' ? tr('المدفوع', 'Paid', money(inv.paid)) + tr('المتبقي', 'Balance Due', money(inv.balance)) : ''}
+        ${inv.type !== 'quote' ? tr('المدفوع', 'Paid', money(inv.paid)) + tr('المتبقي', 'Balance Due', money(inv.balance)) : ''}`}
       </div>
     </div>
 

@@ -1,6 +1,6 @@
 // يعمل التطبيق دون إنترنت: الشبكة أولًا ثم النسخة المخزّنة.
 // طلبات Google Apps Script لا تُخزَّن أبدًا (المزامنة يديرها التطبيق نفسه).
-const CACHE = 'fawater-app-v3';
+const CACHE = 'fawater-app-v4';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './icons/icon-192.png',
   '../css/style.css', '../js/app.js', '../js/util.js', '../js/schema.js', '../js/store.js', '../js/calc.js', '../js/excel.js',
