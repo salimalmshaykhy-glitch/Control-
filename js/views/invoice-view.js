@@ -2,7 +2,7 @@
 import * as store from '../store.js';
 import { groupBySize } from '../calc.js';
 import { TYPES, TAX_STATUS_AR, PAY_METHODS_AR, STATUS, PARTY_KINDS, FLAVOR_EN, UNIT_EN, TAX_STATUS_EN, PAY_METHODS_EN, STATUS_EN, PARTY_EN, sizeEn } from '../schema.js';
-import { $, $$, esc, money, qtyFmt, fmtDate, toast, confirmBox, openModal, closeModal } from '../util.js';
+import { $, $$, esc, money, r3, qtyFmt, fmtDate, toast, confirmBox, openModal, closeModal } from '../util.js';
 import { t, isEn } from '../i18n.js';
 import { typeBadge, statusBadge, docHeader, paymentModal } from './shared.js';
 
@@ -21,6 +21,22 @@ const SIGNS = {
   sale_return: [['الزبون', 'Customer'], ['أمين المخزن', 'Storekeeper'], ['المحاسب', 'Accountant']],
   purchase_return: [['المورد', 'Supplier'], ['أمين المخزن', 'Storekeeper'], ['المحاسب', 'Accountant']],
 };
+
+// خانات التوقيع في الشكل البسيط: [عمود الطرف، عمود المنشأة]
+const SIGN_LINES = {
+  customer: [[['اسم الزبون', 'Customer Name'], ['رقم الهاتف', 'Phone No.'], ['توقيع الزبون', 'Customer Signature']]],
+  supplier: [[['اسم المورد', 'Supplier Name'], ['رقم الهاتف', 'Phone No.'], ['توقيع المورد', 'Supplier Signature']]],
+};
+const SIGN_OURS = {
+  sale: [['البائع', 'Salesman'], ['الختم', 'Stamp']],
+  quote: [['المبيعات', 'Sales'], ['الختم', 'Stamp']],
+  sale_return: [['المستلم', 'Received by'], ['الختم', 'Stamp']],
+  purchase: [['المستلم', 'Received by'], ['المحاسب', 'Accountant']],
+  purchase_return: [['المسلِّم', 'Delivered by'], ['المحاسب', 'Accountant']],
+};
+
+/** أقصى عدد أسطر في عمود واحد قبل التحويل إلى جدولين متجاورين */
+const SINGLE_MAX = 26;
 
 /** اسم الصنف بالإنجليزية: من قائمة الأصناف، ثم القاموس، ثم الاسم العربي */
 function itemNameEn(l) {
@@ -70,14 +86,50 @@ export function invoiceDoc(inv, lang = 'ar') {
   `).join('');
 
   const totalQty = groups.reduce((a, g) => a + g.qty, 0);
+  const simple = (s.invoiceLayout || 'simple') !== 'detailed';
+  // جدول الأصناف: عمود واحد حتى SINGLE_MAX سطرًا، ثم جدولان متجاوران (حتى ~56 سطرًا في صفحة A4)
+  const lineName = (l) => `${esc(en ? itemNameEn(l) : l.name)} ${esc(size(l.size))}${l.unit && l.unit !== 'كرتون' ? ` <small>(${esc(unit(l.unit))})</small>` : ''}${taxNote(l)}`;
+  const itemsTable = (parts) => {
+    const two = parts.length > 1;
+    let k = 0;
+    const tbl = (ls, foot) => `<table class="d-tbl d-simple ${two ? 'half' : ''}">
+      <thead><tr>
+        <th class="w-no">${L('م', '#')}</th><th>${L('الصنف', 'Product')}</th><th class="w-q">${L('الكمية', two ? 'Qty' : 'Quantity')}</th>
+        <th class="w-p">${L(two ? 'السعر' : 'سعر الوحدة', two ? 'Price' : 'Unit Price')}</th><th class="w-v">${L('القيمة', 'Value')}</th>
+      </tr></thead>
+      <tbody>${ls.map((l) => `<tr><td class="c">${++k}</td><td>${lineName(l)}</td><td class="c">${qtyFmt(l.qty)}</td><td class="n">${money(l.price)}</td><td class="n">${money(l.gross)}</td></tr>`).join('')}</tbody>
+      ${foot ? `<tfoot><tr class="sub"><td></td><td>${L('إجمالي الكمية', 'Total Quantity')}</td><td class="c">${qtyFmt(totalQty)}</td><td></td><td class="n">${money(inv.gross)}</td></tr></tfoot>` : ''}
+    </table>`;
+    if (!two) return tbl(parts[0], true);
+    return `<div class="d-cols">${tbl(parts[0])}${tbl(parts[1])}</div>
+      <div class="d-qty-bar"><span>${L('عدد الأصناف', 'Lines')}: <b class="num">${inv.lines.length}</b></span><span>${L('إجمالي الكمية', 'Total Quantity')}: <b class="num">${qtyFmt(totalQty)}</b></span><span>${L('المجموع', 'Subtotal')}: <b class="num">${money(inv.gross)}</b></span></div>`;
+  };
+  const payList = inv.payments.length ? `<h4>${L('الدفعات', 'Payments')}</h4>
+          <table class="d-tbl"><thead><tr><th>${L('التاريخ', 'Date')}</th><th>${L('الطريقة', 'Method')}</th><th>${L('المرجع', 'Ref.')}</th><th>${L('المبلغ', 'Amount')}</th></tr></thead>
+          <tbody>${inv.payments.map((p) => `<tr><td class="c num">${fmtDate(p.date)}</td><td class="c">${(en ? PAY_METHODS_EN : PAY_METHODS_AR)[p.method] || ''}</td><td class="c num">${esc(p.ref)}</td><td class="n">${money(p.amount)}</td></tr>`).join('')}</tbody></table>` : '';
   const tr = (ar, e, v, cls = '') => `<div class="tr ${cls}"><span>${en ? e : `${ar}<span class="en">${e}</span>`}</span><b class="num">${v}</b></div>`;
   const kv = (ar, e, v, num = false) => `<div class="kv"><b>${L(ar, e)}:</b><span${num ? ' class="num"' : ''}>${v}</span></div>`;
   const priceNote = vat ? (inv.priceMode === 'inclusive' ? L('الأسعار شاملة للضريبة', 'Prices include VAT') : L('الأسعار غير شاملة للضريبة', 'Prices exclude VAT')) : '';
 
   // الفاتورة الطويلة تمتد على أكثر من صفحة؛ القصيرة تُثبّت على صفحة A4 واحدة
-  const rowsCount = inv.lines.length + groups.length * 2 + inv.payments.length + (inv.notes ? 3 : 0);
-  return `<div class="doc ${en ? 'doc-en' : ''} ${rowsCount > 26 ? 'long' : ''}" dir="${en ? 'ltr' : 'rtl'}" lang="${lang}">
-    ${docHeader(lang)}
+  const rowsCount = (simple && inv.lines.length > SINGLE_MAX ? Math.ceil(inv.lines.length / 2) : inv.lines.length) + (simple ? 0 : groups.length * 2) + inv.payments.length + (inv.notes ? 3 : 0);
+  return `<div class="doc ${simple ? 'simple' : ''} ${en ? 'doc-en' : ''} ${rowsCount > (simple ? 30 : 26) ? 'long' : ''}" dir="${en ? 'ltr' : 'rtl'}" lang="${lang}">
+    ${docHeader(lang, simple)}
+    ${simple ? `<div class="d-meta">
+      <div class="t">${en ? tEn : `${tAr}<small>${tEn}</small>`}</div>
+      <div><b>${L('رقم الفاتورة', 'Invoice No.')}</b><span class="num big">${esc(inv.number)}</span></div>
+      <div><b>${L('التاريخ', 'Date')}</b><span class="num">${fmtDate(inv.date)}</span></div>
+      ${src ? `<div><b>${L('مرجع عرض السعر', 'Quotation Ref.')}</b><span class="num">${esc(src.number)}</span></div>` : ''}
+      ${inv.type !== 'quote' ? `<div class="stamp ${STATUS[inv.status].cls}">${status}</div>` : ''}
+    </div>
+    <div class="d-party">
+      <div class="wide"><b>${L(PARTY_KINDS[T.party].labelAr, PARTY_EN[T.party])}:</b> <span>${esc(partyName)}</span></div>
+      ${inv.partyVat || party.vatNo ? `<div><b>${L('الرقم الضريبي', 'VATIN')}:</b> <span class="num">${esc(inv.partyVat || party.vatNo)}</span></div>` : ''}
+      ${party.crNo ? `<div><b>${L('السجل التجاري', 'C.R. No')}:</b> <span class="num">${esc(party.crNo)}</span></div>` : ''}
+      ${party.phone ? `<div><b>${L('الهاتف', 'Tel')}:</b> <span class="num">${esc(party.phone)}</span></div>` : ''}
+      ${partyAddr ? `<div><b>${L('العنوان', 'Address')}:</b> <span>${esc(partyAddr)}</span></div>` : ''}
+      ${priceNote ? `<div class="note">${priceNote}</div>` : ''}
+    </div>` : `
     <div class="d-title">
       <div class="t">${en ? tEn : `${tAr}<small>${tEn}</small>`}</div>
       ${inv.type !== 'quote' ? `<div class="stamp ${STATUS[inv.status].cls}">${status}</div>` : ''}
@@ -98,8 +150,36 @@ export function invoiceDoc(inv, lang = 'ar') {
         ${inv.type !== 'quote' ? kv('حالة الدفع', 'Payment Status', status) : ''}
         ${s.vatNo && vat ? kv('رقمنا الضريبي', 'Our VATIN', esc(s.vatNo), true) : ''}
       </div>
+    </div>`}
+
+    ${simple ? `
+    ${itemsTable(inv.lines.length > SINGLE_MAX ? [inv.lines.slice(0, Math.ceil(inv.lines.length / 2)), inv.lines.slice(Math.ceil(inv.lines.length / 2))] : [inv.lines])}
+
+    <div class="d-bottom">
+      <div class="d-notes">
+        ${vat ? `<div class="vat-box">
+          <div><span>${L('المبلغ الخاضع للضريبة', 'Taxable Amount')}</span><b class="num">${money(inv.net)}</b></div>
+          <div><span>${L('نسبة الضريبة', 'VAT Rate')}</span><b class="num">${inv.vatRate}%</b></div>
+          <div class="hl"><span>${L('قيمة الضريبة', 'VAT Amount')}</span><b class="num">${money(inv.vat)}</b></div>
+        </div>` : ''}
+        ${inv.notes ? `<h4>${L('ملاحظات', 'Notes')}</h4><p style="margin:0 0 2mm;white-space:pre-wrap">${esc(inv.notes)}</p>` : ''}
+        ${payList}
+        <p class="muted" style="font-size:9pt;margin:2mm 0 0">${L(`جميع المبالغ بالريال العُماني (${esc(cur)})`, 'All amounts in Omani Rial (OMR)')}</p>
+      </div>
+      <div class="d-totals">
+        ${tr(inv.priceMode === 'inclusive' && vat ? 'المجموع (شامل الضريبة)' : 'المجموع', inv.priceMode === 'inclusive' && vat ? 'Subtotal (incl. VAT)' : 'Subtotal', money(inv.gross))}
+        ${inv.discount ? tr('الخصم', 'Discount', '-' + money(inv.discount)) : ''}
+        ${vat && r3(inv.net) !== r3(inv.gross) ? tr('المجموع قبل الضريبة', 'Total before VAT', money(inv.net)) : ''}
+        ${vat ? tr(`ضريبة القيمة المضافة ${inv.vatRate}%`, `VAT ${inv.vatRate}%`, '+ ' + money(inv.vat), 'vat') : ''}
+        ${tr(vat ? 'الإجمالي شامل الضريبة' : 'الإجمالي', vat ? 'Grand Total incl. VAT' : 'Grand Total', money(inv.total) + ` <small>${en ? 'OMR' : esc(cur)}</small>`, 'big')}
+        ${inv.type !== 'quote' ? tr('المدفوع', 'Paid', money(inv.paid)) + tr('المتبقي', 'Balance Due', money(inv.balance)) : ''}
+      </div>
     </div>
 
+    <div class="d-sign2">
+      <div>${SIGN_LINES[T.party][0].map(([a, e]) => `<div class="ln"><b>${L(a, e)}:</b><span></span></div>`).join('')}</div>
+      <div>${(SIGN_OURS[inv.type] || SIGN_OURS.sale).map(([a, e]) => `<div class="ln"><b>${L(a, e)}:</b><span></span></div>`).join('')}</div>
+    </div>` : `
     <table class="d-tbl">
       <thead><tr>
         <th style="width:8mm">${L('م', '#')}</th><th>${L('الصنف', 'Item')}</th><th style="width:16mm">${L('الوحدة', 'Unit')}</th><th style="width:16mm">${L('الكمية', 'Qty')}</th>
@@ -114,9 +194,7 @@ export function invoiceDoc(inv, lang = 'ar') {
     <div class="d-bottom">
       <div class="d-notes">
         ${inv.notes ? `<h4>${L('ملاحظات', 'Notes')}</h4><p style="margin:0 0 3mm;white-space:pre-wrap">${esc(inv.notes)}</p>` : ''}
-        ${inv.payments.length ? `<h4>${L('الدفعات', 'Payments')}</h4>
-          <table class="d-tbl"><thead><tr><th>${L('التاريخ', 'Date')}</th><th>${L('الطريقة', 'Method')}</th><th>${L('المرجع', 'Ref.')}</th><th>${L('المبلغ', 'Amount')}</th></tr></thead>
-          <tbody>${inv.payments.map((p) => `<tr><td class="c num">${fmtDate(p.date)}</td><td class="c">${(en ? PAY_METHODS_EN : PAY_METHODS_AR)[p.method] || ''}</td><td class="c num">${esc(p.ref)}</td><td class="n">${money(p.amount)}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${payList}
         <p class="muted" style="font-size:9pt;margin-top:3mm">${L(`جميع المبالغ بالريال العُماني (${esc(cur)})`, 'All amounts in Omani Rial (OMR)')}</p>
       </div>
       <div class="d-totals">
@@ -130,6 +208,7 @@ export function invoiceDoc(inv, lang = 'ar') {
     </div>
 
     <div class="d-sign">${(SIGNS[inv.type] || SIGNS.sale).map(([a, e]) => (en ? `<div>${e}</div>` : `<div>${a}<small>${e}</small></div>`)).join('')}</div>
+    `}
     <div class="d-foot">${esc(en ? s.footerNoteEn || '' : s.footerNote || '')}</div>
   </div>`;
 }

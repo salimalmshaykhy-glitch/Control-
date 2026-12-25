@@ -19,7 +19,7 @@ export function invoiceCard(inv) {
 }
 
 /** رأس المنشأة للمستندات المطبوعة */
-export function docHeader(lang = 'ar') {
+export function docHeader(lang = 'ar', compact = false) {
   const s = store.settings();
   const arLines = [
     s.addressAr,
@@ -38,6 +38,15 @@ export function docHeader(lang = 'ar') {
   const ar = `<div class="ar" dir="rtl"><h1>${esc(s.nameAr || 'اسم المنشأة')}</h1><div class="lines">${arLines.map((l) => `<div>${l.includes('<span') ? l : esc(l)}</div>`).join('')}</div></div>`;
   const en = `<div class="en" dir="ltr"><h1>${esc(s.nameEn || '')}</h1><div class="lines">${enLines.map((l) => `<div>${esc(l)}</div>`).join('')}</div></div>`;
   const logo = `<div class="d-logo">${s.logo ? `<img src="${s.logo}" alt="">` : ''}</div>`;
+  if (compact) {
+    // مثل النموذج الورقي: التفاصيل على الجانبين، والاسمان في الوسط بعرض الصفحة
+    const arL = `<div class="ar lines" dir="rtl">${arLines.map((l) => `<div>${l.includes('<span') ? l : esc(l)}</div>`).join('')}</div>`;
+    const enL = `<div class="en lines" dir="ltr">${enLines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
+    const nAr = `<h1 dir="rtl">${esc(s.nameAr || 'اسم المنشأة')}</h1>`;
+    const nEn = s.nameEn ? `<h2 dir="ltr">${esc(s.nameEn)}</h2>` : '';
+    return `<div class="d-head compact">${lang === 'en' ? enL + logo + arL : arL + logo + enL}</div>
+      <div class="d-names">${lang === 'en' ? nEn.replace('h2', 'h1').replace('/h2', '/h1') + nAr.replace('h1', 'h2').replace('/h1', '/h2') : nAr + nEn}</div>`;
+  }
   // في الفاتورة الإنجليزية (ltr) يكون العمود الأول على اليسار، فنضع الإنجليزي أولًا
   return `<div class="d-head">${lang === 'en' ? en + logo + ar : ar + logo + en}</div>`;
 }

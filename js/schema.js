@@ -89,6 +89,7 @@ export const DEFAULT_SETTINGS = {
   footerNote: 'شكرًا لتعاملكم معنا',
   footerNoteEn: 'Thank you for your business',
   printLang: 'ar',
+  invoiceLayout: 'simple',
   currency: 'ر.ع.',
   vatEnabled: true,
   vatRate: 5,

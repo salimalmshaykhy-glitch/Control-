@@ -73,6 +73,7 @@ function company(el) {
         <label class="field">${t('الملاحظة بالإنجليزية')} <input name="footerNoteEn" value="${esc(s.footerNoteEn)}" dir="ltr"></label>
       </div>
       <label class="field">${t('لغة الفاتورة الافتراضية عند العرض')} <select name="printLang">${options([['ar', t('العربية')], ['en', 'English']], s.printLang)}</select></label>
+      <label class="field">${t('شكل الفاتورة المطبوعة')} <select name="invoiceLayout">${options([['simple', t('قائمة واحدة — الضريبة منفصلة في الأسفل')], ['detailed', t('مفصّلة — حسب الحجم مع ضريبة كل سطر')]], s.invoiceLayout || 'simple')}</select></label>
       <div class="actions"><button class="btn">${t('حفظ')}</button></div>
     </form>`;
   $('#logo', el).onchange = async (e) => {
@@ -88,7 +89,7 @@ function company(el) {
     e.preventDefault();
     const f = e.target;
     const patch = { logo };
-    ['nameAr', 'nameEn', 'addressAr', 'addressEn', 'poBox', 'postalCode', 'phone', 'crNo', 'vatNo', 'currency', 'footerNote', 'footerNoteEn', 'printLang'].forEach((k) => (patch[k] = f[k].value.trim()));
+    ['nameAr', 'nameEn', 'addressAr', 'addressEn', 'poBox', 'postalCode', 'phone', 'crNo', 'vatNo', 'currency', 'footerNote', 'footerNoteEn', 'printLang', 'invoiceLayout'].forEach((k) => (patch[k] = f[k].value.trim()));
     store.saveSettings(patch);
     toast(t('تم حفظ بيانات المنشأة'));
   };
