@@ -87,9 +87,7 @@ export function invoiceDoc(inv, lang = 'ar') {
 
   const totalQty = groups.reduce((a, g) => a + g.qty, 0);
   const simple = (s.invoiceLayout || 'simple') !== 'detailed';
-  const vatNotice = notice ? `<div class="vat-notice"><b>⚠️ ${L('تنبيه ضريبي', 'VAT notice')}</b>
-      <span>${L(`ضريبة القيمة المضافة ${inv.vatRate}% على المجموع`, `VAT ${inv.vatRate}% on the total`)}: <b class="num">${money(inv.vat)}</b> ${en ? 'OMR' : esc(cur)}</span>
-      <small>${L('للعلم فقط — غير مضافة إلى المجموع', 'For information only — not added to the total')}</small></div>` : '';
+  const vatNotice = () => notice ? `<div class="d-totals vat-only">${tr(`ضريبة القيمة المضافة ${inv.vatRate}%`, `VAT ${inv.vatRate}%`, money(inv.vat) + ` <small>${en ? 'OMR' : esc(cur)}</small>`, 'big vat')}</div>` : '';
   const noticeTotals = () => `
         ${tr('المجموع', 'Total', money(inv.gross) + (inv.discount ? '' : ` <small>${en ? 'OMR' : esc(cur)}</small>`), inv.discount ? '' : 'big')}
         ${inv.discount ? tr('الخصم', 'Discount', '-' + money(inv.discount)) + tr('الإجمالي بعد الخصم', 'Total after discount', money(inv.total) + ` <small>${en ? 'OMR' : esc(cur)}</small>`, 'big') : ''}
@@ -111,7 +109,7 @@ export function invoiceDoc(inv, lang = 'ar') {
           <tbody>${inv.payments.map((p) => `<tr><td class="c num">${fmtDate(p.date)}</td><td class="c">${(en ? PAY_METHODS_EN : PAY_METHODS_AR)[p.method] || ''}</td><td class="c num">${esc(p.ref)}</td><td class="n">${money(p.amount)}</td></tr>`).join('')}</tbody></table>` : '';
   const tr = (ar, e, v, cls = '') => `<div class="tr ${cls}"><span>${en ? e : `${ar}<span class="en">${e}</span>`}</span><b class="num">${v}</b></div>`;
   const kv = (ar, e, v, num = false) => `<div class="kv"><b>${L(ar, e)}:</b><span${num ? ' class="num"' : ''}>${v}</span></div>`;
-  const priceNote = notice ? L('الضريبة للعلم فقط — غير مضافة للمجموع', 'VAT for information only — not added') : vat ? (inv.priceMode === 'inclusive' ? L('الأسعار شاملة للضريبة', 'Prices include VAT') : L('الأسعار غير شاملة للضريبة', 'Prices exclude VAT')) : '';
+  const priceNote = notice ? '' : vat ? (inv.priceMode === 'inclusive' ? L('الأسعار شاملة للضريبة', 'Prices include VAT') : L('الأسعار غير شاملة للضريبة', 'Prices exclude VAT')) : '';
 
   // الفاتورة الطويلة تمتد على أكثر من صفحة؛ القصيرة تُثبّت على صفحة A4 واحدة
   const rowsCount = inv.lines.length + (simple ? 0 : groups.length * 2) + inv.payments.length + (inv.notes ? 3 : 0);
@@ -159,7 +157,7 @@ export function invoiceDoc(inv, lang = 'ar') {
 
     <div class="d-bottom">
       <div class="d-notes">
-        ${notice ? vatNotice : vat ? `<div class="vat-box">
+        ${notice ? vatNotice() : vat ? `<div class="vat-box">
           <div><span>${L('المبلغ الخاضع للضريبة', 'Taxable Amount')}</span><b class="num">${money(inv.net)}</b></div>
           <div><span>${L('نسبة الضريبة', 'VAT Rate')}</span><b class="num">${inv.vatRate}%</b></div>
           <div class="hl"><span>${L('قيمة الضريبة', 'VAT Amount')}</span><b class="num">${money(inv.vat)}</b></div>
@@ -195,7 +193,7 @@ export function invoiceDoc(inv, lang = 'ar') {
 
     <div class="d-bottom">
       <div class="d-notes">
-        ${vatNotice}
+        ${vatNotice()}
         ${inv.notes ? `<h4>${L('ملاحظات', 'Notes')}</h4><p style="margin:0 0 3mm;white-space:pre-wrap">${esc(inv.notes)}</p>` : ''}
         ${payList}
         <p class="muted" style="font-size:9pt;margin-top:3mm">${L(`جميع المبالغ بالريال العُماني (${esc(cur)})`, 'All amounts in Omani Rial (OMR)')}</p>

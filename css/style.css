@@ -371,9 +371,9 @@ html[dir="ltr"] .menu-list a::after { content: '›'; }
 .doc .vat-box b { font-size: 11.5pt; color: #222; }
 .doc .vat-box .hl { background: #fff3cd; color: #7a4b00; }
 .doc .vat-box .hl b { color: #7a4b00; font-size: 12.5pt; }
-.doc .vat-notice { display: flex; flex-direction: column; gap: .6mm; border: 2px dashed #d69e2e; background: #fff8e1; color: #6b4300; border-radius: 2mm; padding: 2mm 3mm; margin-bottom: 2mm; font-size: 10pt; }
-.doc .vat-notice b.num { font-size: 12pt; }
-.doc .vat-notice small { color: #7a5a1a; font-size: 8.5pt; }
+.doc .d-totals.vat-only { margin-bottom: 2mm; }
+.doc .d-totals .tr.big.vat { background: #fff3cd; color: #6b4300; border-bottom: 0; }
+.doc .d-totals .tr.big.vat .en { color: #8a6a2a; }
 .doc .pay-lines { font-size: 9.5pt; line-height: 1.5; }
 .doc .d-sign2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12mm; margin-top: auto; padding-top: 2mm; font-size: 10pt; }
 .doc .d-sign2 .ln { display: flex; align-items: flex-end; gap: 2mm; margin-top: 3.2mm; line-height: 1.2; }

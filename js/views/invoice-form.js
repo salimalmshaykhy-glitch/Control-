@@ -258,7 +258,7 @@ export function renderInvoiceForm(el, { name, args }) {
         <div class="tr"><span>${t('المجموع قبل الضريبة')}</span><b class="money">${money(inv.net)}</b></div>
         <div class="tr"><span>${t('ضريبة القيمة المضافة')} ${rate}%</span><b class="money">${money(inv.vat)}</b></div>` : ''}
       <div class="tr big"><span>${t('الإجمالي')}</span><span class="money">${money(inv.total)}</span></div>
-      ${inv.vatEnabled && inv.priceMode === 'notice' ? `<div class="tr vat-note"><span>⚠️ ${t('ضريبة القيمة المضافة')} ${rate}% — ${t('للعلم فقط، غير مضافة')}</span><b class="money">${money(inv.vat)}</b></div>` : ''}
+      ${inv.vatEnabled && inv.priceMode === 'notice' ? `<div class="tr vat-note"><span>${t('ضريبة القيمة المضافة')} ${rate}%</span><b class="money">${money(inv.vat)}</b></div>` : ''}
       ${isQuote ? '' : `
         <div class="tr"><span>${t('المدفوع')}</span><b class="money">${money(inv.paid)}</b></div>
         <div class="tr"><span>${t('المتبقي')}</span><b class="money ${inv.balance > 0.0005 ? 'neg' : ''}">${money(inv.balance)}</b></div>`}`;
